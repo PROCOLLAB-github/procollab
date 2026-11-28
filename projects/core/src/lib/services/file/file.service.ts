@@ -28,11 +28,23 @@ export class FileService {
    * Использует HttpClient через ApiService — интерсепторы (bearer token, retry, logging)
    * работают автоматически. CamelcaseInterceptor пропускает FormData без преобразования.
    */
-  uploadFile(file: File): Observable<{ url: string }> {
+  uploadFile(file: File, preserveOriginal = false): Observable<{ url: string }> {
     const formData = new FormData();
     formData.append("file", file);
 
-    return this.apiService.post<{ url: string }>(`${this.FILES_URL}/`, formData);
+    const path = `${this.FILES_URL}/${preserveOriginal ? "?preserve_original=true" : ""}`;
+    return this.apiService.post<{ url: string }>(path, formData);
+  }
+
+  isChatAttachmentLink(link: string): boolean {
+    return /^\/chats\/(directs|projects|channels)\/[\w-]+\/messages\/\d+\/files\/[\w-]+\/download\/$/.test(
+      link,
+    );
+  }
+
+  downloadChatAttachment(link: string): Observable<Blob> {
+    if (!this.isChatAttachmentLink(link)) throw new Error("Unexpected chat attachment URL");
+    return this.apiService.getFile(link);
   }
 
   /**

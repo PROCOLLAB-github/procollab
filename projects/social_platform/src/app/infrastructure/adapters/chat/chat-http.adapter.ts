@@ -7,6 +7,12 @@ import { ChatFile, ChatMessage } from "@domain/chat/chat-message.model";
 import { ApiPagination } from "@domain/other/api-pagination.model";
 import { Observable } from "rxjs";
 
+import {
+  ChatContextDirection,
+  ChatMessageChanges,
+  ChatMessageContext,
+} from "@domain/chat/ports/chat.repository.port";
+
 /** HTTP-адаптер чата (REST): история сообщений, файлы, флаг непрочитанных. */
 @Injectable({ providedIn: "root" })
 export class ChatHttpAdapter {
@@ -14,7 +20,7 @@ export class ChatHttpAdapter {
   private readonly chatsUrl = "/chats";
 
   loadMessages(
-    id: number,
+    id: number | string,
     type: "directs" | "projects",
     offset?: number,
     limit?: number,
@@ -27,6 +33,30 @@ export class ChatHttpAdapter {
       `${this.chatsUrl}/${type}/${id}/messages/`,
       queries,
     );
+  }
+
+  loadDirectContext(
+    chatId: string,
+    messageId: number,
+    direction: ChatContextDirection,
+  ): Observable<ChatMessageContext> {
+    return this.apiService.get<ChatMessageContext>(
+      this.chatsUrl + "/directs/" + chatId + "/messages/" + messageId + "/context/",
+      new HttpParams().set("direction", direction),
+    );
+  }
+
+  loadDirectChanges(chatId: string, after: number): Observable<ChatMessageChanges> {
+    return this.apiService.get<ChatMessageChanges>(
+      this.chatsUrl + "/directs/" + chatId + "/messages/changes/",
+      new HttpParams().set("after", after),
+    );
+  }
+
+  reportDirectSpam(chatId: string, messageId: number): Observable<void> {
+    return this.apiService.post<void>(this.chatsUrl + "/directs/" + chatId + "/report-spam/", {
+      messageId,
+    });
   }
 
   loadProjectFiles(projectId: number): Observable<ChatFile[]> {

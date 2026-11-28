@@ -14,6 +14,9 @@ import { UpperCasePipe } from "@angular/common";
 import { FileService } from "@core/lib/services/file/file.service";
 import { FormatedFileSizePipe } from "@corelib";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { saveAs } from "file-saver";
+import { ButtonDirective } from "@uilib";
+import { SnackbarService } from "@domain/shared/snackbar.service";
 import { IconComponent } from "../icon/icon.component";
 
 /**
@@ -35,11 +38,12 @@ import { IconComponent } from "../icon/icon.component";
   selector: "app-file-item",
   templateUrl: "./file-item.component.html",
   styleUrl: "./file-item.component.scss",
-  imports: [IconComponent, FileTypePipe, UpperCasePipe, FormatedFileSizePipe],
+  imports: [ButtonDirective, IconComponent, FileTypePipe, UpperCasePipe, FormatedFileSizePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FileItemComponent {
   private readonly fileService = inject(FileService);
+  private readonly snackbar = inject(SnackbarService);
   private readonly destroyRef = inject(DestroyRef);
 
   canDelete = input(false);
@@ -62,11 +66,27 @@ export class FileItemComponent {
   /** Ссылка для скачивания */
   @Input() link: string | null = "";
 
+  get isProtectedChatAttachment(): boolean {
+    return !!this.link && this.fileService.isChatAttachmentLink(this.link);
+  }
+
   /** Функция скачивания файла через создание временной ссылки */
   onDownloadFile(): void {
     const link = document.createElement("a");
 
     if (!this.link) return;
+    if (this.isProtectedChatAttachment) {
+      const filename =
+        this.type() && !this.type().includes("/") ? this.name + "." + this.type() : this.name;
+      this.fileService
+        .downloadChatAttachment(this.link)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: file => saveAs(file, filename),
+          error: () => this.snackbar.error("Не удалось скачать файл. Попробуйте еще раз."),
+        });
+      return;
+    }
 
     link.setAttribute("href", this.link);
     link.setAttribute("download", this.name);

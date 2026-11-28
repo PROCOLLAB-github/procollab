@@ -1,27 +1,431 @@
 <!-- @format -->
 
 <div class="page">
-  <app-back class="bar page__bar" path="/office/chats" namespace="чаты"></app-back>
+  <app-back class="page__bar" path="/office/chats" namespace="чаты"></app-back>
 
-  <div class="page__main">
-    @if (chat()) {
-      <header class="page__header">
-        <a class="page__opponent" [routerLink]="AppRoutes.profile.detail(chat()!.opponent.id)">
-          <app-avatar class="page__avatar" [url]="chat()!.imageAddress" [size]="40"></app-avatar>
-          <div class="page__name text-heading-4">{{ chat()!.name }}</div>
+  @if (direct.chat(); as chat) {
+    <section class="dialog" aria-label="Личный чат">
+      <header class="dialog__header">
+        <app-back
+          class="dialog__mobile-back"
+          path="/office/chats"
+          namespace="К списку чатов"
+          [compact]="true"
+        ></app-back>
+        <a class="dialog__opponent" [routerLink]="AppRoutes.profile.detail(chat.opponent.id)">
+          <app-avatar [url]="chat.imageAddress" [size]="40"></app-avatar>
+          <h1 class="text-heading-4">{{ chat.name }}</h1>
         </a>
       </header>
-    }
-    <div class="page__chat">
-      <app-chat-window
-        [messages]="messages()"
-        (submit)="onSubmitMessage($event)"
-        (edit)="onEditMessage($event)"
-        (delete)="onDeleteMessage($event)"
-        (type)="onType()"
-        (read)="onReadMessage($event)"
-        (fetch)="onFetchMessages()"
-      ></app-chat-window>
-    </div>
-  </div>
+
+      @if (!direct.connected()) {
+        <p class="dialog__status text-body-10" role="status">Восстанавливаем соединение…</p>
+      }
+
+      <div #history class="history" role="region" aria-label="История сообщений" tabindex="0">
+        @if (direct.hasOlder()) {
+          <button
+            appButton="text"
+            type="button"
+            class="history__more"
+            [disabled]="direct.fetching()"
+            (click)="loadOlder()"
+          >
+            Загрузить предыдущие
+          </button>
+        }
+        @if (direct.fetching()) {
+          <p class="history__notice text-body-10" role="status">Загрузка сообщений…</p>
+        }
+        @if (direct.historyError()) {
+          <div class="history__notice" role="alert">
+            <p class="text-body-10">Не удалось загрузить сообщения.</p>
+            <button appButton="text" type="button" (click)="direct.reloadHistory()">
+              Повторить загрузку
+            </button>
+          </div>
+        }
+
+        @for (message of direct.messages(); track message.id) {
+          @let day = message.createdAt | dayjs: "format" : "DD MMMM YYYY";
+          @if (
+            $first ||
+            day !== (direct.messages()[$index - 1].createdAt | dayjs: "format" : "DD MMMM YYYY")
+          ) {
+            <div class="history__day text-body-10">{{ day }}</div>
+          }
+          @if (message.id === direct.firstUnread()) {
+            <div id="direct-unread-boundary" class="history__unread text-body-10">
+              Непрочитанные
+            </div>
+          }
+          <article
+            #messageRow
+            class="message"
+            [class.message--mine]="isMine(message)"
+            [id]="'direct-message-' + message.id"
+            [attr.data-message-id]="message.id"
+            [cdkContextMenuTriggerFor]="actions"
+          >
+            @if (!isMine(message)) {
+              <app-avatar
+                class="message__avatar"
+                [url]="message.author.personal.avatar"
+                [size]="30"
+              ></app-avatar>
+            }
+            <div class="message__body">
+              <div class="message__heading">
+                @if (!isMine(message)) {
+                  <p class="message__author text-bold-body-10">
+                    {{ message.author.firstName }} {{ message.author.lastName }}
+                  </p>
+                }
+                <button
+                  appButton="icon"
+                  class="message__actions"
+                  type="button"
+                  aria-label="Действия с сообщением"
+                  [cdkMenuTriggerFor]="actions"
+                >
+                  <i
+                    appIcon
+                    icon="dots"
+                    appWidth="4"
+                    appHeight="10"
+                    appViewBox="0 0 4 10"
+                    aria-hidden="true"
+                  ></i>
+                </button>
+              </div>
+
+              @if (message.replyTo; as reply) {
+                <blockquote class="message__quote text-body-10">
+                  <strong>{{ reply.author.firstName }} {{ reply.author.lastName }}</strong>
+                  <p>{{ reply.text || "Вложение" }}</p>
+                </blockquote>
+              }
+              @if (message.text) {
+                <p class="message__text text-body-12">{{ message.text }}</p>
+              }
+              @if (message.files.length) {
+                <div class="message__files">
+                  @if (message.files.some(isImage)) {
+                    <div
+                      class="message__images"
+                      [class.message__images--single]="message.files.filter(isImage).length === 1"
+                    >
+                      @for (file of message.files; track file.link) {
+                        @if (isImage(file)) {
+                          <button
+                            type="button"
+                            class="message__thumbnail"
+                            [attr.aria-label]="'Открыть изображение ' + attachmentName(file)"
+                            (click)="openImage(message, file)"
+                          >
+                            @defer (on viewport) {
+                              <app-chat-direct-image [file]="file" />
+                            } @placeholder {
+                              <span class="message__image-placeholder">{{
+                                attachmentName(file)
+                              }}</span>
+                            }
+                          </button>
+                        }
+                      }
+                    </div>
+                  }
+                  @for (file of message.files; track file.link) {
+                    @if (!isImage(file)) {
+                      <app-file-item
+                        [name]="file.name"
+                        [link]="file.link"
+                        [type]="file.extension"
+                        [size]="file.size"
+                      />
+                    }
+                  }
+                </div>
+              }
+              <footer class="message__meta text-body-10">
+                @if (message.isEdited) {
+                  <span>изменено</span>
+                }
+                <time [attr.datetime]="message.createdAt">{{
+                  message.createdAt | dayjs: "format" : "HH:mm"
+                }}</time>
+                @if (isMine(message)) {
+                  <span
+                    class="message__receipt"
+                    [class.message__receipt--read]="message.isRead"
+                    [attr.aria-label]="message.isRead ? 'Прочитано' : 'Отправлено'"
+                    [title]="message.isRead ? 'Прочитано' : 'Отправлено'"
+                    role="img"
+                    >{{ message.isRead ? "✓✓" : "✓" }}</span
+                  >
+                }
+              </footer>
+            </div>
+
+            <ng-template #actions>
+              <div cdkMenu class="message-menu" aria-label="Действия с сообщением">
+                @if (message.text) {
+                  <button
+                    appButton="text"
+                    type="button"
+                    cdkMenuItem
+                    (cdkMenuItemTriggered)="copyMessage(message)"
+                  >
+                    Скопировать
+                  </button>
+                }
+                @if (direct.canSend()) {
+                  <button
+                    appButton="text"
+                    type="button"
+                    cdkMenuItem
+                    (cdkMenuItemTriggered)="replyTo(message)"
+                  >
+                    Ответить
+                  </button>
+                }
+                @if (isMine(message)) {
+                  @if (direct.canSend() && direct.connected() && message.text) {
+                    <button
+                      appButton="text"
+                      type="button"
+                      cdkMenuItem
+                      (cdkMenuItemTriggered)="editMessage(message)"
+                    >
+                      Редактировать
+                    </button>
+                  }
+                  @if (direct.connected()) {
+                    <button
+                      appButton="text"
+                      type="button"
+                      cdkMenuItem
+                      (cdkMenuItemTriggered)="deleteMessage(message)"
+                    >
+                      Удалить
+                    </button>
+                  }
+                } @else if (direct.supportsDelivery() && direct.currentUserId()) {
+                  <button
+                    appButton="text"
+                    class="message-menu__report"
+                    type="button"
+                    cdkMenuItem
+                    (cdkMenuItemTriggered)="prepareReport(message)"
+                  >
+                    Пожаловаться на спам
+                  </button>
+                }
+              </div>
+            </ng-template>
+          </article>
+        } @empty {
+          @if (!direct.fetching() && !direct.historyError() && !direct.pending().length) {
+            <p class="history__notice text-body-10">Сообщений пока нет</p>
+          }
+        }
+
+        @if (direct.hasNewer()) {
+          <button
+            appButton="text"
+            type="button"
+            class="history__more"
+            [disabled]="direct.fetching()"
+            (click)="direct.loadMore('newer')"
+          >
+            Загрузить следующие
+          </button>
+        }
+
+        @for (entry of direct.pending(); track entry.payload.clientMessageId) {
+          <article class="message message--mine">
+            <div class="message__body">
+              @if (entry.reply; as reply) {
+                <blockquote class="message__quote text-body-10">
+                  <strong>{{ reply.author.firstName }} {{ reply.author.lastName }}</strong>
+                  <p>{{ reply.text || "Вложение" }}</p>
+                </blockquote>
+              }
+              @if (entry.payload.text) {
+                <p class="message__text text-body-12">{{ entry.payload.text }}</p>
+              }
+              @if (entry.fileNames.length) {
+                <ul class="message__pending-files text-body-10">
+                  @for (filename of entry.fileNames; track $index) {
+                    <li>{{ filename }}</li>
+                  }
+                </ul>
+              }
+              <div class="message__pending-status text-body-10">
+                @switch (entry.status) {
+                  @case ("queued") {
+                    <span role="status">Ожидает соединения</span>
+                  }
+                  @case ("sending") {
+                    <span role="status">Отправляется…</span>
+                  }
+                  @case ("failed") {
+                    <span role="status">Не удалось подтвердить отправку</span>
+                    @if (!entry.attempted || direct.supportsDelivery()) {
+                      <button appButton="text" type="button" (click)="direct.retry(entry)">
+                        Повторить
+                      </button>
+                    }
+                    <button appButton="text" type="button" (click)="direct.dismiss(entry)">
+                      Убрать
+                    </button>
+                  }
+                }
+              </div>
+            </div>
+          </article>
+        }
+      </div>
+
+      <div class="dialog__composer">
+        @if (direct.typing()) {
+          <p class="dialog__typing text-body-10" role="status">{{ chat.name }} печатает…</p>
+        }
+        @if (chat.canSend === false) {
+          <p class="dialog__notice text-body-10">Отправка сообщений в этом диалоге недоступна.</p>
+        }
+        <app-message-input
+          [directDialog]="true"
+          [composerDisabled]="!direct.canSend()"
+          [editingMessage]="editing()"
+          [replyMessage]="replying()"
+          [appValue]="composerValue()"
+          (appValueChange)="changeComposer($event)"
+          (cancel)="cancelMode()"
+          (submit)="onSubmitMessage()"
+          placeholder="Напишите сообщение"
+        ></app-message-input>
+      </div>
+    </section>
+  }
 </div>
+
+<app-modal
+  size="small"
+  [open]="!!report()"
+  labelledBy="spam-report-title"
+  describedBy="spam-report-description"
+  bodyClass="modal__body--no-flex"
+  (openChange)="closeReport()"
+>
+  <app-dialog-header
+    title="Пожаловаться на спам"
+    titleId="spam-report-title"
+    [closeDisabled]="reportSending()"
+    [initialFocus]="true"
+    (closed)="closeReport()"
+  />
+  @if (report(); as message) {
+    <div appDialogBody>
+      <p id="spam-report-description">Это сообщение увидит модератор PROCOLLAB.</p>
+      <blockquote class="message__quote report-preview">
+        <strong>{{ message.author.firstName }} {{ message.author.lastName }}</strong>
+        <time [attr.datetime]="message.createdAt">{{
+          message.createdAt | dayjs: "format" : "DD.MM.YYYY, HH:mm"
+        }}</time>
+        <p>{{ message.text || "Вложение" }}</p>
+      </blockquote>
+      @if (reportError()) {
+        <p class="report-error" role="alert">{{ reportError() }}</p>
+      }
+    </div>
+    <footer appDialogFooter>
+      <button
+        appButton="secondary"
+        type="button"
+        [disabled]="reportSending()"
+        (click)="closeReport()"
+      >
+        Отмена
+      </button>
+      <button
+        appButton="danger"
+        type="button"
+        [appButtonLoading]="reportSending()"
+        (click)="submitReport()"
+      >
+        {{ reportError() ? "Повторить" : "Отправить жалобу" }}
+      </button>
+    </footer>
+  }
+</app-modal>
+
+<app-modal
+  size="large"
+  [open]="!!image()"
+  labelledBy="direct-gallery-title"
+  bodyClass="modal__body--no-flex"
+  (openChange)="closeGallery()"
+>
+  @if (image(); as file) {
+    <div
+      class="gallery"
+      (keydown.arrowleft)="$event.preventDefault(); moveGallery(-1)"
+      (keydown.arrowright)="$event.preventDefault(); moveGallery(1)"
+    >
+      <app-dialog-header
+        [title]="attachmentName(file)"
+        titleId="direct-gallery-title"
+        [initialFocus]="true"
+        (closed)="closeGallery()"
+      />
+      <div appDialogBody>
+        <app-chat-direct-image class="gallery-image" [file]="file" />
+      </div>
+      <footer appDialogFooter class="gallery__footer">
+        @if (gallery().length > 1) {
+          <div class="gallery__navigation">
+            <button
+              appButton="secondary"
+              type="button"
+              aria-label="Предыдущее изображение"
+              [disabled]="galleryIndex() === 0"
+              (click)="moveGallery(-1)"
+            >
+              ‹
+            </button>
+            <span aria-live="polite">{{ galleryIndex() + 1 }} / {{ gallery().length }}</span>
+            <button
+              appButton="secondary"
+              type="button"
+              aria-label="Следующее изображение"
+              [disabled]="galleryIndex() + 1 === gallery().length"
+              (click)="moveGallery(1)"
+            >
+              ›
+            </button>
+          </div>
+        }
+        @if (useProtectedDownload(file)) {
+          <button
+            appButton="primary"
+            type="button"
+            [appButtonLoading]="downloading()"
+            (click)="downloadImage(file)"
+          >
+            Скачать
+          </button>
+        } @else if (publicAttachmentUrl(file); as url) {
+          <a
+            appButton="primary"
+            [href]="url"
+            [download]="attachmentName(file)"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Скачать</a
+          >
+        }
+      </footer>
+    </div>
+  }
+</app-modal>

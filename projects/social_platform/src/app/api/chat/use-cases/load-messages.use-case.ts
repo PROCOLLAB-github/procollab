@@ -15,7 +15,7 @@ export class LoadMessagesUseCase {
   private readonly chatRepository = inject(ChatRepositoryPort);
 
   execute(
-    id: number,
+    id: number | string,
     type: "directs" | "projects",
     offset?: number,
     limit?: number,

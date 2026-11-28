@@ -12,7 +12,7 @@ export class ChatGroupsHttpAdaper {
   private readonly apiService = inject(ApiService);
 
   getChats(type: "direct" | "projects"): Observable<ChatListItem[]> {
-    return this.apiService.get(`${this.CHATS_URL}/${type}/`);
+    return this.apiService.get(`${this.CHATS_URL}/${type === "direct" ? "directs" : type}/`);
   }
 
   getDirect(chatId: string): Observable<ChatItem> {

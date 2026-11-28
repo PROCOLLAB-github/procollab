@@ -5,6 +5,10 @@
     margin-bottom: 20px;
   }
 
+  &__empty {
+    padding: var(--ui-space-md);
+  }
+
   &__list {
     overflow: hidden;
     border: 1px solid var(--grey-button);

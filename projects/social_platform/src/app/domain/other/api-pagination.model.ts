@@ -8,6 +8,7 @@
 export interface ApiPagination<T> {
   /** Общее количество элементов во всей коллекции */
   count: number;
+  syncCursor?: number;
   /** Массив элементов текущей страницы */
   results: T[];
   /** URL для получения следующей страницы (null если это последняя страница) */

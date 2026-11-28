@@ -1,10 +1,12 @@
 <!-- @format -->
 
+@let lastMessage = chat().lastMessage;
+
 <div class="card" [class.card--last]="isLast()" [class.card--unread]="isUnread()">
   <div class="card__row">
     <app-avatar
       class="card__avatar"
-      [isOnline]="chat().opponent ? chat().opponent.isOnline : false"
+      [isOnline]="chat().opponent?.relations?.isOnline ?? false"
       [url]="chat().imageAddress"
       [size]="60"
     ></app-avatar>
@@ -12,21 +14,21 @@
       <div class="card__name text-body-16">
         {{ chat().name }}
       </div>
-      @if (chat().lastMessage && chat().lastMessage.text) {
+      @if (lastMessage?.text || lastMessage?.files?.length) {
         <div class="card__last-message">
           <app-avatar
             class="card__last-user"
-            [url]="chat().lastMessage.author?.avatar"
+            [url]="lastMessage?.author?.personal?.avatar ?? ''"
             [size]="25"
           ></app-avatar>
-          <div class="card__last-text text-body-12">{{ chat().lastMessage.text }}</div>
+          <div class="card__last-text text-body-12">{{ lastMessage?.text || "Вложение" }}</div>
         </div>
       }
     </div>
   </div>
-  @if (chat().lastMessage && chat().lastMessage.text) {
+  @if (lastMessage?.text || lastMessage?.files?.length) {
     <div class="card__right text-body-14">
-      <p>{{ chat().lastMessage.createdAt | dayjs: "format" : "DD MMMM" }}</p>
+      <p>{{ lastMessage?.createdAt | dayjs: "format" : "DD MMMM" }}</p>
       @if (isUnread()) {
         <div class="card__unreads"></div>
       }

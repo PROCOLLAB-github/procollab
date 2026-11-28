@@ -2,7 +2,7 @@
 
 import { inject, Injectable } from "@angular/core";
 import { ChatFile, ChatMessage } from "@domain/chat/chat-message.model";
-import { ChatRepositoryPort } from "@domain/chat/ports/chat.repository.port";
+import { ChatContextDirection, ChatRepositoryPort } from "@domain/chat/ports/chat.repository.port";
 import { ChatHttpAdapter } from "../../adapters/chat/chat-http.adapter";
 import { plainToInstance } from "class-transformer";
 import { map } from "rxjs";
@@ -13,7 +13,7 @@ import { userFromRaw } from "@utils/userRaw";
 export class ChatRepository implements ChatRepositoryPort {
   private readonly chatHttpAdapter = inject(ChatHttpAdapter);
 
-  loadMessages(id: number, type: "directs" | "projects", offset?: number, limit?: number) {
+  loadMessages(id: number | string, type: "directs" | "projects", offset?: number, limit?: number) {
     return this.chatHttpAdapter.loadMessages(id, type, offset, limit).pipe(
       map(page => ({
         ...page,
@@ -22,6 +22,35 @@ export class ChatRepository implements ChatRepositoryPort {
           .filter((message): message is ChatMessage => message !== null),
       })),
     );
+  }
+
+  loadDirectContext(chatId: string, messageId: number, direction: ChatContextDirection) {
+    return this.chatHttpAdapter.loadDirectContext(chatId, messageId, direction).pipe(
+      map(page => ({
+        ...page,
+        results: page.results.map(message => mapChatMessage(message)!),
+      })),
+    );
+  }
+
+  loadDirectChanges(chatId: string, after: number) {
+    return this.chatHttpAdapter.loadDirectChanges(chatId, after).pipe(
+      map(page => ({
+        ...page,
+        results: page.results.map(change =>
+          change.type === "delete"
+            ? change
+            : {
+                ...change,
+                message: mapChatMessage(change.message)!,
+              },
+        ),
+      })),
+    );
+  }
+
+  reportDirectSpam(chatId: string, messageId: number) {
+    return this.chatHttpAdapter.reportDirectSpam(chatId, messageId);
   }
 
   loadProjectFiles(projectId: number) {
@@ -39,6 +68,7 @@ export function mapChatMessage(message: ChatMessage | null | undefined): ChatMes
   if (!message) return null;
   return {
     ...message,
+    files: message.files ?? [],
     author: message.author ? userFromRaw(message.author) : message.author,
     replyTo: message.replyTo ? mapChatMessage(message.replyTo) : message.replyTo,
   };

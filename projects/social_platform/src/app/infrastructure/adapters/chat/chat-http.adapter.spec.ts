@@ -10,7 +10,7 @@ describe("ChatHttpAdapter", () => {
   let api: any;
 
   function setup(): void {
-    api = { get: vi.fn() };
+    api = { get: vi.fn(), post: vi.fn() };
     TestBed.configureTestingModule({
       providers: [ChatHttpAdapter, { provide: ApiService, useValue: api }],
     });
@@ -38,6 +38,21 @@ describe("ChatHttpAdapter", () => {
     const params = api.get.mock.lastCall[1];
     expect(params?.has("offset")).toBe(false);
     expect(params?.has("limit")).toBe(false);
+  });
+
+  it("loads context and reports the selected direct message using its numeric ID", () => {
+    setup();
+    api.get.mockReturnValue(of({ results: [], olderThan: null, newerThan: null }));
+    api.post.mockReturnValue(of(undefined));
+
+    adapter.loadDirectContext("7_14", 42, "around").subscribe();
+    expect(api.get.mock.lastCall[0]).toBe("/chats/directs/7_14/messages/42/context/");
+    expect(api.get.mock.lastCall[1].get("direction")).toBe("around");
+
+    adapter.reportDirectSpam("7_14", 42).subscribe();
+    expect(api.post).toHaveBeenCalledExactlyOnceWith("/chats/directs/7_14/report-spam/", {
+      messageId: 42,
+    });
   });
 
   it("loadProjectFiles идет в GET /chats/projects/:id/files", () => {

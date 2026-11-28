@@ -50,16 +50,6 @@
           (click)="notificationsOpen = !notificationsOpen"
         >
           <i
-            routerLink="chats"
-            appIcon
-            icon="chats"
-            appWidth="23"
-            appHeight="21"
-            appViewBox="0 0 23 21"
-            class="nav-bar__icon"
-          ></i>
-
-          <i
             appIcon
             icon="bell"
             appWidth="20"
@@ -109,6 +99,17 @@
                   class="nav-bar__icon"
                 ></i>
                 участники
+              </li>
+            </a>
+            <a
+              class="nav__link"
+              routerLink="chats"
+              routerLinkActive="nav__link--active"
+              (click)="closeMenu()"
+            >
+              <li class="text-body-14 nav__item">
+                <i appIcon icon="chats" appSquare="24" class="nav-bar__icon"></i>
+                чаты
               </li>
             </a>
             <div class="nav-bar__program-row">

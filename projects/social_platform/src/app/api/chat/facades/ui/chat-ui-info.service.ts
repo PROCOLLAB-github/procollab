@@ -14,7 +14,14 @@ export class ChatUIInfoService {
       const idx = list.findIndex(c => c.id === result.chatId);
       if (idx === -1) return list;
 
-      return list.map((chat, i) => (i === idx ? { ...chat, lastMessage: result.message } : chat));
+      const existing = list[idx];
+      if (result.isReplay || existing.lastMessage?.id === result.message.id) {
+        return list;
+      }
+
+      return list.map((chat, i) =>
+        i === idx ? { ...chat, lastMessage: result.message, unreadCount: undefined } : chat,
+      );
     });
   }
 }

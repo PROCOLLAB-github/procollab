@@ -29,6 +29,7 @@ export class OfficeUIInfoService {
       { name: "новости", icon: "feed", link: "feed" },
       { name: "проекты", icon: "projects", link: "projects" },
       { name: "участники", icon: "people-bold", link: "members" },
+      { name: "чаты", icon: "chats", link: "chats" },
       {
         name: "программы",
         icon: "program",
@@ -44,7 +45,6 @@ export class OfficeUIInfoService {
       },
       { name: "вакансии", icon: "search-sidebar", link: "vacancies" },
       { name: "курсы", icon: "trajectories", link: "courses" },
-      // { name: "чаты", icon: "message", link: "chats" },
     ]);
   }
 }

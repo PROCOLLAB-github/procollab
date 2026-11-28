@@ -6,8 +6,8 @@ import { provideRouter } from "@angular/router";
 import { signal } from "@angular/core";
 import { of } from "rxjs";
 import { HttpClientTestingModule } from "@angular/common/http/testing";
-import { ChatDirectInfoService } from "@api/chat/facades/chat-direct-info.service";
-import { ChatDirectUIInfoService } from "@api/chat/facades/ui/chat-direct-ui-info.service";
+import { DirectDialogService } from "@api/chat/facades/direct-dialog.service";
+import { DirectDialogState } from "@api/chat/facades/ui/direct-dialog-state.service";
 import { AuthRepositoryPort } from "@domain/auth/ports/auth.repository.port";
 import { API_URL } from "@corelib";
 import { ProjectSubscriptionRepositoryPort } from "@domain/project/ports/project-subscription.repository.port";
@@ -19,7 +19,9 @@ describe("ChatDirectComponent", () => {
 
   beforeEach(async () => {
     const chatDirectInfoServiceSpy = {
-      typingPersons: signal([]),
+      currentUserId: signal(undefined),
+      scrollRequest: signal(null),
+      fetching: signal(false),
       chat: signal(undefined),
       messages: signal([]),
       initializationChatDirect: vi.fn(),
@@ -60,12 +62,12 @@ describe("ChatDirectComponent", () => {
     })
       .overrideComponent(ChatDirectComponent, {
         remove: {
-          providers: [ChatDirectInfoService, ChatDirectUIInfoService],
+          providers: [DirectDialogService, DirectDialogState],
         },
         add: {
           providers: [
-            { provide: ChatDirectInfoService, useValue: chatDirectInfoServiceSpy },
-            { provide: ChatDirectUIInfoService, useValue: chatDirectUIInfoServiceSpy },
+            { provide: DirectDialogService, useValue: chatDirectInfoServiceSpy },
+            { provide: DirectDialogState, useValue: chatDirectUIInfoServiceSpy },
           ],
         },
       })

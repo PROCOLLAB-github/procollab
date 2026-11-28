@@ -1,13 +1,13 @@
 /** @format */
 
 import { User } from "@domain/auth/user.model";
-import dayjs from "dayjs";
 
 /** Модели для системы чатов */
 export class ChatFile {
   name!: string;
   // TODO: switch to mimetype when back will be ready
   extension!: string;
+  mimeType?: string;
   size!: number;
   link!: string;
   user!: number;
@@ -15,6 +15,7 @@ export class ChatFile {
 }
 export class ChatMessage {
   id!: number;
+  clientMessageId?: string | null;
   author!: User;
   isEdited!: boolean;
   isRead!: boolean;
