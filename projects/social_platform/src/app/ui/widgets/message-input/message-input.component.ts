@@ -266,7 +266,7 @@ export class MessageInputComponent implements OnInit, OnDestroy, ControlValueAcc
     attachment.loading = true;
     attachment.failed = false;
     const upload = this.directDialog()
-      ? this.fileService.uploadFile(attachment.source, true)
+      ? this.fileService.uploadFile(attachment.source, true, "direct_chat")
       : this.fileService.uploadFile(attachment.source);
     upload.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ({ url }) => {
