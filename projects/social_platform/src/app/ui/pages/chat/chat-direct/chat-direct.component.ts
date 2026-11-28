@@ -32,6 +32,7 @@ import { ModalComponent } from "@ui/primitives/modal/modal.component";
 import { ModalService } from "@ui/primitives/modal/modal.service";
 import { DayjsPipe } from "@corelib";
 import { MessageInputComponent } from "@ui/widgets/message-input/message-input.component";
+import { MessageHoldDirective } from "@ui/widgets/chat-window/message-hold.directive";
 import {
   BackComponent,
   ButtonDirective,
@@ -62,6 +63,7 @@ import { ChatReceiptComponent } from "../chat-receipt.component";
     IconComponent,
     DayjsPipe,
     MessageInputComponent,
+    MessageHoldDirective,
     FileItemComponent,
     ChatDirectImageComponent,
     ChatReceiptComponent,

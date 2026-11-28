@@ -14,14 +14,6 @@
     background-color: var(--ui-message-surface);
   }
 
-  &--active {
-    background-color: var(--accent-light);
-
-    .message__menu-dots {
-      background-color: var(--white);
-    }
-  }
-
   &__inner {
     display: flex;
     flex-grow: 1;
@@ -69,23 +61,15 @@
   }
 
   &__menu-dots {
-    display: flex;
-    flex-basis: 5%;
-    align-items: center;
-    justify-content: center;
+    flex: none;
     width: 24px;
-    max-width: 24px;
+    min-width: 24px;
     height: 24px;
-    margin-left: auto;
+    min-height: 24px;
+    margin-inline-start: auto;
     color: var(--dark-grey);
-    cursor: pointer;
-    border-radius: var(--rounded-md);
-    transition: background-color 0.2s;
-  }
-
-  &__contextmenu {
-    position: absolute;
-    z-index: 10;
+    pointer-events: none;
+    opacity: 0;
   }
 
   &__reply {
@@ -93,26 +77,42 @@
   }
 }
 
+.message__menu-dots:is(:focus-visible, [aria-expanded="true"]) {
+  pointer-events: auto;
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .message:hover .message__menu-dots {
+    pointer-events: auto;
+    opacity: 1;
+  }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .message {
+    -webkit-touch-callout: none;
+    user-select: none;
+  }
+}
+
 .contextmenu {
-  padding: 10px;
+  display: grid;
+  padding: var(--ui-space-xs);
   background-color: var(--white);
+  border: 1px solid var(--medium-grey-for-outline);
   border-radius: var(--rounded-lg);
   box-shadow: var(--ui-message-shadow);
 
-  &__item {
-    padding: 10px;
-    color: var(--dark);
-    cursor: pointer;
-    border-radius: var(--rounded-xl);
-    transition: background-color 0.2s;
+  button {
+    justify-content: flex-start;
+    min-height: 36px;
+    padding-inline: var(--ui-space-sm);
+    font-size: var(--ui-font-small);
+  }
 
-    &--red {
-      color: var(--red);
-    }
-
-    &:hover {
-      background-color: var(--light-gray);
-    }
+  &__delete {
+    color: var(--red-dark);
   }
 }
 

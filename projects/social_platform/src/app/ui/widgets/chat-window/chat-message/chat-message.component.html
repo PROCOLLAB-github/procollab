@@ -3,9 +3,8 @@
 <div
   class="message"
   [class.message--unread]="!chatMessage().isRead"
-  (contextmenu)="onOpenContextmenu($event)"
-  (clickOutside)="onCloseContextmenu()"
-  clickOutsideEvents="contextmenu"
+  [cdkContextMenuTriggerFor]="actions"
+  appMessageHold
 >
   <div class="message__inner">
     <app-avatar
@@ -51,33 +50,49 @@
       <div class="message__content text-body-10">{{ chatMessage().text }}</div>
     </div>
   </div>
-  <div
+  <button
+    appButton="icon"
+    type="button"
     class="message__menu-dots"
-    (click)="onOpenContextmenu($event)"
-    (clickOutside)="onCloseContextmenu()"
+    aria-label="Действия с сообщением"
+    [cdkMenuTriggerFor]="actions"
   >
-    <i appIcon icon="dots" appWidth="4" appHeight="10" appViewBox="0 0 4 10"></i>
-  </div>
+    <i appIcon icon="dots" appWidth="4" appHeight="10" appViewBox="0 0 4 10" aria-hidden="true"></i>
+  </button>
 </div>
-@if (profile()) {
-  <ul
-    #contextMenu
-    class="message__contextmenu contextmenu"
-    [style.opacity]="isOpen ? 1 : 0"
-    [style.pointer-events]="isOpen ? 'auto' : 'none'"
-  >
-    <li class="contextmenu__item text-body-10" (click)="onCopyContent($event)">скопировать</li>
-    <li class="contextmenu__item text-body-10" (click)="onReply($event)">ответить</li>
-    @if (profile()!.id === chatMessage().author.id) {
-      <ng-container>
-        <li class="contextmenu__item text-body-10" (click)="onEdit($event)">редактировать</li>
-        <li
-          class="contextmenu__item contextmenu__item--red text-body-10"
-          (click)="onDelete($event)"
-        >
-          удалить
-        </li>
-      </ng-container>
+<ng-template #actions>
+  <div cdkMenu class="contextmenu" aria-label="Действия с сообщением">
+    @if (chatMessage().text) {
+      <button appButton="text" type="button" cdkMenuItem (cdkMenuItemTriggered)="onCopyContent()">
+        Скопировать
+      </button>
     }
-  </ul>
-}
+    <button
+      appButton="text"
+      type="button"
+      cdkMenuItem
+      (cdkMenuItemTriggered)="reply.emit(chatMessage().id)"
+    >
+      Ответить
+    </button>
+    @if (profile()?.id === chatMessage().author.id) {
+      <button
+        appButton="text"
+        type="button"
+        cdkMenuItem
+        (cdkMenuItemTriggered)="edit.emit(chatMessage().id)"
+      >
+        Редактировать
+      </button>
+      <button
+        appButton="text"
+        type="button"
+        cdkMenuItem
+        class="contextmenu__delete"
+        (cdkMenuItemTriggered)="delete.emit(chatMessage().id)"
+      >
+        Удалить
+      </button>
+    }
+  </div>
+</ng-template>

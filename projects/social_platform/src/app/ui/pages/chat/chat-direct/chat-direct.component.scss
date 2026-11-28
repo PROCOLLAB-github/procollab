@@ -134,11 +134,39 @@
 }
 
 .message__actions.ui-button {
+  position: relative;
   flex: none;
   width: 24px;
   min-width: 24px;
   height: 30px;
   min-height: 30px;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.message__actions.ui-button:is(:focus-visible, [aria-expanded="true"]) {
+  pointer-events: auto;
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .message:has(.message__body:hover, .message__actions:hover) .message__actions.ui-button {
+    pointer-events: auto;
+    opacity: 1;
+  }
+
+  .message__actions::after {
+    position: absolute;
+    inset: 0 calc(-1 * var(--ui-space-xs));
+    content: "";
+  }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .message {
+    -webkit-touch-callout: none;
+    user-select: none;
+  }
 }
 
 .message__quote {
@@ -226,6 +254,9 @@
 
   button {
     justify-content: flex-start;
+    min-height: 36px;
+    padding-inline: var(--ui-space-sm);
+    font-size: var(--ui-font-small);
   }
 
   .message-menu__report {
