@@ -63,6 +63,7 @@
             [id]="'direct-message-' + message.id"
             [attr.data-message-id]="message.id"
             [cdkContextMenuTriggerFor]="actions"
+            appMessageHold
           >
             @if (!isMine(message)) {
               <app-avatar
