@@ -22,11 +22,13 @@ describe("FileService", () => {
     expect(service).toBeTruthy();
   });
 
-  it("uploads original attachments only when requested", () => {
+  it("selects private storage for direct chat originals", () => {
     const file = new File(["image"], "photo.png", { type: "image/png" });
-    service.uploadFile(file, true).subscribe();
+    service.uploadFile(file, true, "direct_chat").subscribe();
     const http = TestBed.inject(HttpTestingController);
-    const request = http.expectOne("https://api.test/files/?preserve_original=true");
+    const request = http.expectOne(
+      "https://api.test/files/?preserve_original=true&scope=direct_chat",
+    );
     expect(request.request.method).toBe("POST");
     expect((request.request.body as FormData).get("file")).toBe(file);
     request.flush({ url: "https://storage.test/photo.png" });
