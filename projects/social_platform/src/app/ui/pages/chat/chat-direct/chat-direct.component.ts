@@ -48,6 +48,8 @@ import {
   publicAttachmentUrl,
 } from "./chat-direct-image.component";
 
+import { ChatReceiptComponent } from "../chat-receipt.component";
+
 @Component({
   selector: "app-chat-direct",
   templateUrl: "./chat-direct.component.html",
@@ -62,6 +64,7 @@ import {
     MessageInputComponent,
     FileItemComponent,
     ChatDirectImageComponent,
+    ChatReceiptComponent,
     ModalComponent,
     DialogBodyDirective,
     DialogFooterDirective,

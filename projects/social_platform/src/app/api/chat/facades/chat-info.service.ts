@@ -9,6 +9,7 @@ import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { ChatUIInfoService } from "./ui/chat-ui-info.service";
 import { ChatUnreadStateService } from "../chat-unread-state.service";
 import { ObserveMessagesUseCase } from "../use-cases/observe-messages.use-case";
+import { ObserveReadMessageUseCase } from "../use-cases/observe-read-message.use-case";
 import { ProfileInfoService } from "@api/profile/facades/profile-info.service";
 
 export type ChatKind = "direct" | "projects";
@@ -25,6 +26,7 @@ export class ChatInfoService {
   private readonly profileInfoService = inject(ProfileInfoService);
 
   private readonly observeMessagesUseCase = inject(ObserveMessagesUseCase);
+  private readonly observeRead = inject(ObserveReadMessageUseCase);
 
   private readonly chatsData = this.chatUIInfoService.chatsData;
   private readonly profile = this.profileInfoService.profile;
@@ -33,6 +35,7 @@ export class ChatInfoService {
   private currentKind?: ChatKind;
 
   readonly listState = signal<"loading" | "ready" | "error">("loading");
+  readonly currentUserId = computed(() => this.profile()?.id);
 
   readonly chats = computed(() =>
     this.chatsData()
@@ -54,6 +57,25 @@ export class ChatInfoService {
     this.profileInfoService.ensureProfileLoaded();
 
     this.initializationChatMessage();
+    this.observeRead
+      .execute()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(event => {
+        const viewer = this.currentUserId();
+        if (event.chatType !== "direct" || viewer === undefined || event.userId === viewer) return;
+        const direct = this.cached.get("direct");
+        if (!direct) return;
+        const updated = direct.map(chat => {
+          const last = chat.lastMessage;
+          return String(chat.id) === String(event.chatId) &&
+            last?.id === event.messageId &&
+            last.author?.id === viewer
+            ? { ...chat, lastMessage: { ...last, isRead: true } }
+            : chat;
+        });
+        this.cached.set("direct", updated);
+        if (this.currentKind === "direct") this.chatsData.set(updated);
+      });
 
     this.load
       .pipe(

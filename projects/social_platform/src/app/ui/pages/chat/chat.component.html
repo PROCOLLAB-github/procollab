@@ -47,6 +47,7 @@
         >
           <app-chat-card
             [chat]="c"
+            [currentUserId]="currentUserId()"
             [project]="kind() === 'projects'"
             [isUnread]="c.isUnread ?? false"
           />

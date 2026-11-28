@@ -34,6 +34,7 @@ export class ChatComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly listState = this.chatInfo.listState;
+  protected readonly currentUserId = this.chatInfo.currentUserId;
   protected readonly kind = signal<ChatKind>("direct");
   protected readonly selectedId = signal<string | null>(null);
   protected readonly query = signal("");

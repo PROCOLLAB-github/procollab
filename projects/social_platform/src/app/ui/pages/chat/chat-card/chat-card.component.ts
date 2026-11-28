@@ -1,9 +1,10 @@
 /** @format */
 
-import { ChangeDetectionStrategy, Component, input } from "@angular/core";
+import { ChangeDetectionStrategy, Component, computed, input } from "@angular/core";
 import { DayjsPipe } from "@corelib";
 import { AvatarComponent } from "@ui/primitives/avatar/avatar.component";
 import { ChatListItem } from "@domain/chat/chat-item.model";
+import { ChatReceiptComponent } from "../chat-receipt.component";
 
 /**
  * Компонент карточки чата для отображения в списке чатов
@@ -11,7 +12,7 @@ import { ChatListItem } from "@domain/chat/chat-item.model";
  * Отображает:
  * - Аватар чата/собеседника
  * - Название чата
- * - Последнее сообщение с аватаром автора
+ * - Последнее сообщение с именем автора или отметкой «Вы:»
  * - Дату последнего сообщения
  * - Индикатор непрочитанных сообщений
  *
@@ -23,7 +24,7 @@ import { ChatListItem } from "@domain/chat/chat-item.model";
   selector: "app-chat-card",
   templateUrl: "./chat-card.component.html",
   styleUrl: "./chat-card.component.scss",
-  imports: [AvatarComponent, DayjsPipe],
+  imports: [AvatarComponent, ChatReceiptComponent, DayjsPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChatCardComponent {
@@ -31,6 +32,14 @@ export class ChatCardComponent {
   readonly chat = input.required<ChatListItem>();
 
   readonly project = input(false);
+  readonly currentUserId = input<number>();
+
+  protected readonly ownPreview = computed(() => {
+    const last = this.chat().lastMessage;
+    const author = last?.author;
+    const viewer = this.currentUserId();
+    return !!author && viewer !== undefined && author.id === viewer && !last?.isDeleted;
+  });
 
   /** Флаг непрочитанного сообщения — передаётся из фасада через родительский компонент */
   readonly isUnread = input<boolean>(false);

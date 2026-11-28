@@ -13,7 +13,9 @@
       @if (last?.isDeleted) {
         Сообщение удалено
       } @else if (last?.text || last?.files?.length) {
-        @if (project() && last?.author; as author) {
+        @if (ownPreview()) {
+          <span class="card__own">Вы:</span>
+        } @else if (project() && last?.author; as author) {
           <span>{{ author.firstName }}:</span>
         }
         {{ last?.text || "Вложение" }}
@@ -22,22 +24,27 @@
       }
     </p>
   </div>
-  @if (last?.createdAt || isUnread()) {
+  @if (last?.createdAt || isUnread() || ownPreview()) {
     <div class="card__meta text-body-10">
       @if (last?.createdAt) {
         <time [attr.datetime]="last?.createdAt">{{
           last?.createdAt | dayjs: "format" : "D MMM"
         }}</time>
       }
-      @if (isUnread()) {
-        @if (chat().unreadCount; as count) {
-          <span class="card__count" [attr.aria-label]="'Непрочитанных: ' + count">
-            {{ count > 99 ? "99+" : count }}
-          </span>
-        } @else {
-          <span class="card__dot" role="img" aria-label="Непрочитанные сообщения"></span>
+      <div class="card__status">
+        @if (!project() && ownPreview() && last) {
+          <app-chat-receipt [read]="last.isRead" />
         }
-      }
+        @if (isUnread()) {
+          @if (chat().unreadCount; as count) {
+            <span class="card__count" [attr.aria-label]="'Непрочитанных: ' + count">
+              {{ count > 99 ? "99+" : count }}
+            </span>
+          } @else {
+            <span class="card__dot" role="img" aria-label="Непрочитанные сообщения"></span>
+          }
+        }
+      </div>
     </div>
   }
 </div>
