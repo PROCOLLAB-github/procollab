@@ -128,14 +128,7 @@
                   message.createdAt | dayjs: "format" : "HH:mm"
                 }}</time>
                 @if (isMine(message)) {
-                  <span
-                    class="message__receipt"
-                    [class.message__receipt--read]="message.isRead"
-                    [attr.aria-label]="message.isRead ? 'Прочитано' : 'Отправлено'"
-                    [title]="message.isRead ? 'Прочитано' : 'Отправлено'"
-                    role="img"
-                    >{{ message.isRead ? "✓✓" : "✓" }}</span
-                  >
+                  <app-chat-receipt [read]="message.isRead" />
                 }
               </footer>
             </div>

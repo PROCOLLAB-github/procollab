@@ -28,6 +28,10 @@
   color: var(--dark-grey);
 }
 
+.card__own {
+  color: var(--ui-text);
+}
+
 .card--unread .card__preview {
   color: var(--ui-text);
 }
@@ -37,6 +41,16 @@
   gap: 3px;
   justify-items: end;
   white-space: nowrap;
+}
+
+.card__status {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+
+  &:empty {
+    display: none;
+  }
 }
 
 .card__count,
