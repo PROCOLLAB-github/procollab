@@ -1,6 +1,6 @@
 <!-- @format -->
 
-<div class="message-input" [class.message-input--direct]="directDialog()">
+<div class="message-input" [class.message-input--direct]="accessibleComposer()">
   @if (attachFiles.length) {
     <ul class="message-input__action action files-list">
       @for (file of attachFiles; let index = $index; track file) {
@@ -45,7 +45,7 @@
               </path>
             </svg>
           } @else {
-            @if (directDialog()) {
+            @if (accessibleComposer()) {
               @if (file.failed) {
                 <button appButton="text" type="button" (click)="upload(file)">
                   Повторить загрузку
@@ -82,7 +82,7 @@
         </div>
         <div class="action__info text-body-14">{{ editingMessage.text }}</div>
       </div>
-      @if (directDialog()) {
+      @if (accessibleComposer()) {
         <button appButton="icon" type="button" aria-label="Отменить" (click)="cancel.emit()">
           <i appIcon icon="cross" appSquare="16" aria-hidden="true"></i>
         </button>
@@ -102,7 +102,7 @@
           {{ replyMessage()?.text || (directDialog() ? "Вложение" : "") }}
         </div>
       </div>
-      @if (directDialog()) {
+      @if (accessibleComposer()) {
         <button appButton="icon" type="button" aria-label="Отменить" (click)="cancel.emit()">
           <i appIcon icon="cross" appSquare="16" aria-hidden="true"></i>
         </button>
@@ -122,12 +122,12 @@
       [dropSpecialCharacters]="true"
       [placeholder]="placeholder()"
       [disabled]="composerDisabled()"
-      [attr.aria-label]="directDialog() ? 'Сообщение' : null"
+      [attr.aria-label]="accessibleComposer() ? 'Сообщение' : null"
       rows="1"
       [value]="value.text"
       class="message-input__field text-body-12"
     ></textarea>
-    @if (directDialog()) {
+    @if (accessibleComposer()) {
       @if (!editingMessage) {
         <input #fileInput type="file" multiple hidden (change)="onUpload($event)" />
         <button

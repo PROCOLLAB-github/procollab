@@ -1,26 +1,24 @@
 /** @format */
 
-import { DestroyRef, inject, Injectable } from "@angular/core";
-import { ActivatedRoute, Router } from "@angular/router";
+import { computed, DestroyRef, inject, Injectable, signal } from "@angular/core";
 import { NavService } from "@api/shared/nav.service";
 import { ChatListItem } from "@domain/chat/chat-item.model";
-import { map, Observable } from "rxjs";
-import { takeUntilDestroyed, toObservable } from "@angular/core/rxjs-interop";
+import { ChatGroupsRepositoryPort } from "@domain/chat/ports/chat-groups.port";
+import { catchError, map, of, Subject, switchMap } from "rxjs";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { ChatUIInfoService } from "./ui/chat-ui-info.service";
-import { LoggerService } from "@core/lib/services/logger/logger.service";
-import { AppRoutes } from "@api/paths/app-routes";
 import { ChatUnreadStateService } from "../chat-unread-state.service";
 import { ObserveMessagesUseCase } from "../use-cases/observe-messages.use-case";
 import { ProfileInfoService } from "@api/profile/facades/profile-info.service";
 
+export type ChatKind = "direct" | "projects";
+
 /** Управляет списком личных/групповых чатов и глобальным индикатором непрочитанных. */
 @Injectable()
 export class ChatInfoService {
-  private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
   private readonly navService = inject(NavService);
-  private readonly logger = inject(LoggerService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly repository = inject(ChatGroupsRepositoryPort);
 
   private readonly chatUnreadState = inject(ChatUnreadStateService);
   private readonly chatUIInfoService = inject(ChatUIInfoService);
@@ -30,11 +28,15 @@ export class ChatInfoService {
 
   private readonly chatsData = this.chatUIInfoService.chatsData;
   private readonly profile = this.profileInfoService.profile;
+  private readonly load = new Subject<ChatKind>();
+  private readonly cached = new Map<ChatKind, ChatListItem[]>();
+  private currentKind?: ChatKind;
 
-  readonly chats: Observable<ChatListItem[]> = toObservable(this.chatsData).pipe(
-    // Непрочитанность считается относительно текущего пользователя.
-    map(chats =>
-      chats.map(chat => ({
+  readonly listState = signal<"loading" | "ready" | "error">("loading");
+
+  readonly chats = computed(() =>
+    this.chatsData()
+      .map(chat => ({
         ...chat,
         isUnread:
           chat.unreadCount !== undefined
@@ -42,29 +44,43 @@ export class ChatInfoService {
             : !!chat.lastMessage?.author &&
               this.profile()?.id !== chat.lastMessage.author.id &&
               !chat.lastMessage.isRead,
-      })),
-    ),
-    map(chats => chats.sort((a, b) => Number(b.isUnread) - Number(a.isUnread))),
-    takeUntilDestroyed(),
+      }))
+      .sort((a, b) => Number(b.isUnread) - Number(a.isUnread)),
   );
 
   initializationChats(): void {
-    this.navService.setNavTitle("Чат");
-
-    setTimeout(() => {
-      this.chatUnreadState.ensureLoaded();
-    });
+    this.navService.setNavTitle("Чаты");
+    this.chatUnreadState.ensureLoaded();
+    this.profileInfoService.ensureProfileLoaded();
 
     this.initializationChatMessage();
 
-    this.route.data
+    this.load
       .pipe(
-        map(r => r["data"]),
+        switchMap(kind =>
+          this.repository.getChats(kind).pipe(
+            map(items => ({ kind, items })),
+            catchError(() => of({ kind, items: null })),
+          ),
+        ),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe(chats => {
-        this.chatsData.set(chats);
+      .subscribe(({ kind, items }) => {
+        if (items) {
+          this.cached.set(kind, items);
+          this.chatsData.set(items);
+        }
+        this.listState.set(items ? "ready" : "error");
       });
+  }
+
+  select(kind: ChatKind, reload = false): void {
+    if (kind === this.currentKind && !reload) return;
+    this.currentKind = kind;
+    const cached = this.cached.get(kind);
+    this.chatsData.set(cached ?? []);
+    this.listState.set(cached && !reload ? "ready" : "loading");
+    this.load.next(kind);
   }
 
   private initializationChatMessage(): void {
@@ -73,17 +89,9 @@ export class ChatInfoService {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(result => {
         this.chatUIInfoService.applyInitializationMessages(result);
+        if (this.currentKind && this.cached.has(this.currentKind)) {
+          this.cached.set(this.currentKind, this.chatsData());
+        }
       });
-  }
-
-  onGotoChat(id: string | number) {
-    const redirectUrl =
-      typeof id === "string" && id.includes("_")
-        ? AppRoutes.chats.detail(id)
-        : AppRoutes.projects.chat(id);
-
-    this.router
-      .navigateByUrl(redirectUrl)
-      .then(() => this.logger.debug("Route changed from ChatComponent"));
   }
 }

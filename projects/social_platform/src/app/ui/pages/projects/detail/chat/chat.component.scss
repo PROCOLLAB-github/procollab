@@ -2,13 +2,62 @@
 
 @use "styles/responsive";
 
-$header-height: 58px + 18px * 2;
-$input-height: 66px + 18px;
+:host(.embedded-chat) {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--white);
+}
+
+.chat-header {
+  display: flex;
+  flex: none;
+  gap: var(--ui-space-sm);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--ui-space-xs) var(--ui-space-md);
+  border-bottom: 1px solid var(--medium-grey-for-outline);
+
+  &__title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--ui-text);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__back,
+  &__details {
+    flex: none;
+  }
+
+  &__details {
+    padding: var(--ui-space-xs) var(--ui-space-sm);
+  }
+
+  &__back {
+    @include responsive.apply-desktop {
+      display: none;
+    }
+  }
+
+  @include responsive.apply-mobile {
+    padding-inline: var(--ui-space-sm);
+  }
+}
 
 .chat-page {
   display: grid;
-  grid-template-columns: 7fr 3fr;
-  grid-gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+
+  @include responsive.apply-desktop {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 3fr);
+  }
 
   &__aside {
     display: none;
@@ -24,38 +73,78 @@ $input-height: 66px + 18px;
     }
   }
 
-  &__text {
-    width: 60%;
+  &__status {
+    padding: var(--ui-space-sm) var(--ui-space-md);
+    color: var(--grey-for-text);
     text-align: center;
   }
 
   &__placeholder {
     position: absolute;
-    top: 50%;
-    left: 10%;
-    z-index: 1;
+    inset: 0 0 66px;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: var(--ui-space-sm);
     align-items: center;
+    justify-content: center;
+    padding: var(--ui-space-sm);
     color: var(--grey-for-text);
+    text-align: center;
+    pointer-events: none;
+  }
+
+  &--embedded {
+    flex: 1;
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    min-height: 0;
+
+    .chat-page__main,
+    .chat-page__aside {
+      grid-area: 1 / 1;
+      min-width: 0;
+      min-height: 0;
+    }
+
+    .chat-page__main[inert] {
+      visibility: hidden;
+    }
+
+    .chat-page__aside {
+      display: none;
+      gap: var(--ui-space-md);
+      padding: var(--ui-space-md);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+
+      &-visible {
+        display: grid;
+        align-content: start;
+      }
+    }
+
+    .info {
+      min-height: auto;
+      padding: var(--ui-space-md);
+    }
   }
 }
 
 .main {
+  position: relative;
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  min-height: 0;
 
   &__chat {
-    display: none;
-    flex-grow: 1;
-
-    &-visible {
-      display: block;
-    }
+    display: block;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
 
     @include responsive.apply-desktop {
-      display: block;
       background-color: var(--light-white);
       border-radius: 15px;
     }
@@ -103,6 +192,7 @@ $input-height: 66px + 18px;
 
   &__name {
     color: var(--black);
+    overflow-wrap: anywhere;
   }
 
   &__i {

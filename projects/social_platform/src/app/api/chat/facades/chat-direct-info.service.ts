@@ -1,11 +1,25 @@
 /** @format */
 
-import { DestroyRef, inject, Injectable } from "@angular/core";
+import { computed, DestroyRef, inject, Injectable } from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { ActivatedRoute } from "@angular/router";
 import { ChatMessage } from "@domain/chat/chat-message.model";
-import { map, Observable, switchMap, tap } from "rxjs";
+import { SendChatMessageDto } from "@domain/chat/chat.model";
+import { Project } from "@domain/project/project.model";
+import {
+  distinctUntilChanged,
+  EMPTY,
+  exhaustMap,
+  filter,
+  finalize,
+  map,
+  merge,
+  startWith,
+  Subject,
+  switchMap,
+  tap,
+} from "rxjs";
 import { ChatDirectUIInfoService } from "./ui/chat-direct-ui-info.service";
-import { ApiPagination } from "@domain/other/api-pagination.model";
 import { LoadProjectFilesUseCase } from "../use-cases/load-project-files.use-case";
 import { LoadMessagesUseCase } from "../use-cases/load-messages.use-case";
 import { ObserveMessagesUseCase } from "../use-cases/observe-messages.use-case";
@@ -17,252 +31,167 @@ import { SendMessageUseCase } from "../use-cases/send-message.use-case";
 import { EditMessageUseCase } from "../use-cases/edit-message.use-case";
 import { DeleteMessageUseCase } from "../use-cases/delete-message.use-case";
 import { StartTypingUseCase } from "../use-cases/start-typing.use-case";
-import { ReadMessageUseCase } from "../use-cases/read-message.use-case";
 import { ProfileInfoService } from "@api/profile/facades/profile-info.service";
-import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 
-/** Фасад личного чата: загрузка истории/файлов и подписки realtime (печать, read, edit/delete), отправка сообщений. */
+const MESSAGES_PER_PAGE = 20;
+
+/** История, файлы и realtime-события выбранного чата проекта. */
 @Injectable()
 export class ChatDirectInfoService {
   private readonly route = inject(ActivatedRoute);
-  private readonly chatDirectUIInfoService = inject(ChatDirectUIInfoService);
+  private readonly state = inject(ChatDirectUIInfoService);
   private readonly profileInfoService = inject(ProfileInfoService);
   private readonly destroyRef = inject(DestroyRef);
 
-  private readonly loadProjectFilesUseCase = inject(LoadProjectFilesUseCase);
-  private readonly loadMessagesUseCase = inject(LoadMessagesUseCase);
-  private readonly observeMessagesUseCase = inject(ObserveMessagesUseCase);
-  private readonly observeTypingUseCase = inject(ObserveTypingUseCase);
-  private readonly observeEditMessageUseCase = inject(ObserveEditMessageUseCase);
-  private readonly observeDeleteMessageUseCase = inject(ObserveDeleteMessageUseCase);
-  private readonly observeReadMessageUseCase = inject(ObserveReadMessageUseCase);
-  private readonly sendMessageUseCase = inject(SendMessageUseCase);
-  private readonly editMessageUseCase = inject(EditMessageUseCase);
-  private readonly deleteMessageUseCase = inject(DeleteMessageUseCase);
-  private readonly startTypingUseCase = inject(StartTypingUseCase);
-  private readonly readMessageUseCase = inject(ReadMessageUseCase);
+  private readonly loadProjectFiles = inject(LoadProjectFilesUseCase);
+  private readonly loadMessages = inject(LoadMessagesUseCase);
+  private readonly observeMessages = inject(ObserveMessagesUseCase);
+  private readonly observeTyping = inject(ObserveTypingUseCase);
+  private readonly observeEdits = inject(ObserveEditMessageUseCase);
+  private readonly observeDeletes = inject(ObserveDeleteMessageUseCase);
+  private readonly observeReads = inject(ObserveReadMessageUseCase);
+  private readonly sendMessage = inject(SendMessageUseCase);
+  private readonly editMessage = inject(EditMessageUseCase);
+  private readonly deleteMessage = inject(DeleteMessageUseCase);
+  private readonly startTyping = inject(StartTypingUseCase);
 
-  // Сохраняем тип чата для использования в методах
-  private chatType: "direct" | "project" = "direct";
-
-  /** Список пользователей, которые сейчас печатают */
-  readonly typingPersons = this.chatDirectUIInfoService.typingPersons;
-
-  /** Данные текущего чата */
-  readonly chat = this.chatDirectUIInfoService.chat;
-
-  /** Массив сообщений чата */
-  readonly messages = this.chatDirectUIInfoService.messages;
-
-  /** Все файлы, загруженные в чат */
-  readonly chatFiles = this.chatDirectUIInfoService.chatFiles;
-
-  /** ID текущего пользователя */
-  readonly currentUserId = this.chatDirectUIInfoService.currentUserId;
-
-  /** Флаг процесса загрузки сообщений */
-  readonly fetching = this.chatDirectUIInfoService.fetching;
-
+  private readonly pageRequests = new Subject<void>();
   private readonly profile = this.profileInfoService.profile;
+  readonly currentUserId = computed(() => this.profile()?.id);
 
-  initializationChatDirect(type: "direct" | "project"): void {
-    this.chatType = type; // Сохраняем тип чата
-
+  initializeProjectChat(): void {
     this.route.data
       .pipe(
-        map(r => r["data"]),
-        tap(chat => {
-          this.chat.set(chat);
-          this.chatDirectUIInfoService.currentChatId.set(this.getChatId());
+        map(data => data["data"] as Project | undefined),
+        distinctUntilChanged((previous, next) => previous?.id === next?.id),
+        switchMap(project => {
+          const chatId = project?.id ? String(project.id) : undefined;
+          this.state.reset(chatId);
+          if (!project || !chatId) return EMPTY;
+
+          return merge(
+            this.loadProjectFiles.execute(project.id).pipe(
+              tap(result => {
+                if (result.ok) this.state.chatFiles.set(result.value);
+              }),
+            ),
+            this.pageRequests.pipe(
+              startWith(undefined),
+              exhaustMap(() => this.fetchMessages(chatId)),
+            ),
+            this.observeMessages.execute().pipe(
+              filter(event => String(event?.chatId) === chatId && !event.isReplay),
+              tap(event => this.state.applyMessageEvent(event)),
+            ),
+            this.observeEdits.execute().pipe(
+              filter(event => String(event?.chatId) === chatId),
+              tap(event => this.state.editMessagesEvent(event)),
+            ),
+            this.observeDeletes.execute().pipe(
+              filter(event => event?.chatType === "project" && String(event.chatId) === chatId),
+              tap(event => this.state.deleteMessagesEvent(event)),
+            ),
+            this.observeReads.execute().pipe(
+              filter(event => event?.chatType === "project" && String(event.chatId) === chatId),
+              tap(event => this.state.readMessagesEvent(event)),
+            ),
+            this.observeTyping.execute().pipe(
+              filter(event => event?.chatType === "project" && String(event.chatId) === chatId),
+              tap(event => {
+                if (event.userId === this.currentUserId()) return;
+                const member = project.collaborators?.find(item => item.userId === event.userId);
+                if (member) this.state.applyTypingEvent(member);
+              }),
+            ),
+          );
         }),
-        switchMap(() => this.fetchMessages(type)),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe();
 
-    // Инициализация обработчиков WebSocket событий
-    this.initMessageEvent();
-    this.initTypingEvent();
-    this.initDeleteEvent();
-    this.initEditEvent();
-    this.initReadEvent();
-
     this.profileInfoService.ensureProfileLoaded();
-  }
-
-  initializationChatFiles(): void {
-    this.loadProjectFilesUseCase
-      .execute(Number(this.route.parent?.snapshot.paramMap.get("projectId")))
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(result => {
-        if (!result.ok) {
-          return;
-        }
-
-        this.chatFiles.set(result.value);
-      });
-  }
-
-  destroy(): void {
-    this.chatDirectUIInfoService.clearTypingTimeouts();
-  }
-
-  private getChatId(): string {
-    return this.chatType === "direct"
-      ? (this.chat()?.id ?? "")
-      : (this.route.parent?.snapshot.paramMap.get("projectId") ?? "");
-  }
-
-  private fetchMessages(type: "direct" | "project"): Observable<ApiPagination<ChatMessage>> {
-    return this.loadMessagesUseCase
-      .execute(
-        +this.getChatId(),
-        type === "direct" ? "directs" : "projects",
-        this.messages().length > 0 ? this.messages().length : 0,
-        this.chatDirectUIInfoService.messagesPerFetch,
-      )
-      .pipe(
-        tap(result => {
-          if (result.ok) {
-            this.chatDirectUIInfoService.applyInitMessagesEvent(result.value);
-          }
-        }),
-        map(result =>
-          result.ok
-            ? result.value
-            : ({ count: 0, results: [], next: "", previous: "" } as ApiPagination<ChatMessage>),
-        ),
-      );
-  }
-
-  private initMessageEvent(): void {
-    this.observeMessagesUseCase
-      .execute()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(result => {
-        this.chatDirectUIInfoService.applyMessageEvent(result);
-      });
-  }
-
-  private initTypingEvent(): void {
-    this.observeTypingUseCase
-      .execute()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
-        this.chatDirectUIInfoService.applyTypingEvent();
-      });
-  }
-
-  private initEditEvent(): void {
-    this.observeEditMessageUseCase
-      .execute()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(result => {
-        this.chatDirectUIInfoService.editMessahesEvent(result);
-      });
-  }
-
-  private initDeleteEvent(): void {
-    this.observeDeleteMessageUseCase
-      .execute()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(result => {
-        this.chatDirectUIInfoService.deleteMessagesEvent(result);
-      });
-  }
-
-  private initReadEvent(): void {
-    this.observeReadMessageUseCase
-      .execute()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(result => {
-        this.chatDirectUIInfoService.readMessagesEvent(result);
-      });
+    this.destroyRef.onDestroy(() => this.state.clearTypingTimeouts());
   }
 
   onFetchMessages(): void {
     if (
-      (this.messages().length < this.chatDirectUIInfoService.messagesTotalCount() ||
-        this.chatDirectUIInfoService.messagesTotalCount() === 0) &&
-      !this.fetching()
+      !this.state.historyLoaded() ||
+      this.state.messages().filter(message => message.id > 0).length <
+        this.state.messagesTotalCount()
     ) {
-      this.fetching.set(true);
-      this.fetchMessages(this.chatType)
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe(() => {
-          this.fetching.set(false);
-        });
+      this.pageRequests.next();
     }
   }
 
-  onSubmitMessage(message: any): void {
-    this.sendMessageUseCase.execute({
-      replyTo: message.replyTo,
-      text: message.text,
-      fileUrls: message.fileUrls,
-      chatType: this.chatType,
-      chatId: this.getChatId(),
-    });
+  onSubmitMessage(message: Pick<SendChatMessageDto, "text" | "fileUrls" | "replyTo">): void {
+    const chatId = this.state.currentChatId();
+    if (!chatId) return;
 
-    // Бэк отдаёт по WS только ack-фрейм без тела, поэтому сразу добавляем сообщение локально.
-    // На reload реальное сообщение из истории придёт по HTTP — это локальное затрётся при следующей загрузке чата.
-    if (this.profile() && message.text) {
+    this.sendMessage.execute({ ...message, chatType: "project", chatId });
+
+    const author = this.profile();
+    // WebSocket присылает только подтверждение отправки без тела сообщения.
+    if (author && message.text) {
       const optimistic: ChatMessage = {
         id: -Date.now(),
-        author: this.profile()!,
+        author,
         text: message.text,
-        replyTo:
-          message.replyTo != null
-            ? (this.messages().find(m => m.id === message.replyTo) ?? null)
-            : null,
+        replyTo: this.state.messages().find(item => item.id === message.replyTo) ?? null,
         files: [],
         isEdited: false,
         isRead: false,
         isDeleted: false,
         createdAt: new Date().toISOString(),
       };
-      this.chatDirectUIInfoService.applyMessageEvent({
-        chatId: this.getChatId(),
-        message: optimistic,
-      });
+      this.state.applyMessageEvent({ chatId, message: optimistic });
     }
   }
 
-  onEditMessage(message: ChatMessage): void {
-    this.editMessageUseCase.execute({
+  onEditMessage(message: Pick<ChatMessage, "text" | "id">): void {
+    const chatId = this.state.currentChatId();
+    if (!chatId) return;
+
+    this.editMessage.execute({
       text: message.text,
       messageId: message.id,
-      chatType: this.chatType,
-      chatId: this.getChatId(),
+      chatType: "project",
+      chatId,
     });
 
-    // Бэк по edit_message тоже шлёт ack без тела — без локального апдейта отредактированный текст
-    // не появляется до перезагрузки. Подменяем текст в списке сразу.
-    this.chatDirectUIInfoService.messages.update(list =>
-      list.map(m => (m.id === message.id ? { ...m, text: message.text, isEdited: true } : m)),
+    // WebSocket присылает только подтверждение редактирования без тела сообщения.
+    this.state.messages.update(list =>
+      list.map(item =>
+        item.id === message.id ? { ...item, text: message.text, isEdited: true } : item,
+      ),
     );
   }
 
   onDeleteMessage(messageId: number): void {
-    this.deleteMessageUseCase.execute({
-      chatId: this.getChatId(),
-      chatType: this.chatType,
-      messageId,
-    });
+    const chatId = this.state.currentChatId();
+    if (chatId) this.deleteMessage.execute({ chatId, chatType: "project", messageId });
   }
 
   onType(): void {
-    this.startTypingUseCase.execute({
-      chatType: this.chatType,
-      chatId: this.getChatId(),
-    });
+    const chatId = this.state.currentChatId();
+    if (chatId) this.startTyping.execute({ chatType: "project", chatId });
   }
 
-  onReadMessage(messageId: number): void {
-    this.readMessageUseCase.execute({
-      chatType: this.chatType,
-      chatId: this.getChatId(),
-      messageId,
-    });
+  private fetchMessages(chatId: string) {
+    this.state.fetching.set(true);
+    this.state.historyError.set(false);
+    return this.loadMessages
+      .execute(
+        chatId,
+        "projects",
+        this.state.messages().filter(message => message.id > 0).length,
+        MESSAGES_PER_PAGE,
+      )
+      .pipe(
+        tap(result => {
+          if (result.ok) this.state.applyInitMessagesEvent(result.value);
+          else this.state.historyError.set(true);
+        }),
+        finalize(() => this.state.fetching.set(false)),
+      );
   }
 }

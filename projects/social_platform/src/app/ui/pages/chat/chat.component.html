@@ -1,40 +1,72 @@
 <!-- @format -->
 
-<div class="page">
-  <div class="page__bar">
-    <app-back namespace="чаты" path="/office/feed"></app-back>
+<h1 class="heading text-heading-3">Чаты</h1>
+<div class="workspace" [class.workspace--conversation]="selectedId() !== null">
+  <section class="sidebar" aria-label="Список чатов">
+    <div class="sidebar__controls">
+      <label class="search">
+        <i appIcon icon="search" appSquare="16" aria-hidden="true"></i>
+        <input
+          type="search"
+          aria-label="Поиск чатов"
+          placeholder="Поиск чатов"
+          [value]="query()"
+          (input)="query.set($any($event.target).value)"
+        />
+      </label>
+      <nav class="tabs text-body-12" aria-label="Разделы чатов">
+        <a
+          routerLink="/office/chats/directs"
+          [attr.aria-current]="kind() === 'direct' ? 'page' : null"
+        >
+          Личные
+        </a>
+        <a
+          routerLink="/office/chats/groups"
+          [attr.aria-current]="kind() === 'projects' ? 'page' : null"
+        >
+          Проекты
+        </a>
+      </nav>
+    </div>
 
-    <app-bar
-      class="bar"
-      [backHave]="false"
-      [links]="[
-        {
-          link: '/office/chats/directs',
-          linkText: 'Личные чаты',
-          isRouterLinkActiveOptions: false,
-        },
-        {
-          link: '/office/chats/groups',
-          linkText: 'Чаты проектов',
-          isRouterLinkActiveOptions: false,
-        },
-      ]"
-    ></app-bar>
-  </div>
-
-  <div class="page__list">
-    @for (c of chats | async; track c.id; let last = $last) {
-      <app-chat-card
-        [chat]="c"
-        [isLast]="last"
-        [isUnread]="c.isUnread ?? false"
-        role="link"
-        tabindex="0"
-        (click)="onGotoChat(c.id)"
-        (keydown.enter)="onGotoChat(c.id)"
-      ></app-chat-card>
-    } @empty {
-      <p class="page__empty text-body-12">Чатов пока нет</p>
+    <div class="sidebar__list" [attr.aria-busy]="listState() === 'loading'">
+      @if (listState() === "loading") {
+        <p class="list-feedback text-body-12" role="status">Загрузка чатов…</p>
+      } @else if (listState() === "error") {
+        <div class="list-feedback text-body-12" role="alert">
+          Не удалось загрузить чаты.
+          <button appButton="text" type="button" (click)="reload()">Повторить</button>
+        </div>
+      }
+      @for (c of chats(); track c.id) {
+        <a
+          class="chat-link"
+          [routerLink]="chatLink(c.id)"
+          [attr.aria-current]="selectedId() === '' + c.id ? 'page' : null"
+        >
+          <app-chat-card
+            [chat]="c"
+            [project]="kind() === 'projects'"
+            [isUnread]="c.isUnread ?? false"
+          />
+        </a>
+      } @empty {
+        @if (listState() === "ready") {
+          <p class="list-feedback text-body-12">
+            {{ query().trim() ? "Чаты не найдены" : "Чатов пока нет" }}
+          </p>
+        }
+      }
+    </div>
+  </section>
+  <div class="conversation">
+    <router-outlet />
+    @if (selectedId() === null) {
+      <div class="conversation__empty">
+        <i appIcon icon="empty-chat" appSquare="24" aria-hidden="true"></i>
+        <p class="text-body-14">Выберите переписку</p>
+      </div>
     }
   </div>
 </div>

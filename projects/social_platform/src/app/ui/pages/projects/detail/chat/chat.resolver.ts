@@ -2,7 +2,7 @@
 
 import { inject } from "@angular/core";
 import { ActivatedRouteSnapshot, ResolveFn } from "@angular/router";
-import { of, switchMap } from "rxjs";
+import { map } from "rxjs";
 import { Project } from "@domain/project/project.model";
 import { ProjectsDetailUIInfoService } from "@api/project/facades/detail/ui/projects-detail-ui.service";
 import { GetProjectUseCase } from "@api/project/use-cases/get-project.use-case";
@@ -11,17 +11,19 @@ import { GetProjectUseCase } from "@api/project/use-cases/get-project.use-case";
 export const ProjectChatResolver: ResolveFn<Project> = (route: ActivatedRouteSnapshot) => {
   const getProjectUseCase = inject(GetProjectUseCase);
   const projectsDetailUIInfoService = inject(ProjectsDetailUIInfoService);
-  const id = Number(route.parent?.paramMap.get("projectId"));
+  const id = Number(route.paramMap.get("projectId") ?? route.parent?.paramMap.get("projectId"));
 
   return getProjectUseCase.execute(id).pipe(
-    switchMap(result => {
+    map(result => {
       if (!result.ok) {
-        return of(new Project());
+        return new Project();
       }
 
       const project = result.value;
-      projectsDetailUIInfoService.applySetProject(project);
-      return of(project);
+      if (!route.data?.["embeddedChat"]) {
+        projectsDetailUIInfoService.applySetProject(project);
+      }
+      return project;
     }),
   );
 };

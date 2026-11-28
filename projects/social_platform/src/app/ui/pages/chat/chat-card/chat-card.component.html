@@ -1,36 +1,42 @@
 <!-- @format -->
 
-@let lastMessage = chat().lastMessage;
-
-<div class="card" [class.card--last]="isLast()" [class.card--unread]="isUnread()">
-  <div class="card__row">
-    <app-avatar
-      class="card__avatar"
-      [isOnline]="chat().opponent?.relations?.isOnline ?? false"
-      [url]="chat().imageAddress"
-      [size]="60"
-    ></app-avatar>
-    <div class="card__body">
-      <div class="card__name text-body-16">
-        {{ chat().name }}
-      </div>
-      @if (lastMessage?.text || lastMessage?.files?.length) {
-        <div class="card__last-message">
-          <app-avatar
-            class="card__last-user"
-            [url]="lastMessage?.author?.personal?.avatar ?? ''"
-            [size]="25"
-          ></app-avatar>
-          <div class="card__last-text text-body-12">{{ lastMessage?.text || "Вложение" }}</div>
-        </div>
+@let last = chat().lastMessage;
+<div class="card" [class.card--unread]="isUnread()">
+  <app-avatar
+    [isOnline]="chat().opponent?.relations?.isOnline ?? false"
+    [url]="chat().imageAddress"
+    [size]="36"
+  />
+  <div class="card__body">
+    <p class="card__name text-body-12-bold">{{ chat().name }}</p>
+    <p class="card__preview text-body-10">
+      @if (last?.isDeleted) {
+        Сообщение удалено
+      } @else if (last?.text || last?.files?.length) {
+        @if (project() && last?.author; as author) {
+          <span>{{ author.firstName }}:</span>
+        }
+        {{ last?.text || "Вложение" }}
+      } @else {
+        Сообщений пока нет
       }
-    </div>
+    </p>
   </div>
-  @if (lastMessage?.text || lastMessage?.files?.length) {
-    <div class="card__right text-body-14">
-      <p>{{ lastMessage?.createdAt | dayjs: "format" : "DD MMMM" }}</p>
+  @if (last?.createdAt || isUnread()) {
+    <div class="card__meta text-body-10">
+      @if (last?.createdAt) {
+        <time [attr.datetime]="last?.createdAt">{{
+          last?.createdAt | dayjs: "format" : "D MMM"
+        }}</time>
+      }
       @if (isUnread()) {
-        <div class="card__unreads"></div>
+        @if (chat().unreadCount; as count) {
+          <span class="card__count" [attr.aria-label]="'Непрочитанных: ' + count">
+            {{ count > 99 ? "99+" : count }}
+          </span>
+        } @else {
+          <span class="card__dot" role="img" aria-label="Непрочитанные сообщения"></span>
+        }
       }
     </div>
   }
