@@ -22,7 +22,13 @@ jobs:
       - run: npm ci
       - run: npm run format:check
       - run: npm run lint:ts
-      - run: npm run test:ci
+      - name: Run Angular tests in separate processes
+        env:
+          NODE_OPTIONS: "--max-old-space-size=4096"
+        run: |
+          npm run test:vitest:ci -- --shard=1/2 --maxWorkers=2
+          npm run test:vitest:ci -- --shard=2/2 --maxWorkers=2
+          npm run test:solution-contract
       - run: npm run build:pr
       - name: Deploy to dev-stage
         if: github.event_name == 'push'
