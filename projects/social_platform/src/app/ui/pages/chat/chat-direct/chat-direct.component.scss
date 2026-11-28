@@ -1,17 +1,18 @@
 /** @format */
 
 :host {
-  display: block;
+  display: flex;
+  flex: 1;
   min-width: 0;
+  min-height: 0;
 }
 
 .page {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: var(--ui-space-md);
   min-width: 0;
-  height: calc(100dvh - 120px);
-  min-height: 380px;
+  min-height: 0;
 }
 
 .dialog {
@@ -22,8 +23,6 @@
   min-height: 0;
   overflow: hidden;
   background: var(--white);
-  border: 1px solid var(--medium-grey-for-outline);
-  border-radius: var(--rounded-xl);
 }
 
 .dialog__header {
@@ -31,7 +30,8 @@
   flex: none;
   gap: var(--ui-space-xs);
   align-items: center;
-  padding: var(--ui-space-md);
+  min-height: 52px;
+  padding: var(--ui-space-xs) var(--ui-space-sm);
   border-bottom: 1px solid var(--medium-grey-for-outline);
 }
 
@@ -51,12 +51,13 @@
     flex: none;
   }
 
-  h1 {
-    overflow-wrap: anywhere;
+  h2 {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 
-.dialog__status,
 .dialog__notice,
 .dialog__typing {
   padding: var(--ui-space-xs) var(--ui-space-md);
@@ -64,22 +65,25 @@
 }
 
 .dialog__status {
-  background: var(--ui-message-surface);
+  margin-inline-start: auto;
+  color: var(--dark-grey);
+  text-align: end;
 }
 
 .history {
   flex: 1;
   min-height: 0;
-  padding: var(--ui-space-md);
+  padding: var(--ui-space-sm) clamp(12px, 3vw, 28px);
   overflow-y: auto;
   overscroll-behavior: contain;
   overflow-anchor: none;
+  scrollbar-width: thin;
 }
 
 .history__day,
 .history__notice,
 .history__unread {
-  margin: var(--ui-space-sm) 0;
+  margin: var(--ui-space-xs) 0;
   color: var(--dark-grey);
   text-align: center;
 }
@@ -99,7 +103,7 @@
   display: flex;
   gap: var(--ui-space-xs);
   align-items: flex-start;
-  margin: var(--ui-space-sm) 0;
+  margin: var(--ui-space-xs) 0;
 }
 
 .message--mine {
@@ -110,8 +114,8 @@
     border-color: transparent;
   }
 
-  .message__heading {
-    justify-content: flex-end;
+  .message__actions {
+    order: -1;
   }
 }
 
@@ -121,32 +125,20 @@
 
 .message__body {
   width: fit-content;
-  min-width: 96px;
-  max-width: min(84%, 560px);
-  padding: var(--ui-space-xs) var(--ui-space-sm);
+  max-width: min(calc(100% - 80px), 520px);
+  padding: 6px 9px;
   overflow-wrap: anywhere;
   background: var(--white);
   border: 1px solid var(--medium-grey-for-outline);
   border-radius: var(--rounded-lg);
 }
 
-.message__heading {
-  display: flex;
-  gap: var(--ui-space-xs);
-  align-items: center;
-  justify-content: space-between;
-}
-
 .message__actions.ui-button {
   flex: none;
-  width: 32px;
-  min-width: 32px;
-  height: 32px;
-  min-height: 32px;
-}
-
-.message__author {
-  color: var(--accent-dark);
+  width: 24px;
+  min-width: 24px;
+  height: 30px;
+  min-height: 30px;
 }
 
 .message__quote {
@@ -168,6 +160,7 @@
 }
 
 .message__text {
+  line-height: 1.45;
   white-space: pre-wrap;
 }
 
@@ -175,7 +168,7 @@
 .message__images {
   display: grid;
   gap: var(--ui-space-xs);
-  margin-top: var(--ui-space-xs);
+  margin-top: 3px;
 }
 
 .message__images {
@@ -246,7 +239,7 @@
 
 .dialog__composer {
   flex: none;
-  padding: var(--ui-space-sm) var(--ui-space-md);
+  padding: var(--ui-space-xs) var(--ui-space-sm);
   border-top: 1px solid var(--medium-grey-for-outline);
 }
 
@@ -271,15 +264,6 @@
 }
 
 @media (max-width: 999px) {
-  .page {
-    height: calc(100dvh - 64px);
-    min-height: 300px;
-  }
-
-  .page__bar {
-    display: none;
-  }
-
   .dialog__mobile-back {
     display: block;
     flex: none;

@@ -30,8 +30,7 @@ export class ChatCardComponent {
   /** Данные чата для отображения */
   readonly chat = input.required<ChatListItem>();
 
-  /** Флаг последнего элемента в списке (для стилизации) */
-  readonly isLast = input<boolean>(false);
+  readonly project = input(false);
 
   /** Флаг непрочитанного сообщения — передаётся из фасада через родительский компонент */
   readonly isUnread = input<boolean>(false);

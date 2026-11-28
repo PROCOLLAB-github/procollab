@@ -1,67 +1,64 @@
+/** @format */
+
 .card {
-  position: relative;
-  padding: 20px;
-  cursor: pointer;
-  background-color: var(--white);
-  border-bottom: 1px solid var(--grey-button);
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  gap: var(--ui-space-xs);
+  align-items: center;
+  min-height: 56px;
+  padding: var(--ui-space-xs) var(--ui-space-sm);
+  color: var(--ui-text);
+}
 
-  &--last {
-    border-bottom: none;
-  }
+.card__body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
 
-  &--unread {
-    background-color: var(--medium-grey-for-outline);
+.card__name,
+.card__preview {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
-    .card__last-text {
-      color: var(--accent);
-    }
-  }
+.card__meta,
+.card__preview {
+  color: var(--dark-grey);
+}
 
-  &__row {
-    display: flex;
-    gap: 16px;
-    align-items: center;
-    max-width: 100%;
-  }
+.card--unread .card__preview {
+  color: var(--ui-text);
+}
 
-  &__name {
-    margin-bottom: 1px;
-    color: var(--black);
-  }
+.card__meta {
+  display: grid;
+  gap: 3px;
+  justify-items: end;
+  white-space: nowrap;
+}
 
-  &__body {
-    max-width: 90%;
-  }
+.card__count,
+.card__dot {
+  color: var(--white);
+  background: var(--accent-dark);
+  border-radius: 999px;
+}
 
-  &__last-message {
-    display: flex;
-    align-items: center;
-  }
+.card__count {
+  min-width: 16px;
+  padding: 0 4px;
+  text-align: center;
+}
 
-  &__last-text {
-    margin-left: 10px;
-    overflow: hidden;
-    line-height: 100%;
-    color: var(--dark-grey);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
+.card__dot {
+  width: 7px;
+  height: 7px;
+}
 
-  &__right {
-    position: absolute;
-    top: 20px;
-    right: 20px;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    color: var(--dark-grey);
-  }
-
-  &__unreads {
-    width: 20px;
-    height: 20px;
-    margin-top: 10px;
-    background-color: var(--accent);
-    border-radius: 50%;
+@media (max-width: 999px) {
+  .card {
+    min-height: 60px;
   }
 }

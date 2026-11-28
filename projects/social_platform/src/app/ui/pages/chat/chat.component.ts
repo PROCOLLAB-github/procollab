@@ -1,45 +1,72 @@
 /** @format */
 
-import { ChangeDetectionStrategy, Component, inject, OnDestroy, OnInit } from "@angular/core";
-import { ChatCardComponent } from "./chat-card/chat-card.component";
-import { AsyncPipe } from "@angular/common";
-import { BarComponent } from "@ui/primitives";
-import { BackComponent } from "@uilib";
-import { ChatInfoService } from "@api/chat/facades/chat-info.service";
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  OnInit,
+  signal,
+} from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterOutlet } from "@angular/router";
+import { ChatInfoService, ChatKind } from "@api/chat/facades/chat-info.service";
 import { ChatUIInfoService } from "@api/chat/facades/ui/chat-ui-info.service";
+import { AppRoutes } from "@api/paths/app-routes";
+import { IconComponent } from "@ui/primitives";
+import { ButtonDirective } from "@uilib";
+import { filter } from "rxjs";
+import { ChatCardComponent } from "./chat-card/chat-card.component";
 
-/**
- * Компонент списка чатов - отображает все чаты пользователя
- * Управляет отображением прямых и групповых чатов с сортировкой по непрочитанным
- *
- * Принимает:
- * - Данные чатов через резолвер
- * - События новых сообщений через WebSocket
- *
- * Возвращает:
- * - Отсортированный список чатов с индикаторами непрочитанных сообщений
- * - Навигацию к конкретным чатам
- */
 @Component({
   selector: "app-chat",
   templateUrl: "./chat.component.html",
   styleUrl: "./chat.component.scss",
-  imports: [ChatCardComponent, AsyncPipe, BarComponent, BackComponent],
+  imports: [ChatCardComponent, ButtonDirective, IconComponent, RouterLink, RouterOutlet],
   providers: [ChatInfoService, ChatUIInfoService],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChatComponent implements OnInit {
-  private readonly chatInfoService = inject(ChatInfoService);
-  private readonly ChatUIInfoService = inject(ChatUIInfoService);
+  private readonly chatInfo = inject(ChatInfoService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
 
-  protected readonly chatsData = this.ChatUIInfoService.chatsData;
-  protected readonly chats = this.chatInfoService.chats;
+  protected readonly listState = this.chatInfo.listState;
+  protected readonly kind = signal<ChatKind>("direct");
+  protected readonly selectedId = signal<string | null>(null);
+  protected readonly query = signal("");
+  protected readonly chats = computed(() => {
+    const query = this.query().trim().toLowerCase();
+    return this.chatInfo.chats().filter(chat => chat.name.toLowerCase().includes(query));
+  });
 
   ngOnInit(): void {
-    this.chatInfoService.initializationChats();
+    this.chatInfo.initializationChats();
+    this.updateRoute();
+    this.router.events
+      .pipe(
+        filter(event => event instanceof NavigationEnd),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(() => this.updateRoute());
   }
 
-  onGotoChat(id: string | number) {
-    this.chatInfoService.onGotoChat(id);
+  protected chatLink(id: string): string {
+    return this.kind() === "direct" ? AppRoutes.chats.detail(id) : `/office/chats/groups/${id}`;
+  }
+
+  protected reload(): void {
+    this.chatInfo.select(this.kind(), true);
+  }
+
+  private updateRoute(): void {
+    const child = this.route.firstChild?.snapshot;
+    const kind = child?.data["chatKind"] === "projects" ? "projects" : "direct";
+    if (this.kind() !== kind) this.query.set("");
+    this.kind.set(kind);
+    this.selectedId.set(child?.paramMap.get("chatId") ?? child?.paramMap.get("projectId") ?? null);
+    this.chatInfo.select(kind);
   }
 }

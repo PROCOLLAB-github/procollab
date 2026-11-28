@@ -11,7 +11,7 @@ export class ChatUIInfoService {
 
   applyInitializationMessages(result: OnChatMessageDto): void {
     this.chatsData.update(list => {
-      const idx = list.findIndex(c => c.id === result.chatId);
+      const idx = list.findIndex(c => String(c.id) === String(result.chatId));
       if (idx === -1) return list;
 
       const existing = list[idx];

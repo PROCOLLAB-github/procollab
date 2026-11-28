@@ -7,6 +7,7 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  computed,
   DestroyRef,
   forwardRef,
   inject,
@@ -71,6 +72,8 @@ export class MessageInputComponent implements OnInit, OnDestroy, ControlValueAcc
   readonly placeholder = input("");
   readonly mask = input("");
   readonly directDialog = input(false);
+  readonly compact = input(false);
+  protected readonly accessibleComposer = computed(() => this.directDialog() || this.compact());
   readonly composerDisabled = input(false);
 
   /** Приватное поле для хранения редактируемого сообщения */
@@ -210,12 +213,12 @@ export class MessageInputComponent implements OnInit, OnDestroy, ControlValueAcc
   onTextareaKeydown(event: KeyboardEvent): void {
     if (
       event.key === "Enter" &&
-      (!this.directDialog() || (!event.shiftKey && !event.isComposing))
+      (!this.accessibleComposer() || (!event.shiftKey && !event.isComposing))
     ) {
       event.preventDefault();
       this.submit.emit();
     }
-    if (!this.directDialog() && event.key === "Tab") {
+    if (!this.accessibleComposer() && event.key === "Tab") {
       event.preventDefault();
       const textarea = event.target as HTMLTextAreaElement;
       const start = textarea.selectionStart;

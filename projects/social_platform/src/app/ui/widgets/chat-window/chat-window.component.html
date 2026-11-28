@@ -37,12 +37,13 @@
       </span>
     }
     <app-message-input
+      [compact]="compact()"
       [editingMessage]="editingMessage"
       [replyMessage]="replyMessage"
       (resize)="onInputResize()"
       (cancel)="onCancelInput()"
       (submit)="onSubmitMessage()"
-      placeholder="сегодня был хороший день"
+      [placeholder]="compact() ? 'Напишите сообщение' : 'сегодня был хороший день'"
       formControlName="messageControl"
     ></app-message-input>
   </form>

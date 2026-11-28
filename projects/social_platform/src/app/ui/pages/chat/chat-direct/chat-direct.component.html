@@ -1,26 +1,23 @@
 <!-- @format -->
 
 <div class="page">
-  <app-back class="page__bar" path="/office/chats" namespace="чаты"></app-back>
-
   @if (direct.chat(); as chat) {
     <section class="dialog" aria-label="Личный чат">
       <header class="dialog__header">
         <app-back
           class="dialog__mobile-back"
-          path="/office/chats"
+          path="/office/chats/directs"
           namespace="К списку чатов"
           [compact]="true"
         ></app-back>
         <a class="dialog__opponent" [routerLink]="AppRoutes.profile.detail(chat.opponent.id)">
-          <app-avatar [url]="chat.imageAddress" [size]="40"></app-avatar>
-          <h1 class="text-heading-4">{{ chat.name }}</h1>
+          <app-avatar [url]="chat.imageAddress" [size]="34"></app-avatar>
+          <h2 class="text-bold-body-14">{{ chat.name }}</h2>
         </a>
+        @if (!direct.connected()) {
+          <span class="dialog__status text-body-10" role="status">Соединяемся…</span>
+        }
       </header>
-
-      @if (!direct.connected()) {
-        <p class="dialog__status text-body-10" role="status">Восстанавливаем соединение…</p>
-      }
 
       <div #history class="history" role="region" aria-label="История сообщений" tabindex="0">
         @if (direct.hasOlder()) {
@@ -75,30 +72,6 @@
               ></app-avatar>
             }
             <div class="message__body">
-              <div class="message__heading">
-                @if (!isMine(message)) {
-                  <p class="message__author text-bold-body-10">
-                    {{ message.author.firstName }} {{ message.author.lastName }}
-                  </p>
-                }
-                <button
-                  appButton="icon"
-                  class="message__actions"
-                  type="button"
-                  aria-label="Действия с сообщением"
-                  [cdkMenuTriggerFor]="actions"
-                >
-                  <i
-                    appIcon
-                    icon="dots"
-                    appWidth="4"
-                    appHeight="10"
-                    appViewBox="0 0 4 10"
-                    aria-hidden="true"
-                  ></i>
-                </button>
-              </div>
-
               @if (message.replyTo; as reply) {
                 <blockquote class="message__quote text-body-10">
                   <strong>{{ reply.author.firstName }} {{ reply.author.lastName }}</strong>
@@ -166,6 +139,22 @@
                 }
               </footer>
             </div>
+            <button
+              appButton="icon"
+              class="message__actions"
+              type="button"
+              aria-label="Действия с сообщением"
+              [cdkMenuTriggerFor]="actions"
+            >
+              <i
+                appIcon
+                icon="dots"
+                appWidth="4"
+                appHeight="10"
+                appViewBox="0 0 4 10"
+                aria-hidden="true"
+              ></i>
+            </button>
 
             <ng-template #actions>
               <div cdkMenu class="message-menu" aria-label="Действия с сообщением">

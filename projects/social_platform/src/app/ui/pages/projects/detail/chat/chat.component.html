@@ -1,69 +1,113 @@
 <!-- @format -->
-@if (project()) {
-  <div class="chat-page">
-    <div class="chat-page__main main">
-      @if (!messages().length) {
-        <div class="chat-page__placeholder">
-          <i appIcon icon="empty-chat" appSquare="37"></i>
-          <p class="text-body-12 chat-page__text">
-            начните обсуждать ваш план по заработку первого миллиона
-          </p>
-        </div>
-      }
+@let activeProject = project();
+@if (embedded) {
+  <header class="chat-header">
+    <app-back
+      class="chat-header__back"
+      path="/office/chats/groups"
+      namespace="К списку чатов проектов"
+      [compact]="true"
+    ></app-back>
+    <h1 class="chat-header__title text-bold-body-14">{{ activeProject?.name || "Чат проекта" }}</h1>
+    @if (activeProject?.id) {
+      <button
+        appButton="secondary"
+        type="button"
+        class="chat-header__details"
+        [attr.aria-expanded]="state.detailsShown()"
+        aria-controls="project-chat-details"
+        (click)="state.toggleDetails()"
+      >
+        О чате
+      </button>
+    }
+  </header>
+}
 
-      <app-chat-window
-        class="main__chat"
-        [class.main__chat-visible]="!isAsideMobileShown()"
-        [messages]="messages()"
-        [typingPersons]="typingPersons()"
-        (submit)="onSubmitMessage($event)"
-        (edit)="onEditMessage($event)"
-        (delete)="onDeleteMessage($event)"
-        (fetch)="onFetchMessages()"
-      ></app-chat-window>
+@if (activeProject?.id) {
+  @for (project of [activeProject!]; track project.id) {
+    <div class="chat-page" [class.chat-page--embedded]="embedded">
+      <div class="chat-page__main main" [attr.inert]="embedded && state.detailsShown() ? '' : null">
+        @if (state.historyError()) {
+          <div class="chat-page__status" role="status">
+            <p class="text-body-10">Не удалось загрузить сообщения.</p>
+            <button appButton="text" type="button" (click)="chat.onFetchMessages()">
+              Повторить
+            </button>
+          </div>
+        } @else if (!state.messages().length) {
+          <div class="chat-page__placeholder" role="status">
+            @if (state.fetching()) {
+              <p class="text-body-12">Загрузка сообщений…</p>
+            } @else {
+              <i appIcon icon="empty-chat" appSquare="37" aria-hidden="true"></i>
+              <p class="text-body-12">Здесь пока нет сообщений</p>
+            }
+          </div>
+        }
+
+        <app-chat-window
+          class="main__chat"
+          [compact]="embedded"
+          [messages]="state.messages()"
+          [typingPersons]="state.typingPersons()"
+          (submit)="chat.onSubmitMessage($event)"
+          (edit)="chat.onEditMessage($event)"
+          (delete)="chat.onDeleteMessage($event)"
+          (fetch)="chat.onFetchMessages()"
+          (type)="chat.onType()"
+        ></app-chat-window>
+      </div>
+
+      <aside
+        id="project-chat-details"
+        class="chat-page__aside"
+        [class.chat-page__aside-visible]="state.detailsShown()"
+        aria-label="Участники и файлы чата"
+      >
+        <div class="info">
+          <header class="info__header">
+            <h2 class="info__title text-body-12">Участники</h2>
+            <i appIcon icon="team" appSquare="12" aria-hidden="true"></i>
+          </header>
+          <ul class="info__list">
+            @for (member of project.collaborators; track member.userId) {
+              <li class="info__item">
+                <a class="member" [routerLink]="AppRoutes.profile.detail(member.userId)">
+                  <app-avatar class="member__avatar" [url]="member.avatar" [size]="30"></app-avatar>
+                  <span class="member__name text-body-10">
+                    {{ member.firstName }} {{ member.lastName }}
+                  </span>
+                  @if (chat.currentUserId() === member.userId) {
+                    <span class="member__i text-body-10">(вы)</span>
+                  }
+                </a>
+              </li>
+            }
+          </ul>
+        </div>
+
+        <div class="info">
+          <div class="info__header">
+            <h2 class="info__title text-body-12">Файлы</h2>
+            <i appIcon icon="file" appSquare="12" aria-hidden="true"></i>
+          </div>
+          <ul class="info__list">
+            @for (file of state.chatFiles(); track $index) {
+              <li class="info__item">
+                <app-file-item
+                  [name]="file.name"
+                  [link]="file.link"
+                  [type]="file.extension"
+                  [size]="file.size"
+                ></app-file-item>
+              </li>
+            }
+          </ul>
+        </div>
+      </aside>
     </div>
-
-    <aside class="chat-page__aside" [class.chat-page__aside-visible]="isAsideMobileShown()">
-      <div class="info">
-        <header class="info__header">
-          <h2 class="info__title text-body-12">участники</h2>
-          <i appIcon icon="team" appSquare="12"></i>
-        </header>
-        <ul class="info__list">
-          @for (member of project()?.collaborators; track member.userId) {
-            <li class="info__item">
-              <a class="member" [routerLink]="AppRoutes.profile.detail(member.userId)">
-                <app-avatar class="member__avatar" [url]="member.avatar" [size]="30"></app-avatar>
-                <span class="member__name text-body-10">
-                  {{ member.firstName }} {{ member.lastName }}
-                </span>
-                @if (currentUserId() === member.userId) {
-                  <span class="member__i text-body-10">(вы)</span>
-                }
-              </a>
-            </li>
-          }
-        </ul>
-      </div>
-
-      <div class="info">
-        <div class="info__header">
-          <h2 class="info__title text-body-12">файлы</h2>
-          <i appIcon icon="file" appSquare="12"></i>
-        </div>
-        <ul class="info__list">
-          @for (file of chatFiles(); track $index) {
-            <li class="info__item">
-              <app-file-item
-                [name]="file.name"
-                [link]="file.link"
-                [type]="file.extension"
-                [size]="file.size"
-              ></app-file-item>
-            </li>
-          }
-        </ul>
-      </div>
-    </aside>
-  </div>
+  }
+} @else {
+  <p class="chat-page__status text-body-12" role="status">Чат проекта недоступен.</p>
 }

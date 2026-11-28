@@ -8,35 +8,54 @@ import {
   RouterStateSnapshot,
   provideRouter,
 } from "@angular/router";
-import { of } from "rxjs";
+import { firstValueFrom, Observable, of } from "rxjs";
 import { GetProjectUseCase } from "@api/project/use-cases/get-project.use-case";
 import { ProjectsDetailUIInfoService } from "@api/project/facades/detail/ui/projects-detail-ui.service";
+import { Project } from "@domain/project/project.model";
 
 describe("ProjectChatResolver", () => {
-  const mockRoute = {
-    parent: { paramMap: convertToParamMap({ projectId: 1 }) },
-  } as unknown as ActivatedRouteSnapshot;
+  const load = vi.fn((id: number) => of({ ok: true, value: { id } }));
+  const applySetProject = vi.fn();
 
   beforeEach(() => {
+    vi.clearAllMocks();
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
         {
           provide: GetProjectUseCase,
-          useValue: { execute: () => of({ ok: true, value: {} }) },
+          useValue: { execute: load },
         },
         {
           provide: ProjectsDetailUIInfoService,
-          useValue: { applySetProject: vi.fn() },
+          useValue: { applySetProject },
         },
       ],
     });
   });
 
-  it("should be created", () => {
-    const result = TestBed.runInInjectionContext(() =>
-      ProjectChatResolver(mockRoute, {} as RouterStateSnapshot),
+  const resolve = (route: Partial<ActivatedRouteSnapshot>) =>
+    firstValueFrom(
+      TestBed.runInInjectionContext(() =>
+        ProjectChatResolver(route as ActivatedRouteSnapshot, {} as RouterStateSnapshot),
+      ) as Observable<Project>,
     );
-    expect(result).toBeTruthy();
+
+  it("loads a project from the standalone chat's parent route", async () => {
+    const project = await resolve({
+      paramMap: convertToParamMap({}),
+      parent: { paramMap: convertToParamMap({ projectId: 1 }) } as ActivatedRouteSnapshot,
+    });
+    expect(project.id).toBe(1);
+    expect(applySetProject).toHaveBeenCalledWith(project);
+  });
+
+  it("loads an embedded project from its own route and keeps the detail page state", async () => {
+    const project = await resolve({
+      paramMap: convertToParamMap({ projectId: 2 }),
+      data: { embeddedChat: true },
+    });
+    expect(project.id).toBe(2);
+    expect(applySetProject).not.toHaveBeenCalled();
   });
 });

@@ -2,13 +2,6 @@
 
 import { Injectable, signal } from "@angular/core";
 import { ApiPagination } from "@domain/other/api-pagination.model";
-import { ChatItem } from "@domain/chat/chat-item.model";
-
-interface TypingPerson {
-  firstName: string;
-  lastName: string;
-  userId: number;
-}
 import { ChatFile, ChatMessage } from "@domain/chat/chat-message.model";
 import {
   OnChatMessageDto,
@@ -17,92 +10,97 @@ import {
   OnReadChatMessageDto,
 } from "@domain/chat/chat.model";
 
-/** UI-проекция личного чата: сигналы сообщений/собеседника и мобильная панель. */
+interface TypingPerson {
+  firstName: string;
+  lastName: string;
+  userId: number;
+}
+
+/** Сообщения, файлы и состояние интерфейса чата проекта. */
 @Injectable()
 export class ChatDirectUIInfoService {
-  /** Список пользователей, которые сейчас печатают */
   readonly typingPersons = signal<TypingPerson[]>([]);
-  private readonly typingTimeouts = new Set<number>();
+  private readonly typingTimeouts = new Map<number, ReturnType<typeof setTimeout>>();
 
-  /** Данные текущего чата */
-  readonly chat = signal<ChatItem | undefined>(undefined);
-
-  /** Массив сообщений чата */
   readonly messages = signal<ChatMessage[]>([]);
-
-  /** Все файлы, загруженные в чат */
   readonly chatFiles = signal<ChatFile[]>([]);
-
-  /** ID текущего пользователя */
-  readonly currentUserId = signal<number | undefined>(undefined);
   readonly currentChatId = signal<string | undefined>(undefined);
+  readonly fetching = signal(false);
+  readonly historyLoaded = signal(false);
+  readonly historyError = signal(false);
+  readonly detailsShown = signal(false);
+  readonly messagesTotalCount = signal(0);
 
-  /** Флаг процесса загрузки сообщений */
-  readonly fetching = signal<boolean>(false);
-
-  readonly isAsideMobileShown = signal<boolean>(false);
-
-  readonly messagesPerFetch = 20;
-
-  readonly messagesTotalCount = signal<number>(0);
+  reset(chatId?: string): void {
+    this.clearTypingTimeouts();
+    this.currentChatId.set(chatId);
+    this.messages.set([]);
+    this.chatFiles.set([]);
+    this.fetching.set(false);
+    this.historyLoaded.set(false);
+    this.historyError.set(false);
+    this.detailsShown.set(false);
+    this.messagesTotalCount.set(0);
+  }
 
   readMessagesEvent(result: OnReadChatMessageDto): void {
     this.messages.update(list =>
-      list.map(m => (m.id === result.messageId ? { ...m, isRead: true } : m)),
+      list.map(message =>
+        message.id === result.messageId ? { ...message, isRead: true } : message,
+      ),
     );
   }
 
   deleteMessagesEvent(result: OnDeleteChatMessageDto): void {
-    this.messages.update(list => list.filter(m => m.id !== result.messageId));
+    this.messages.update(list => list.filter(message => message.id !== result.messageId));
   }
 
-  editMessahesEvent(result: OnEditChatMessageDto): void {
-    // Бэк может прислать ack без тела — игнорим, локальный optimistic-апдейт в onEditMessage уже отработал.
-    if (!result?.message) return;
-    this.messages.update(list => list.map(m => (m.id === result.message.id ? result.message : m)));
+  editMessagesEvent(result: OnEditChatMessageDto): void {
+    if (!result.message) return;
+    this.messages.update(list =>
+      list.map(message => (message.id === result.message.id ? result.message : message)),
+    );
   }
 
-  applyTypingEvent(): void {
-    if (!this.chat()?.opponent) return;
+  applyTypingEvent({ firstName, lastName, userId }: TypingPerson): void {
+    const previousTimeout = this.typingTimeouts.get(userId);
+    if (previousTimeout !== undefined) {
+      clearTimeout(previousTimeout);
+    } else {
+      this.typingPersons.update(list => [...list, { firstName, lastName, userId }]);
+    }
 
-    const userId = this.chat()!.opponent.id;
-
-    this.typingPersons.update(list => [
-      ...list,
-      {
-        firstName: this.chat()!.opponent.firstName,
-        lastName: this.chat()!.opponent.lastName,
-        userId,
-      },
-    ]);
-
-    const timeoutId = window.setTimeout(() => {
-      this.typingPersons.update(list => list.filter(p => p.userId !== userId));
-      this.typingTimeouts.delete(timeoutId);
+    const timeout = setTimeout(() => {
+      this.typingPersons.update(list => list.filter(person => person.userId !== userId));
+      this.typingTimeouts.delete(userId);
     }, 2000);
-
-    this.typingTimeouts.add(timeoutId);
+    this.typingTimeouts.set(userId, timeout);
   }
 
   applyMessageEvent(result: OnChatMessageDto): void {
-    if (!result?.message) return;
-    if (String(result.chatId) !== this.currentChatId()) return;
-    this.messages.update(list => [...list, result.message]);
+    if (!result.message || String(result.chatId) !== this.currentChatId()) return;
+    this.messages.update(list =>
+      list.some(message => message.id === result.message.id) ? list : [...list, result.message],
+    );
   }
 
-  applyInitMessagesEvent(messages: ApiPagination<ChatMessage>): void {
-    // Добавляем новые сообщения в начало массива (реверсируем порядок с сервера)
-    this.messages.update(() => messages.results.reverse().concat(this.messages()));
-    this.messagesTotalCount.set(messages.count);
+  applyInitMessagesEvent(page: ApiPagination<ChatMessage>): void {
+    this.messages.update(list => {
+      const existingIds = new Set(list.map(message => message.id));
+      const older = page.results.filter(message => !existingIds.has(message.id)).reverse();
+      return [...older, ...list];
+    });
+    this.messagesTotalCount.set(page.count);
+    this.historyLoaded.set(true);
   }
 
   clearTypingTimeouts(): void {
-    this.typingTimeouts.forEach(id => clearTimeout(id));
+    this.typingTimeouts.forEach(timeout => clearTimeout(timeout));
     this.typingTimeouts.clear();
+    this.typingPersons.set([]);
   }
 
-  /** Переключение боковой панели на мобильных устройствах */
-  onToggleMobileAside(): void {
-    this.isAsideMobileShown.set(!this.isAsideMobileShown());
+  toggleDetails(): void {
+    this.detailsShown.update(shown => !shown);
   }
 }

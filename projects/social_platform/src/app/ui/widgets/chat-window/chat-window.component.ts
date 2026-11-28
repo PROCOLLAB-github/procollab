@@ -12,6 +12,7 @@ import {
   EventEmitter,
   inject,
   Input,
+  input,
   OnDestroy,
   OnInit,
   output,
@@ -51,6 +52,8 @@ import { ProfileInfoService } from "@api/profile/facades/profile-info.service";
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChatWindowComponent implements OnInit, AfterViewInit, OnDestroy {
+  readonly compact = input(false);
+
   private readonly destroyRef = inject(DestroyRef);
   private readonly fb = inject(FormBuilder);
   private readonly modalService = inject(ModalService);
