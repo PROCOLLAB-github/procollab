@@ -36,7 +36,12 @@ export class ChatInfoService {
     map(chats =>
       chats.map(chat => ({
         ...chat,
-        isUnread: this.profile()!.id !== chat.lastMessage.author.id && !chat.lastMessage.isRead,
+        isUnread:
+          chat.unreadCount !== undefined
+            ? chat.unreadCount > 0
+            : !!chat.lastMessage?.author &&
+              this.profile()?.id !== chat.lastMessage.author.id &&
+              !chat.lastMessage.isRead,
       })),
     ),
     map(chats => chats.sort((a, b) => Number(b.isUnread) - Number(a.isUnread))),
@@ -47,7 +52,7 @@ export class ChatInfoService {
     this.navService.setNavTitle("Чат");
 
     setTimeout(() => {
-      this.chatUnreadState.markRead();
+      this.chatUnreadState.ensureLoaded();
     });
 
     this.initializationChatMessage();

@@ -553,16 +553,11 @@
               }
               @if (+profile()!.id !== +info().id) {
                 <a
+                  appButton="secondary"
                   class="info__send-message"
                   [routerLink]="AppRoutes.chats.detail(profile()!.id + '_' + info().id)"
                 >
-                  <app-button
-                    appearance="outline"
-                    size="medium"
-                    [disabled]="true"
-                    customTypographyClass="text-body-12"
-                    >написать</app-button
-                  >
+                  написать
                 </a>
               } @else {
                 <a

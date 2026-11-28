@@ -11,6 +11,52 @@ $button-size: 40px;
   border: 0.5px solid var(--medium-grey-for-outline);
   border-radius: 8px;
 
+  &--direct {
+    .message-input__control {
+      gap: var(--ui-space-xs);
+    }
+
+    .message-input__field {
+      width: 100%;
+      min-width: 0;
+      max-height: 120px;
+      overflow-y: auto;
+    }
+
+    .action__text {
+      flex: 1;
+      width: auto;
+      min-width: 0;
+    }
+
+    .action__info {
+      width: auto;
+    }
+
+    .files-list {
+      position: static;
+      flex-direction: column;
+      gap: var(--ui-space-xs);
+      max-height: 144px;
+      overflow-y: auto;
+    }
+
+    .files-list__item {
+      gap: var(--ui-space-xs);
+      padding: var(--ui-space-xs);
+      margin-right: 0;
+      border: 1px solid var(--medium-grey-for-outline);
+      border-radius: var(--rounded-lg);
+      box-shadow: none;
+    }
+
+    .file__info {
+      flex: 1;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+  }
+
   &__control {
     display: flex;
     align-items: center;

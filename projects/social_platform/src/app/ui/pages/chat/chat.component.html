@@ -28,8 +28,13 @@
         [chat]="c"
         [isLast]="last"
         [isUnread]="c.isUnread ?? false"
+        role="link"
+        tabindex="0"
         (click)="onGotoChat(c.id)"
+        (keydown.enter)="onGotoChat(c.id)"
       ></app-chat-card>
+    } @empty {
+      <p class="page__empty text-body-12">Чатов пока нет</p>
     }
   </div>
 </div>

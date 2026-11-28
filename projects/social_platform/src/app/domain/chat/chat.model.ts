@@ -13,6 +13,7 @@ export class OnChangeStatus {
  * DTO для получения нового сообщения в чате
  */
 export class OnChatMessageDto {
+  isReplay?: boolean;
   /** Идентификатор чата */
   chatId!: string;
   /** Объект сообщения */
@@ -23,6 +24,7 @@ export class OnChatMessageDto {
  * DTO для отправки сообщения в чат
  */
 export class SendChatMessageDto {
+  clientMessageId?: string;
   /** Тип чата: "direct" - личный чат, "project" - чат проекта */
   chatType!: "direct" | "project";
   /** Идентификатор чата */

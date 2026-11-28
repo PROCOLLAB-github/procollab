@@ -1,7 +1,7 @@
 /** @format */
 
 import { User } from "@domain/auth/user.model";
-import { ChatMessage } from "@domain/chat/chat-message.model";
+import { ChatFile, ChatMessage } from "@domain/chat/chat-message.model";
 
 /** Модели данных для элементов чата */
 /** Интерфейс элемента чата в списке чатов */
@@ -11,8 +11,9 @@ export interface ChatListItem {
 
   /** Информация о последнем сообщении в чате */
   lastMessage: {
+    id?: number;
     /** Автор последнего сообщения */
-    author: User;
+    author: User | null;
     /** Флаг удаленного сообщения */
     isDeleted: boolean;
     /** Флаг отредактированного сообщения */
@@ -23,9 +24,10 @@ export interface ChatListItem {
     replyTo: ChatMessage | null;
     /** Текст сообщения */
     text: string;
+    files?: ChatFile[];
     /** Дата создания сообщения */
     createdAt: string;
-  };
+  } | null;
 
   /** Название чата */
   name: string;
@@ -35,6 +37,7 @@ export interface ChatListItem {
   opponent?: User;
   /** Флаг непрочитанного последнего сообщения (вычисляется в фасаде) */
   isUnread?: boolean;
+  unreadCount?: number;
 }
 
 /** Интерфейс детальной информации о чате */
@@ -47,4 +50,7 @@ export interface ChatItem {
   name: string;
   /** Информация о собеседнике */
   opponent: User;
+  firstUnreadMessageId?: number | null;
+  unreadCount?: number;
+  canSend?: boolean;
 }

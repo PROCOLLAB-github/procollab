@@ -1,13 +1,15 @@
 <!-- @format -->
 
-<div class="message-input">
+<div class="message-input" [class.message-input--direct]="directDialog()">
   @if (attachFiles.length) {
     <ul class="message-input__action action files-list">
-      @for (file of attachFiles; let index = $index; track index) {
+      @for (file of attachFiles; let index = $index; track file) {
         <li class="files-list__item file" [class.file--loading]="file.loading">
           <i class="file__icon file__icon--file" appIcon icon="file" appSquare="8"></i>
           <div class="file__info">
-            <h3 class="file__name text-body-10">{{ file.name.split(".")[0] }}</h3>
+            <h3 class="file__name text-body-10">
+              {{ directDialog() ? file.name : file.name.split(".")[0] }}
+            </h3>
             @if (file.type) {
               <div class="file__meta text-body-6">
                 {{ file.type.includes("/") ? (file.type | fileType) : (file.type | uppercase) }} •
@@ -43,13 +45,29 @@
               </path>
             </svg>
           } @else {
-            <i
-              class="file__icon file__icon--basket"
-              appIcon
-              icon="basket"
-              appSquare="8"
-              (click)="onDeleteFile(index)"
-            ></i>
+            @if (directDialog()) {
+              @if (file.failed) {
+                <button appButton="text" type="button" (click)="upload(file)">
+                  Повторить загрузку
+                </button>
+              }
+              <button
+                appButton="icon"
+                type="button"
+                [attr.aria-label]="'Убрать ' + file.name"
+                (click)="onDeleteFile(index)"
+              >
+                <i appIcon icon="cross" appSquare="16" aria-hidden="true"></i>
+              </button>
+            } @else {
+              <i
+                class="file__icon file__icon--basket"
+                appIcon
+                icon="basket"
+                appSquare="8"
+                (click)="onDeleteFile(index)"
+              ></i>
+            }
           }
         </li>
       }
@@ -64,7 +82,13 @@
         </div>
         <div class="action__info text-body-14">{{ editingMessage.text }}</div>
       </div>
-      <i class="action__cross" appIcon icon="cross" appSquare="24" (click)="cancel.emit()"></i>
+      @if (directDialog()) {
+        <button appButton="icon" type="button" aria-label="Отменить" (click)="cancel.emit()">
+          <i appIcon icon="cross" appSquare="16" aria-hidden="true"></i>
+        </button>
+      } @else {
+        <i class="action__cross" appIcon icon="cross" appSquare="24" (click)="cancel.emit()"></i>
+      }
     </div>
   }
   @if (replyMessage()) {
@@ -74,33 +98,67 @@
         <div class="action__name text-body-12">
           {{ replyMessage()?.author?.firstName }} {{ replyMessage()?.author?.lastName }}
         </div>
-        <div class="action__info text-body-14">{{ replyMessage()?.text }}</div>
+        <div class="action__info text-body-14">
+          {{ replyMessage()?.text || (directDialog() ? "Вложение" : "") }}
+        </div>
       </div>
-      <i class="action__cross" appIcon icon="cross" appSquare="24" (click)="cancel.emit()"></i>
+      @if (directDialog()) {
+        <button appButton="icon" type="button" aria-label="Отменить" (click)="cancel.emit()">
+          <i appIcon icon="cross" appSquare="16" aria-hidden="true"></i>
+        </button>
+      } @else {
+        <i class="action__cross" appIcon icon="cross" appSquare="24" (click)="cancel.emit()"></i>
+      }
     </div>
   }
   <div class="message-input__control">
     <textarea
       autosize
       (input)="onInput($event)"
-      (keydown.enter)="$event.preventDefault(); submit.emit()"
-      (keydown.tab)="onTextareaKeydown($event)"
+      (keydown)="onTextareaKeydown($event)"
       (blur)="onBlur()"
       (resized)="resize.emit()"
       [mask]="mask()"
       [dropSpecialCharacters]="true"
       [placeholder]="placeholder()"
+      [disabled]="composerDisabled()"
+      [attr.aria-label]="directDialog() ? 'Сообщение' : null"
       rows="1"
       [value]="value.text"
       class="message-input__field text-body-12"
     ></textarea>
-    <label class="message-input__attach-button text-bold-body-12">
-      <input type="file" multiple accept="*/*" (input)="onUpload($event)" />
-      <div class="message-input__attach-button-box">
-        <i appIcon icon="attach" appSquare="25"></i>
-      </div>
-    </label>
-    <button appButton="primary" class="message-input__send-button" (click)="submit.emit()">
+    @if (directDialog()) {
+      @if (!editingMessage) {
+        <input #fileInput type="file" multiple hidden (change)="onUpload($event)" />
+        <button
+          appButton="icon"
+          type="button"
+          aria-label="Прикрепить файл"
+          [disabled]="composerDisabled()"
+          (click)="fileInput.click()"
+        >
+          <i appIcon icon="attach" appSquare="20" aria-hidden="true"></i>
+        </button>
+      }
+    } @else {
+      <label class="message-input__attach-button text-bold-body-12">
+        <input type="file" multiple accept="*/*" (input)="onUpload($event)" />
+        <div class="message-input__attach-button-box">
+          <i appIcon icon="attach" appSquare="25"></i>
+        </div>
+      </label>
+    }
+    <button
+      appButton="primary"
+      type="button"
+      class="message-input__send-button"
+      [disabled]="
+        directDialog() &&
+        (composerDisabled() || uploadsIncomplete || (!value.text.trim() && !value.filesUrl.length))
+      "
+      [attr.aria-label]="editingMessage ? 'Сохранить' : 'Отправить'"
+      (click)="submit.emit()"
+    >
       <i appIcon icon="send" appSquare="10"></i>
     </button>
   </div>

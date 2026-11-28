@@ -82,14 +82,18 @@ export class WebsocketService {
       };
 
       this.socket.onerror = error => {
+        const wasConnected = this.isConnected;
         this.isConnected = false;
+        if (wasConnected) this.connectionStatusSubject.next("idle");
         observer.error(error);
       };
 
       // Любое закрытие сокета (хоть «чистое» с code=1000, хоть 1006) — повод переподключиться.
       // Сервер часто закрывает «чисто» по своему timeout, и тогда wasClean=true, но connection всё равно мёртв.
       this.socket.onclose = () => {
+        const wasConnected = this.isConnected;
         this.isConnected = false;
+        if (wasConnected) this.connectionStatusSubject.next("idle");
         observer.error(new Error("WebSocket closed"));
       };
 

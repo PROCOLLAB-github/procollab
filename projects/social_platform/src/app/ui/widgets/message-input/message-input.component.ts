@@ -18,7 +18,7 @@ import {
 } from "@angular/core";
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from "@angular/forms";
 import { ChatMessage } from "@domain/chat/chat-message.model";
-import { fromEvent, map } from "rxjs";
+import { fromEvent } from "rxjs";
 import { FileService } from "@core/lib/services/file/file.service";
 import { FileTypePipe } from "@ui/pipes/file-type.pipe";
 import { AutosizeModule } from "ngx-autosize";
@@ -27,6 +27,16 @@ import { IconComponent } from "@ui/primitives";
 import { UpperCasePipe } from "@angular/common";
 import { FormatedFileSizePipe } from "@corelib";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+
+interface ComposerAttachment {
+  source: File;
+  name: string;
+  size: string;
+  type: string;
+  link?: string;
+  loading: boolean;
+  failed?: boolean;
+}
 
 /** Компонент ввода сообщений для чата с поддержкой файлов, редактирования и ControlValueAccessor. */
 @Component({
@@ -60,6 +70,8 @@ export class MessageInputComponent implements OnInit, OnDestroy, ControlValueAcc
 
   readonly placeholder = input("");
   readonly mask = input("");
+  readonly directDialog = input(false);
+  readonly composerDisabled = input(false);
 
   /** Приватное поле для хранения редактируемого сообщения */
   private _editingMessage?: ChatMessage;
@@ -67,6 +79,7 @@ export class MessageInputComponent implements OnInit, OnDestroy, ControlValueAcc
   @Input()
   set editingMessage(message: ChatMessage | undefined) {
     this._editingMessage = message;
+    if (this.directDialog()) return;
 
     // Иммутабельно перезаписываем value и пропагируем в форму — иначе textarea (OnPush) не обновится,
     // и при submit форма будет пустая (форма не знает что мы подставили текст).
@@ -123,7 +136,7 @@ export class MessageInputComponent implements OnInit, OnDestroy, ControlValueAcc
   private handleDragOver(event: DragEvent): void {
     event.stopPropagation();
     event.preventDefault();
-    this.showDropModal = true;
+    this.showDropModal = !this.composerDisabled() && !this.editingMessage;
   }
 
   private handleDrop(event: DragEvent): void {
@@ -131,7 +144,7 @@ export class MessageInputComponent implements OnInit, OnDestroy, ControlValueAcc
     event.preventDefault();
 
     const files = event.dataTransfer?.files;
-    if (!files) return;
+    if (!files || this.composerDisabled() || this.editingMessage) return;
 
     this.addFiles(files);
     this.showDropModal = false;
@@ -194,8 +207,15 @@ export class MessageInputComponent implements OnInit, OnDestroy, ControlValueAcc
     this.disabled = isDisabled;
   }
 
-  onTextareaKeydown(event: any) {
-    if (event.key === "Tab") {
+  onTextareaKeydown(event: KeyboardEvent): void {
+    if (
+      event.key === "Enter" &&
+      (!this.directDialog() || (!event.shiftKey && !event.isComposing))
+    ) {
+      event.preventDefault();
+      this.submit.emit();
+    }
+    if (!this.directDialog() && event.key === "Tab") {
       event.preventDefault();
       const textarea = event.target as HTMLTextAreaElement;
       const start = textarea.selectionStart;
@@ -208,88 +228,93 @@ export class MessageInputComponent implements OnInit, OnDestroy, ControlValueAcc
     }
   }
 
-  /** Массив прикрепленных файлов с метаданными */
-  attachFiles: {
-    name: string;
-    size: string;
-    type: string;
-    link?: string;
-    loading: boolean;
-  }[] = [];
+  attachFiles: ComposerAttachment[] = [];
 
-  onUpload(evt: Event) {
-    const files = (evt.currentTarget as HTMLInputElement).files;
+  onUpload(event: Event): void {
+    const input = event.currentTarget as HTMLInputElement;
+    if (input.files?.length) this.addFiles(input.files);
+    input.value = "";
+  }
 
-    if (!files?.length) {
-      return;
-    }
+  get uploadsIncomplete(): boolean {
+    return this.attachFiles.some(file => file.loading || file.failed);
+  }
 
-    this.addFiles(files);
+  get fileNames(): string[] {
+    return this.attachFiles.filter(file => file.link).map(file => file.name);
+  }
+
+  clearAttachments(): void {
+    this.attachFiles = [];
   }
 
   private addFiles(files: FileList): void {
-    // Создание записей для каждого файла
-    for (let i = 0; i < files.length; i++) {
-      this.attachFiles.push({
-        name: files[i].name,
-        size: files[i].size.toString(),
-        type: files[i].type,
+    for (const source of Array.from(files)) {
+      const attachment: ComposerAttachment = {
+        source,
+        name: source.name,
+        size: source.size.toString(),
+        type: source.type,
         loading: true,
-      });
-    }
-
-    // Загрузка каждого файла на сервер
-    for (let i = 0; i < files.length; i++) {
-      this.fileService
-        .uploadFile(files[i])
-        .pipe(
-          map(r => r.url),
-          takeUntilDestroyed(this.destroyRef),
-        )
-        .subscribe({
-          next: url => {
-            // Обновление значения компонента с новым URL файла
-            this.value = {
-              ...this.value,
-              filesUrl: [...this.value.filesUrl, url],
-            };
-            this.cdr.markForCheck();
-
-            this.onChange(this.value);
-            this.cdr.markForCheck();
-
-            // Обновление метаданных файла
-            setTimeout(() => {
-              this.attachFiles[i].loading = false;
-              this.attachFiles[i].link = url;
-              this.cdr.markForCheck();
-            });
-          },
-          complete: () => {
-            setTimeout(() => {
-              this.attachFiles[i].loading = false;
-              this.cdr.markForCheck();
-            });
-          },
-        });
+      };
+      this.attachFiles.push(attachment);
+      this.upload(attachment);
     }
   }
 
-  onDeleteFile(idx: number): void {
-    const file = this.attachFiles[idx];
-    if (!file || !file.link) return;
+  upload(attachment: ComposerAttachment): void {
+    attachment.loading = true;
+    attachment.failed = false;
+    const upload = this.directDialog()
+      ? this.fileService.uploadFile(attachment.source, true)
+      : this.fileService.uploadFile(attachment.source);
+    upload.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: ({ url }) => {
+        attachment.link = url;
+        attachment.loading = false;
+        if (this.attachFiles.includes(attachment)) this.syncAttachmentValues();
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        attachment.loading = false;
+        attachment.failed = true;
+        this.cdr.markForCheck();
+      },
+    });
+  }
 
+  onDeleteFile(idx: number): void {
+    const attachment = this.attachFiles[idx];
+    if (!attachment || attachment.loading) return;
+    if (!attachment.link) {
+      this.removeAttachment(attachment);
+      return;
+    }
+    attachment.loading = true;
     this.fileService
-      .deleteFile(file.link)
+      .deleteFile(attachment.link)
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
-        // Удаление из массива прикрепленных файлов
-        this.attachFiles.splice(idx, 1);
-        this.cdr.markForCheck();
-        // Удаление URL из значения компонента
-        this.value.filesUrl.splice(idx, 1);
-        this.onChange(this.value);
-        this.cdr.markForCheck();
+      .subscribe({
+        next: () => this.removeAttachment(attachment),
+        error: () => {
+          attachment.loading = false;
+          this.cdr.markForCheck();
+        },
       });
+  }
+
+  private removeAttachment(attachment: ComposerAttachment): void {
+    this.attachFiles = this.attachFiles.filter(file => file !== attachment);
+    this.syncAttachmentValues();
+    this.cdr.markForCheck();
+  }
+
+  private syncAttachmentValues(): void {
+    this.value = {
+      ...this.value,
+      filesUrl: this.attachFiles.flatMap(file => (file.link ? [file.link] : [])),
+    };
+    this.onChange(this.value);
+    this.appValueChange.emit(this.value);
   }
 }
