@@ -1,22 +1,20 @@
 /** @format */
 
-import { FormLayoutDirective } from "@uilib";
-/** @format */
-
 import {
   AfterViewInit,
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
   ElementRef,
-  EventEmitter,
+  effect,
   inject,
   Input,
   input,
   OnDestroy,
   OnInit,
   output,
-  Output,
+  signal,
+  untracked,
   viewChild,
 } from "@angular/core";
 import {
@@ -26,13 +24,14 @@ import {
 } from "@angular/cdk/scrolling";
 import { ChatMessage } from "@domain/chat/chat-message.model";
 import { MessageInputComponent } from "@ui/widgets/message-input/message-input.component";
-import { FormBuilder, FormGroup, ReactiveFormsModule } from "@angular/forms";
-import { filter, fromEvent, noop, skip, tap, throttleTime } from "rxjs";
+import { filter, fromEvent, Subject, throttleTime } from "rxjs";
 import { ModalService } from "@ui/primitives/modal/modal.service";
 import { PluralizePipe } from "@corelib";
 import { ChatMessageComponent } from "./chat-message/chat-message.component";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { ProfileInfoService } from "@api/profile/facades/profile-info.service";
+import { ChatDraftSession } from "@api/chat/facades/chat-draft.service";
+import { ButtonDirective, FormLayoutDirective } from "@uilib";
 
 /** Окно чата: список сообщений с виртуальной прокруткой и поле ввода. */
 @Component({
@@ -41,11 +40,11 @@ import { ProfileInfoService } from "@api/profile/facades/profile-info.service";
   styleUrl: "./chat-window.component.scss",
   imports: [
     FormLayoutDirective,
+    ButtonDirective,
     CdkVirtualScrollViewport,
     CdkFixedSizeVirtualScroll,
     CdkVirtualForOf,
     ChatMessageComponent,
-    ReactiveFormsModule,
     MessageInputComponent,
     PluralizePipe,
   ],
@@ -53,42 +52,69 @@ import { ProfileInfoService } from "@api/profile/facades/profile-info.service";
 })
 export class ChatWindowComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly compact = input(false);
+  readonly projectId = input<number>();
+  readonly pauseRead = input(false);
+  readonly mentionRecipients = input<{ id: number; firstName: string; lastName: string }[]>([]);
+  readonly draft = input<ChatDraftSession>();
+  readonly timedOutMessages = input<ReadonlySet<number>>(new Set<number>());
+  protected readonly mentionIds = signal<number[]>([]);
+  protected readonly pickingMentions = signal(false);
+  protected readonly composer = signal({ text: "", filesUrl: [] as string[] });
+  private readonly typing = new Subject<void>();
+  private activeDraft?: ChatDraftSession;
+  private beforeEdit = "";
+  private observeTimer?: ReturnType<typeof setTimeout>;
+  private scrollTimer?: ReturnType<typeof setTimeout>;
 
   private readonly destroyRef = inject(DestroyRef);
-  private readonly fb = inject(FormBuilder);
   private readonly modalService = inject(ModalService);
   private readonly profileInfoService = inject(ProfileInfoService);
 
   constructor() {
-    this.messageForm = this.fb.group({
-      messageControl: [{ text: "", filesUrl: [] }],
+    effect(() => {
+      this.pauseRead();
+      this.profile();
+      this.observeRenderedMessages();
+    });
+    effect(() => {
+      const draft = this.draft();
+      const text = draft?.text();
+      untracked(() => {
+        const current = this.composer().text;
+        const previous = this.activeDraft;
+        this.activeDraft = draft;
+        if (!draft || text === undefined || this.editingMessage) return;
+        if (!previous && current && current !== text) {
+          draft.update(current);
+        } else if (current !== text) {
+          this.composer.update(value => ({ ...value, text }));
+        }
+      });
     });
   }
 
   private _messages: ChatMessage[] = [];
 
   @Input({ required: true }) set messages(value: ChatMessage[]) {
-    const messagesIds = this._messages.map(m => m.id);
-    // Находим новые сообщения
-    const diff = value.filter(m => {
-      return messagesIds.indexOf(m.id) < 0;
-    });
-
-    const noMessages = !this._messages.length;
+    const previous = this._messages;
+    const lastMessage = value.at(-1);
     this._messages = value;
 
-    // Автопрокрутка к низу для новых сообщений от текущего пользователя или при первой загрузке
-    if ((diff.length === 1 && diff[0]?.author.id === this.profile()?.id) || noMessages) {
+    if (value.length && !previous.length) {
+      const userId = this.profile()?.id;
+      const unreadIndex = userId
+        ? value.findIndex(item => item.id > 0 && !item.isRead && item.author.id !== userId)
+        : -1;
+      if (unreadIndex >= 0) {
+        this.scrollTimer = setTimeout(() => this.viewport()?.scrollToIndex(unreadIndex), 50);
+      } else {
+        this.scrollToBottom();
+      }
+    } else if (lastMessage && lastMessage.id !== previous.at(-1)?.id && lastMessage.id < 0) {
       this.scrollToBottom();
     }
 
-    // Настройка наблюдателя для отметок о прочтении
-    setTimeout(() => {
-      const elementNode = document.querySelectorAll(".chat__message");
-      elementNode.forEach(el => {
-        this.observer?.observe(el);
-      });
-    });
+    this.observeRenderedMessages();
   }
 
   get messages(): ChatMessage[] {
@@ -98,16 +124,25 @@ export class ChatWindowComponent implements OnInit, AfterViewInit, OnDestroy {
   @Input()
   typingPersons: { firstName: string; lastName: string; userId: number }[] = [];
 
-  readonly submit = output<any>();
-  readonly edit = output<any>();
+  readonly submit = output<{
+    replyTo: number | null;
+    text: string;
+    fileUrls: string[];
+    mentionedUserIds: number[];
+    clearDraft?: () => void;
+  }>();
+  readonly edit = output<Pick<ChatMessage, "id" | "text">>();
   readonly delete = output<number>();
+  readonly retry = output<number>();
   readonly type = output<void>();
   readonly fetch = output<void>();
   readonly read = output<number>();
 
   ngOnInit(): void {
     // Инициализация отслеживания печатания
-    this.initTypingSend();
+    this.typing
+      .pipe(throttleTime(2000), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.type.emit());
   }
 
   ngAfterViewInit(): void {
@@ -115,10 +150,9 @@ export class ChatWindowComponent implements OnInit, AfterViewInit, OnDestroy {
       // Подписка на события прокрутки для загрузки истории
       fromEvent(this.viewport()!.elementRef.nativeElement, "scroll")
         .pipe(
-          skip(1), // Пропуск первого события прокрутки
           filter(() => {
             const offsetTop = this.viewport()?.measureScrollOffset("top");
-            return offsetTop ? offsetTop <= 200 : false; // Загрузка при приближении к верху
+            return offsetTop !== undefined && offsetTop <= 200; // Загрузка при приближении к верху
           }),
           takeUntilDestroyed(this.destroyRef),
         )
@@ -126,51 +160,41 @@ export class ChatWindowComponent implements OnInit, AfterViewInit, OnDestroy {
           this.fetch.emit(); // Запрос дополнительных сообщений
         });
 
-      // Создание наблюдателя пересечений для отметок о прочтении
-      this.observer = new IntersectionObserver(this.onReadMessage.bind(this), {
-        root: this.viewport()!.elementRef.nativeElement,
-        rootMargin: "0px 0px 0px 0px",
-        threshold: 0,
-      });
+      if (typeof IntersectionObserver !== "undefined") {
+        this.observer = new IntersectionObserver(entries => this.onReadMessage(entries), {
+          root: this.viewport()!.elementRef.nativeElement,
+        });
+        this.viewport()!
+          .renderedRangeStream.pipe(takeUntilDestroyed(this.destroyRef))
+          .subscribe(() => this.observeRenderedMessages());
+        fromEvent(document, "visibilitychange")
+          .pipe(takeUntilDestroyed(this.destroyRef))
+          .subscribe(() => this.observeRenderedMessages());
+        this.observeRenderedMessages();
+      }
     }
   }
 
   ngOnDestroy(): void {
+    clearTimeout(this.observeTimer);
+    clearTimeout(this.scrollTimer);
     this.observer?.disconnect();
   }
 
   protected observer?: IntersectionObserver;
   protected readonly profile = this.profileInfoService.profile;
 
-  private readonly messageControlBaseValue = {
-    text: "",
-    filesUrl: [],
-  };
-
-  messageForm: FormGroup;
   editingMessage?: ChatMessage;
   replyMessage?: ChatMessage;
 
   readonly viewport = viewChild(CdkVirtualScrollViewport);
-  readonly messageInputComponent = viewChild(MessageInputComponent, { read: ElementRef });
+  private readonly messageInput = viewChild(MessageInputComponent);
+  private readonly messageInputElement = viewChild(MessageInputComponent, { read: ElementRef });
 
-  /** Отправляет событие печатания при изменении текста с задержкой. */
-  private initTypingSend(): void {
-    this.messageForm
-      .get("messageControl")
-      ?.valueChanges.pipe(
-        throttleTime(2000), // Ограничение частоты отправки событий
-        tap(() => {
-          this.type.emit(); // Отправка события печатания
-        }),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe(noop);
-  }
-
-  /** Прокрутка к низу (двойной setTimeout для виртуальной прокрутки). */
+  /** Прокручивает список после обновления виртуальных строк. */
   scrollToBottom(): void {
-    setTimeout(() => {
+    clearTimeout(this.scrollTimer);
+    this.scrollTimer = setTimeout(() => {
       this.viewport()?.scrollTo({ bottom: 0 });
     }, 50);
   }
@@ -182,19 +206,23 @@ export class ChatWindowComponent implements OnInit, AfterViewInit, OnDestroy {
 
   private focusOnInput(): void {
     setTimeout(() => {
-      this.messageInputComponent()?.nativeElement.querySelector("textarea").focus();
+      this.messageInputElement()?.nativeElement.querySelector("textarea")?.focus();
     });
   }
 
   onEditMessage(messageId: number): void {
+    const message = this.messages.find(item => item.id === messageId);
+    if (!message) return;
+    if (!this.editingMessage) this.beforeEdit = this.composer().text;
     this.replyMessage = undefined;
-    this.editingMessage = this.messages.find(message => message.id === messageId);
+    this.editingMessage = message;
+    this.composer.update(value => ({ ...value, text: message.text }));
 
     this.focusOnInput();
   }
 
   onReplyMessage(messageId: number): void {
-    this.editingMessage = undefined;
+    this.onCancelInput();
     this.replyMessage = this.messages.find(message => message.id === messageId);
 
     this.focusOnInput();
@@ -202,33 +230,53 @@ export class ChatWindowComponent implements OnInit, AfterViewInit, OnDestroy {
 
   onCancelInput(): void {
     this.replyMessage = undefined;
+    if (this.editingMessage) {
+      const text = this.draft()?.text() ?? this.beforeEdit;
+      this.composer.update(value => ({ ...value, text }));
+    }
     this.editingMessage = undefined;
   }
 
-  onSubmitMessage() {
-    if (!this.messageForm.get("messageControl")?.value.text) return;
+  protected onComposerChange(value: { text: string; filesUrl: string[] }): void {
+    const textChanged = value.text !== this.composer().text;
+    this.composer.set(value);
+    if (!textChanged) return;
+    if (!this.editingMessage) this.draft()?.update(value.text, true);
+    this.typing.next();
+  }
 
+  onSubmitMessage(): void {
+    const { text, filesUrl } = this.composer();
+    if (
+      this.messageInput()?.uploadsIncomplete ||
+      (!text.trim() && (this.editingMessage || !filesUrl.length))
+    )
+      return;
     if (this.editingMessage) {
       // Редактирование существующего сообщения
       this.edit.emit({
-        text: this.messageForm.get("messageControl")?.value.text,
+        text,
         id: this.editingMessage.id,
       });
 
-      this.editingMessage = undefined;
-    } else {
-      // Отправка нового сообщения
-      this.submit.emit({
-        replyTo: this.replyMessage?.id ?? null,
-        text: this.messageForm.get("messageControl")?.value.text ?? "",
-        fileUrls: this.messageForm.get("messageControl")?.value.filesUrl ?? [],
-      });
-
-      this.replyMessage = undefined;
+      this.onCancelInput();
+      return;
     }
 
-    // Очистка формы
-    this.messageForm.get("messageControl")?.setValue(this.messageControlBaseValue);
+    const draft = this.draft();
+    draft?.update(text);
+    this.submit.emit({
+      replyTo: this.replyMessage?.id ?? null,
+      text,
+      fileUrls: filesUrl,
+      mentionedUserIds: this.mentionIds(),
+      clearDraft: draft?.clearAfterSend(),
+    });
+    this.replyMessage = undefined;
+    this.mentionIds.set([]);
+    this.pickingMentions.set(false);
+    this.composer.set({ text: "", filesUrl: [] });
+    this.messageInput()?.clearAttachments();
   }
 
   /** Удаляет сообщение с модалкой подтверждения. */
@@ -243,12 +291,36 @@ export class ChatWindowComponent implements OnInit, AfterViewInit, OnDestroy {
       });
   }
 
+  protected toggleMentions(): void {
+    this.pickingMentions.update(open => !open);
+  }
+
+  protected toggleMention(id: number, checked: boolean): void {
+    this.mentionIds.update(ids =>
+      checked ? [...ids, id] : ids.filter(existing => existing !== id),
+    );
+  }
+
+  private observeRenderedMessages(): void {
+    clearTimeout(this.observeTimer);
+    this.observeTimer = setTimeout(() => {
+      this.observer?.disconnect();
+      if (!this.observer || this.pauseRead() || document.hidden || !this.profile()?.id) return;
+      const viewport = this.viewport()?.elementRef.nativeElement as HTMLElement | undefined;
+      viewport?.querySelectorAll(".chat__message").forEach(el => this.observer?.observe(el));
+    });
+  }
+
   onReadMessage(entries: IntersectionObserverEntry[]): void {
-    entries.forEach(e => {
-      const element = e.target as HTMLElement;
-      // Отмечаем как прочитанное только непрочитанные сообщения
-      !Number.parseInt(element.dataset["beenRead"] || "1") &&
-        this.read.emit(Number.parseInt(element.id));
+    const currentUserId = this.profile()?.id;
+    if (this.pauseRead() || document.hidden || !currentUserId) return;
+    entries.forEach(entry => {
+      if (!entry.isIntersecting) return;
+      const messageId = Number((entry.target as HTMLElement).dataset["messageId"]);
+      const message = this.messages.find(item => item.id === messageId);
+      if (message && messageId > 0 && !message.isRead && message.author.id !== currentUserId) {
+        this.read.emit(messageId);
+      }
     });
   }
 }

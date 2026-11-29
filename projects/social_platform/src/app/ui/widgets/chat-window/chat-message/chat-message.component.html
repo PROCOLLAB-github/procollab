@@ -3,7 +3,7 @@
 <div
   class="message"
   [class.message--unread]="!chatMessage().isRead"
-  [cdkContextMenuTriggerFor]="actions"
+  [cdkContextMenuTriggerFor]="chatMessage().id > 0 ? actions : null"
   appMessageHold
 >
   <div class="message__inner">
@@ -22,6 +22,17 @@
         </div>
         <div class="message__time text-body-10">
           {{ chatMessage().createdAt | dayjs: "format" : "HH:mm" }}
+          @if (profile()?.id === chatMessage().author.id && chatMessage().id > 0) {
+            @if (chatMessage().readCount; as count) {
+              <span [attr.aria-label]="'Прочитали: ' + count" [title]="'Прочитали: ' + count">
+                ✓✓ {{ count }}
+              </span>
+            } @else if (chatMessage().isRead) {
+              <span aria-label="Прочитано" title="Прочитано">✓✓</span>
+            } @else {
+              <span aria-label="Доставлено" title="Доставлено">✓</span>
+            }
+          }
         </div>
       </div>
       @if (chatMessage().replyTo) {
@@ -35,30 +46,51 @@
           </p>
         </div>
       }
-      <ul class="message__files">
-        @for (file of chatMessage().files; track chatMessage().id) {
-          <li class="message__file">
-            <app-file-item
-              [name]="file.name"
-              [link]="file.link"
-              [type]="file.extension"
-              [size]="file.size"
-            ></app-file-item>
-          </li>
-        }
-      </ul>
+      @if (projectId(); as id) {
+        <ul class="message__files">
+          @for (file of chatMessage().files; track file.link) {
+            <li class="message__file">
+              <app-chat-attachment
+                [file]="file"
+                chatType="projects"
+                [chatId]="id"
+                [messageId]="chatMessage().id"
+              />
+            </li>
+          }
+        </ul>
+      }
       <div class="message__content text-body-10">{{ chatMessage().text }}</div>
+      @if (chatMessage().id < 0) {
+        @if (sendTimedOut()) {
+          <p class="text-body-10" role="status">Ожидает подтверждения отправки</p>
+          <button appButton="text" type="button" (click)="retry.emit(chatMessage().id)">
+            Повторить отправку
+          </button>
+        } @else {
+          <p class="text-body-10" role="status">Отправляется…</p>
+        }
+      }
     </div>
   </div>
-  <button
-    appButton="icon"
-    type="button"
-    class="message__menu-dots"
-    aria-label="Действия с сообщением"
-    [cdkMenuTriggerFor]="actions"
-  >
-    <i appIcon icon="dots" appWidth="4" appHeight="10" appViewBox="0 0 4 10" aria-hidden="true"></i>
-  </button>
+  @if (chatMessage().id > 0) {
+    <button
+      appButton="icon"
+      type="button"
+      class="message__menu-dots"
+      aria-label="Действия с сообщением"
+      [cdkMenuTriggerFor]="actions"
+    >
+      <i
+        appIcon
+        icon="dots"
+        appWidth="4"
+        appHeight="10"
+        appViewBox="0 0 4 10"
+        aria-hidden="true"
+      ></i>
+    </button>
+  }
 </div>
 <ng-template #actions>
   <div cdkMenu class="contextmenu" aria-label="Действия с сообщением">

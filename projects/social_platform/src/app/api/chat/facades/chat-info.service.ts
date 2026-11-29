@@ -4,7 +4,7 @@ import { computed, DestroyRef, inject, Injectable, signal } from "@angular/core"
 import { NavService } from "@api/shared/nav.service";
 import { ChatListItem } from "@domain/chat/chat-item.model";
 import { ChatGroupsRepositoryPort } from "@domain/chat/ports/chat-groups.port";
-import { catchError, map, of, Subject, switchMap } from "rxjs";
+import { auditTime, catchError, map, of, Subject, switchMap } from "rxjs";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { ChatUIInfoService } from "./ui/chat-ui-info.service";
 import { ChatUnreadStateService } from "../chat-unread-state.service";
@@ -31,6 +31,7 @@ export class ChatInfoService {
   private readonly chatsData = this.chatUIInfoService.chatsData;
   private readonly profile = this.profileInfoService.profile;
   private readonly load = new Subject<ChatKind>();
+  private readonly refresh = new Subject<ChatKind>();
   private readonly cached = new Map<ChatKind, ChatListItem[]>();
   private currentKind?: ChatKind;
 
@@ -57,12 +58,21 @@ export class ChatInfoService {
     this.profileInfoService.ensureProfileLoaded();
 
     this.initializationChatMessage();
+    this.refresh.pipe(auditTime(150), takeUntilDestroyed(this.destroyRef)).subscribe(kind => {
+      if (this.currentKind === kind) this.load.next(kind);
+    });
     this.observeRead
       .execute()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(event => {
         const viewer = this.currentUserId();
-        if (event.chatType !== "direct" || viewer === undefined || event.userId === viewer) return;
+        if (viewer === undefined) return;
+        if (event.userId === viewer) {
+          const kind = event.chatType === "project" ? "projects" : "direct";
+          if (this.currentKind === kind) this.refresh.next(kind);
+          return;
+        }
+        if (event.chatType !== "direct") return;
         const direct = this.cached.get("direct");
         if (!direct) return;
         const updated = direct.map(chat => {
@@ -110,10 +120,16 @@ export class ChatInfoService {
       .execute()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(result => {
+        if (result.isReplay) return;
+        const kind =
+          result.chatType === "project" ||
+          (result.chatType === undefined && !String(result.chatId).includes("_"))
+            ? "projects"
+            : "direct";
+        if (kind !== this.currentKind) return;
         this.chatUIInfoService.applyInitializationMessages(result);
-        if (this.currentKind && this.cached.has(this.currentKind)) {
-          this.cached.set(this.currentKind, this.chatsData());
-        }
+        if (this.cached.has(kind)) this.cached.set(kind, this.chatsData());
+        this.refresh.next(kind);
       });
   }
 }

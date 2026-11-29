@@ -28,6 +28,7 @@ import {
 import { OfficeInfoService } from "@api/office/facades/office-info.service";
 import { OfficeUIInfoService } from "@api/office/facades/ui/office-ui-info.service";
 import { AppRoutes } from "@api/paths/app-routes";
+import { ChatSoundService } from "@api/chat/facades/chat-sound.service";
 import { ChatUnreadStateService } from "@api/chat/chat-unread-state.service";
 import { AuthRegisterService } from "@api/auth/facades/auth-register.service";
 import { AuthUIInfoService } from "@api/auth/facades/ui/auth-ui-info.service";
@@ -114,6 +115,7 @@ export class OfficeComponent implements OnInit {
   protected currentYear = signal(new Date().getFullYear());
 
   constructor() {
+    inject(ChatSoundService);
     effect(() => this.solutionInbox.bindUser(this.profile()?.id ?? null));
   }
 

@@ -1,31 +1,63 @@
 <!-- @format -->
 @let activeProject = project();
-@if (embedded) {
+@if (embedded || activeProject?.id) {
   <header class="chat-header">
-    <app-back
-      class="chat-header__back"
-      path="/office/chats/groups"
-      namespace="К списку чатов проектов"
-      [compact]="true"
-    ></app-back>
-    <h1 class="chat-header__title text-bold-body-14">{{ activeProject?.name || "Чат проекта" }}</h1>
-    @if (activeProject?.id) {
-      <button
-        appButton="secondary"
-        type="button"
-        class="chat-header__details"
-        [attr.aria-expanded]="state.detailsShown()"
-        aria-controls="project-chat-details"
-        (click)="state.toggleDetails()"
-      >
-        О чате
-      </button>
+    @if (embedded) {
+      <app-back
+        class="chat-header__back"
+        path="/office/chats/groups"
+        namespace="К списку чатов проектов"
+        [compact]="true"
+      />
+      <h1 class="chat-header__title text-bold-body-14">
+        {{ activeProject?.name || "Чат проекта" }}
+      </h1>
+    }
+    @if (activeProject?.id && state.historyLoaded()) {
+      <div class="chat-header__actions">
+        <button
+          appButton="secondary"
+          type="button"
+          class="chat-header__details"
+          [class.chat-header__details--mobile]="!embedded"
+          [attr.aria-expanded]="state.detailsShown()"
+          aria-controls="project-chat-details"
+          (click)="state.toggleDetails()"
+        >
+          О чате
+        </button>
+        <button
+          appButton="icon"
+          type="button"
+          aria-label="Действия чата проекта"
+          [cdkMenuTriggerFor]="actionsMenu"
+        >
+          <i
+            appIcon
+            icon="dots"
+            appWidth="4"
+            appHeight="10"
+            appViewBox="0 0 4 10"
+            aria-hidden="true"
+          ></i>
+        </button>
+      </div>
     }
   </header>
 }
-
+<ng-template #actionsMenu>
+  <div cdkMenu class="project-chat-menu" aria-label="Действия чата проекта">
+    <button cdkMenuItem appButton="text" type="button" (cdkMenuItemTriggered)="openSearch()">
+      Поиск по чату
+    </button>
+    <button cdkMenuItem appButton="text" type="button" (cdkMenuItemTriggered)="openNotifications()">
+      Уведомления
+    </button>
+  </div>
+</ng-template>
 @if (activeProject?.id) {
   @for (project of [activeProject!]; track project.id) {
+    @let activeDraft = draft();
     <div class="chat-page" [class.chat-page--embedded]="embedded">
       <div class="chat-page__main main" [attr.inert]="embedded && state.detailsShown() ? '' : null">
         @if (state.historyError()) {
@@ -46,68 +78,264 @@
           </div>
         }
 
-        <app-chat-window
-          class="main__chat"
-          [compact]="embedded"
-          [messages]="state.messages()"
-          [typingPersons]="state.typingPersons()"
-          (submit)="chat.onSubmitMessage($event)"
-          (edit)="chat.onEditMessage($event)"
-          (delete)="chat.onDeleteMessage($event)"
-          (fetch)="chat.onFetchMessages()"
-          (type)="chat.onType()"
-        ></app-chat-window>
+        @if (state.historyLoaded()) {
+          <app-chat-window
+            class="main__chat"
+            [compact]="embedded"
+            [projectId]="project.id"
+            [draft]="
+              activeDraft?.projectId === project.id && activeDraft?.userId === chat.currentUserId()
+                ? activeDraft?.session
+                : undefined
+            "
+            [mentionRecipients]="mentionRecipients()"
+            [timedOutMessages]="chat.timedOutMessages()"
+            [pauseRead]="action() !== null || (embedded && state.detailsShown())"
+            [messages]="state.messages()"
+            [typingPersons]="state.typingPersons()"
+            (submit)="chat.onSubmitMessage($event)"
+            (edit)="chat.onEditMessage($event)"
+            (delete)="chat.onDeleteMessage($event)"
+            (retry)="chat.retrySend($event)"
+            (fetch)="chat.onFetchMessages()"
+            (type)="chat.onType()"
+            (read)="chat.onReadMessage($event)"
+          ></app-chat-window>
+        }
       </div>
 
-      <aside
-        id="project-chat-details"
-        class="chat-page__aside"
-        [class.chat-page__aside-visible]="state.detailsShown()"
-        aria-label="Участники и файлы чата"
-      >
-        <div class="info">
-          <header class="info__header">
-            <h2 class="info__title text-body-12">Участники</h2>
-            <i appIcon icon="team" appSquare="12" aria-hidden="true"></i>
-          </header>
-          <ul class="info__list">
-            @for (member of project.collaborators; track member.userId) {
-              <li class="info__item">
-                <a class="member" [routerLink]="AppRoutes.profile.detail(member.userId)">
-                  <app-avatar class="member__avatar" [url]="member.avatar" [size]="30"></app-avatar>
-                  <span class="member__name text-body-10">
-                    {{ member.firstName }} {{ member.lastName }}
-                  </span>
-                  @if (chat.currentUserId() === member.userId) {
-                    <span class="member__i text-body-10">(вы)</span>
-                  }
-                </a>
-              </li>
-            }
-          </ul>
-        </div>
-
-        <div class="info">
-          <div class="info__header">
-            <h2 class="info__title text-body-12">Файлы</h2>
-            <i appIcon icon="file" appSquare="12" aria-hidden="true"></i>
+      @if (state.historyLoaded()) {
+        <aside
+          id="project-chat-details"
+          class="chat-page__aside"
+          [class.chat-page__aside-visible]="state.detailsShown()"
+          aria-label="Участники и файлы чата"
+        >
+          <div class="info">
+            <header class="info__header">
+              <h2 class="info__title text-body-12">Участники</h2>
+              <i appIcon icon="team" appSquare="12" aria-hidden="true"></i>
+            </header>
+            <ul class="info__list">
+              @for (member of project.collaborators; track member.userId) {
+                <li class="info__item">
+                  <a class="member" [routerLink]="AppRoutes.profile.detail(member.userId)">
+                    <app-avatar
+                      class="member__avatar"
+                      [url]="member.avatar"
+                      [size]="30"
+                    ></app-avatar>
+                    <span class="member__name text-body-10">
+                      {{ member.firstName }} {{ member.lastName }}
+                    </span>
+                    @if (chat.currentUserId() === member.userId) {
+                      <span class="member__i text-body-10">(вы)</span>
+                    }
+                  </a>
+                </li>
+              }
+            </ul>
           </div>
-          <ul class="info__list">
-            @for (file of state.chatFiles(); track $index) {
-              <li class="info__item">
-                <app-file-item
-                  [name]="file.name"
-                  [link]="file.link"
-                  [type]="file.extension"
-                  [size]="file.size"
-                ></app-file-item>
-              </li>
+
+          <div class="info">
+            <div class="info__header">
+              <h2 class="info__title text-body-12">Файлы</h2>
+              <i appIcon icon="file" appSquare="12" aria-hidden="true"></i>
+            </div>
+            @if (state.filesError()) {
+              <p class="text-body-10" role="status">Не удалось загрузить вложения.</p>
+              <button appButton="text" type="button" (click)="chat.reloadFiles()">Повторить</button>
+            } @else if (state.filesLoading()) {
+              <p class="text-body-10" role="status">Загрузка вложений…</p>
+            } @else if (!state.chatFiles().length) {
+              <p class="text-body-10">В чате пока нет файлов</p>
+            } @else {
+              <ul class="info__list">
+                @for (file of state.chatFiles(); track file.link) {
+                  <li class="info__item">
+                    <app-chat-attachment [file]="file" chatType="projects" [chatId]="project.id" />
+                  </li>
+                }
+              </ul>
             }
-          </ul>
-        </div>
-      </aside>
+          </div>
+        </aside>
+      }
     </div>
   }
 } @else {
   <p class="chat-page__status text-body-12" role="status">Чат проекта недоступен.</p>
+}
+
+@if (activeProject?.id) {
+  <app-modal
+    [open]="action() === 'notifications'"
+    size="small"
+    labelledBy="project-chat-notifications-title"
+    bodyClass="modal__body--no-flex"
+    (openChange)="closeAction()"
+  >
+    <app-dialog-header
+      title="Уведомления чата проекта"
+      titleId="project-chat-notifications-title"
+      [initialFocus]="true"
+      (closed)="closeAction()"
+    />
+    <div appDialogBody class="action-body">
+      @if (notificationMode(); as current) {
+        <div class="notification-options" role="group" aria-label="Режим уведомлений">
+          @for (mode of notificationModes; track mode.id) {
+            <button
+              [appButton]="current === mode.id ? 'primary' : 'secondary'"
+              type="button"
+              [attr.aria-pressed]="current === mode.id"
+              [disabled]="actionPending()"
+              (click)="setNotifications(mode.id)"
+            >
+              {{ mode.label }}
+            </button>
+          }
+        </div>
+      }
+      @if (actionPending()) {
+        <p role="status">{{ notificationMode() ? "Сохранение…" : "Загрузка настроек…" }}</p>
+      }
+      @if (actionError()) {
+        <p role="alert">{{ actionError() }}</p>
+        @if (!notificationMode()) {
+          <button appButton="secondary" type="button" (click)="loadNotifications()">
+            Повторить
+          </button>
+        }
+      }
+    </div>
+  </app-modal>
+
+  <app-modal
+    [open]="action() === 'search'"
+    labelledBy="project-chat-search-title"
+    bodyClass="modal__body--no-flex"
+    (openChange)="closeAction()"
+  >
+    <app-dialog-header
+      title="Поиск по чату"
+      titleId="project-chat-search-title"
+      (closed)="closeAction()"
+    />
+    <div appDialogBody class="action-body">
+      <section [hidden]="searchContext()" aria-label="Поиск и результаты">
+        <form
+          class="search-form"
+          (submit)="submitSearch($event, query.value, scope.value, author.value)"
+        >
+          <label>
+            Сообщение или файл
+            <input #query appField cdkFocusInitial type="search" maxlength="200" />
+          </label>
+          <div class="search-form__filters">
+            <label>
+              Где искать
+              <select #scope appField>
+                <option value="all">Везде</option>
+                <option value="messages">Сообщения</option>
+                <option value="files">Файлы</option>
+              </select>
+            </label>
+            <label>
+              Автор
+              <select #author appField>
+                <option value="">Все авторы</option>
+                @for (member of authors(); track member.id) {
+                  <option [value]="member.id">{{ member.firstName }} {{ member.lastName }}</option>
+                }
+              </select>
+            </label>
+          </div>
+          <button appButton="primary" type="submit" [disabled]="actionPending()">Найти</button>
+        </form>
+        @if (searchResults().length) {
+          <ul class="search-messages">
+            @for (message of searchResults(); track message.id) {
+              <li>
+                <button
+                  #result
+                  appButton="text"
+                  type="button"
+                  class="search-result"
+                  [disabled]="actionPending()"
+                  (click)="openContext(message.id, result)"
+                >
+                  <span class="text-bold-body-12"
+                    >{{ message.author.firstName }} {{ message.author.lastName }}</span
+                  >
+                  @if (message.text) {
+                    <span class="search-result__text">{{ message.text }}</span>
+                  }
+                  @for (file of message.files; track file.link) {
+                    <span class="search-result__text"
+                      >{{ file.name }}{{ file.extension ? "." + file.extension : "" }}</span
+                    >
+                  }
+                  <span class="search-message__time text-body-10">{{
+                    message.createdAt | dayjs: "format" : "DD.MM.YYYY HH:mm"
+                  }}</span>
+                </button>
+              </li>
+            }
+          </ul>
+          @if (searchHasMore()) {
+            <button
+              appButton="secondary"
+              type="button"
+              [disabled]="actionPending()"
+              (click)="loadSearchResults()"
+            >
+              Показать еще
+            </button>
+          }
+        } @else if (searchStarted() && !actionPending() && !actionError()) {
+          <p role="status">Ничего не найдено</p>
+        }
+      </section>
+
+      @if (searchContext(); as context) {
+        <button appButton="secondary" type="button" (click)="backToSearch()">
+          К результатам поиска
+        </button>
+        <ol class="search-messages">
+          @for (message of context.messages; track message.id) {
+            <li
+              class="search-message"
+              [class.search-message--target]="message.id === context.target"
+            >
+              @if (message.id === context.target) {
+                <p #contextTarget tabindex="-1" class="text-bold-body-12">Найденное сообщение</p>
+              }
+              <span class="text-bold-body-12"
+                >{{ message.author.firstName }} {{ message.author.lastName }}</span
+              >
+              <span class="search-message__time text-body-10">{{
+                message.createdAt | dayjs: "format" : "DD.MM.YYYY HH:mm"
+              }}</span>
+              <p class="search-message__text">{{ message.text }}</p>
+              @for (file of message.files; track file.link) {
+                <app-chat-attachment
+                  [file]="file"
+                  chatType="projects"
+                  [chatId]="activeProject!.id"
+                  [messageId]="message.id"
+                />
+              }
+            </li>
+          }
+        </ol>
+      }
+      @if (actionPending()) {
+        <p role="status">Загрузка…</p>
+      }
+      @if (actionError()) {
+        <p role="alert">{{ actionError() }}</p>
+      }
+    </div>
+  </app-modal>
 }

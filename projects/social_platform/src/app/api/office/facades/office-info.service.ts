@@ -1,7 +1,7 @@
 /** @format */
 
 import { computed, DestroyRef, inject, Injectable, Injector, signal } from "@angular/core";
-import { catchError, EMPTY, filter, finalize, map, tap } from "rxjs";
+import { auditTime, catchError, EMPTY, filter, finalize, map, merge, tap } from "rxjs";
 import { NavigationEnd, Router } from "@angular/router";
 import { OfficeUIInfoService } from "./ui/office-ui-info.service";
 import { AuthRepositoryPort } from "@domain/auth/ports/auth.repository.port";
@@ -15,6 +15,8 @@ import { ConnectChatUseCase } from "@api/chat/use-cases/connect-chat.use-case";
 import { ObserveSetOfflineUseCase } from "@api/chat/use-cases/observe-set-offline.use-case";
 import { ObserveSetOnlineUseCase } from "@api/chat/use-cases/observe-set-online.use-case";
 import { ChatStateService } from "@domain/shared/chat-state.service";
+import { ChatEventType, OnChatMessageDto } from "@domain/chat/chat.model";
+import { WebsocketService } from "@core/lib/services/websockets/websocket.service";
 import { EventBus } from "@domain/shared/event-bus";
 import { loggedOut } from "@domain/auth/events/logged-out.event";
 import { ProgramShellInfoService } from "@api/program/facades/program-shell-info.service";
@@ -136,6 +138,16 @@ export class OfficeInfoService {
 
   private initializationStatus(): void {
     this.connectChatUseCase.execute().pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
+
+    const socket = this.injector.get(WebsocketService);
+    merge(
+      socket.on("program_channel_changed"),
+      socket
+        .on<OnChatMessageDto>(ChatEventType.NEW_MESSAGE)
+        .pipe(filter(event => !event.isReplay && event.message?.author?.id !== this.profile()?.id)),
+    )
+      .pipe(auditTime(150), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.chatUnreadState.refresh());
 
     // События входа/выхода из сети обновляют общий кеш для карточек и detail-виджетов.
     this.observeSetOfflineUseCase

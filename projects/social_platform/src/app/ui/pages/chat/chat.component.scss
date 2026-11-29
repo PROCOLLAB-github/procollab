@@ -1,7 +1,21 @@
 /** @format */
 
+.chat-heading {
+  display: flex;
+  gap: var(--ui-space-sm);
+  align-items: center;
+  justify-content: space-between;
+  margin-block-end: var(--ui-space-sm);
+}
+
+.chat-heading__actions {
+  display: flex;
+  gap: var(--ui-space-xs);
+  align-items: center;
+}
+
 .heading {
-  margin-block: 0 var(--ui-space-sm);
+  margin: 0;
 }
 
 .workspace {
@@ -140,6 +154,7 @@
 }
 
 @media (max-width: 999px) {
+  .chat-heading--conversation,
   .heading {
     display: none;
   }
@@ -150,6 +165,10 @@
     min-height: 0;
     border: 0;
     border-radius: 0;
+  }
+
+  .workspace:not(.workspace--conversation) {
+    height: calc(100dvh - 112px);
   }
 
   .sidebar {

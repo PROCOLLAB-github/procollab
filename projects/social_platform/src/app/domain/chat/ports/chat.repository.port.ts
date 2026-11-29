@@ -6,6 +6,27 @@ import { ChatFile, ChatMessage } from "../chat-message.model";
 
 /** Порт HTTP-операций чата (REST API) */
 export type ChatContextDirection = "around" | "older" | "newer";
+export type ChatSearchScope = "all" | "messages" | "files";
+
+export interface ChatSearchFilters {
+  query: string;
+  scope: ChatSearchScope;
+  authorId: number | null;
+}
+
+export type DirectNotificationMode = "all" | "muted" | "mute_8h";
+
+export interface DirectNotificationSettings {
+  mode: DirectNotificationMode;
+  mutedUntil?: string | null;
+}
+
+export interface DirectContactSettings {
+  blockedByMe: boolean;
+  canSend: boolean;
+}
+
+export type DirectIncomingPolicy = "everyone" | "team_members";
 
 export interface ChatMessageContext {
   results: ChatMessage[];
@@ -39,6 +60,23 @@ export abstract class ChatRepositoryPort {
   abstract loadDirectChanges(chatId: string, after: number): Observable<ChatMessageChanges>;
 
   abstract reportDirectSpam(chatId: string, messageId: number): Observable<void>;
+
+  abstract searchDirectMessages(
+    chatId: string,
+    filters: ChatSearchFilters,
+    offset: number,
+  ): Observable<ApiPagination<ChatMessage>>;
+
+  abstract loadDirectFiles(chatId: string): Observable<ChatFile[]>;
+
+  abstract getDirectNotifications(chatId: string): Observable<DirectNotificationSettings>;
+
+  abstract setDirectNotifications(
+    chatId: string,
+    mode: DirectNotificationMode,
+  ): Observable<DirectNotificationSettings>;
+
+  abstract setDirectBlock(chatId: string, blocked: boolean): Observable<DirectContactSettings>;
 
   abstract loadProjectFiles(projectId: number): Observable<ChatFile[]>;
 

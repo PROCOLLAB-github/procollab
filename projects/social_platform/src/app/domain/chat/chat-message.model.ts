@@ -19,6 +19,7 @@ export class ChatMessage {
   author!: User;
   isEdited!: boolean;
   isRead!: boolean;
+  readCount?: number;
   isDeleted!: boolean;
   // eslint-disable-next-line no-use-before-define
   replyTo!: ChatMessage | null;

@@ -34,4 +34,18 @@
     margin-bottom: 4px;
     color: var(--dark-grey);
   }
+
+  &__mentions,
+  &__draft-status {
+    padding-inline: var(--ui-space-sm);
+  }
+
+  &__mention-list {
+    display: grid;
+    gap: var(--ui-space-xs);
+    max-height: 8rem;
+    padding: var(--ui-space-xs);
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+  }
 }

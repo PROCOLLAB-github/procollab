@@ -16,6 +16,20 @@
   min-width: 0;
 }
 
+.card__channel-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  color: var(--accent-dark);
+  background: var(--ui-message-surface);
+  border-radius: 50%;
+}
+
+.card__draft {
+  color: var(--accent-dark);
+}
+
 .card__name,
 .card__preview {
   overflow: hidden;

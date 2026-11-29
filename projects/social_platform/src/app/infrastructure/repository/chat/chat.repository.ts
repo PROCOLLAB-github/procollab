@@ -2,7 +2,12 @@
 
 import { inject, Injectable } from "@angular/core";
 import { ChatFile, ChatMessage } from "@domain/chat/chat-message.model";
-import { ChatContextDirection, ChatRepositoryPort } from "@domain/chat/ports/chat.repository.port";
+import {
+  ChatContextDirection,
+  ChatRepositoryPort,
+  ChatSearchFilters,
+  DirectNotificationMode,
+} from "@domain/chat/ports/chat.repository.port";
 import { ChatHttpAdapter } from "../../adapters/chat/chat-http.adapter";
 import { plainToInstance } from "class-transformer";
 import { map } from "rxjs";
@@ -51,6 +56,31 @@ export class ChatRepository implements ChatRepositoryPort {
 
   reportDirectSpam(chatId: string, messageId: number) {
     return this.chatHttpAdapter.reportDirectSpam(chatId, messageId);
+  }
+
+  searchDirectMessages(chatId: string, filters: ChatSearchFilters, offset: number) {
+    return this.chatHttpAdapter.searchDirectMessages(chatId, filters, offset).pipe(
+      map(page => ({
+        ...page,
+        results: page.results.map(message => mapChatMessage(message)!),
+      })),
+    );
+  }
+
+  loadDirectFiles(chatId: string) {
+    return this.chatHttpAdapter.loadDirectFiles(chatId);
+  }
+
+  getDirectNotifications(chatId: string) {
+    return this.chatHttpAdapter.getDirectNotifications(chatId);
+  }
+
+  setDirectNotifications(chatId: string, mode: DirectNotificationMode) {
+    return this.chatHttpAdapter.setDirectNotifications(chatId, mode);
+  }
+
+  setDirectBlock(chatId: string, blocked: boolean) {
+    return this.chatHttpAdapter.setDirectBlock(chatId, blocked);
   }
 
   loadProjectFiles(projectId: number) {

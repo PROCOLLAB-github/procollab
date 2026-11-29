@@ -1,0 +1,111 @@
+<!-- @format -->
+
+<app-dialog-header [title]="titles[panel()]" (closed)="closed.emit()" />
+<div class="tools" [attr.aria-busy]="pending()">
+  @switch (panel()) {
+    @case ("search") {
+      <form class="tools__stack" (submit)="search($event, query.value, scope.value, author.value)">
+        <label class="tools__stack text-body-10">
+          Запрос
+          <input #query appField type="search" maxlength="200" />
+        </label>
+        <label class="tools__stack text-body-10">
+          Где искать
+          <select #scope appField>
+            <option value="all">Публикации и файлы</option>
+            <option value="messages">Только публикации</option>
+            <option value="files">Только файлы</option>
+          </select>
+        </label>
+        <label class="tools__stack text-body-10">
+          Автор
+          <select #author appField>
+            <option value="">Все авторы</option>
+            @for (person of authors(); track person.id) {
+              <option [value]="person.id">{{ person.name }}</option>
+            }
+          </select>
+        </label>
+        <button appButton="primary" type="submit" [disabled]="pending()">Найти</button>
+      </form>
+      @for (publication of results(); track publication.id) {
+        <button
+          class="tools__result"
+          appButton="text"
+          type="button"
+          (click)="selected.emit(publication.id)"
+        >
+          <span class="text-body-10">{{
+            publication.createdAt | dayjs: "format" : "D MMM, HH:mm"
+          }}</span>
+          <span class="text-body-12">{{
+            publication.text || publication.files[0]?.name || "Публикация"
+          }}</span>
+        </button>
+      } @empty {
+        @if (started() && !pending() && !error()) {
+          <p class="text-body-12">Публикации не найдены.</p>
+        }
+      }
+      @if (more() && !error()) {
+        <button appButton="text" type="button" [disabled]="pending()" (click)="loadResults()">
+          Загрузить еще
+        </button>
+      }
+    }
+    @case ("files") {
+      @for (file of files(); track file.link) {
+        <app-chat-attachment [file]="file" [chatId]="channelId()" chatType="channels" />
+      } @empty {
+        @if (!pending() && !error()) {
+          <p class="text-body-12">В канале пока нет файлов.</p>
+        }
+      }
+      @if (more() && !error()) {
+        <button appButton="text" type="button" [disabled]="pending()" (click)="loadFiles()">
+          Загрузить еще
+        </button>
+      }
+    }
+    @case ("notifications") {
+      @if (settings(); as current) {
+        <div role="group" aria-label="Режим уведомлений" class="tools__stack">
+          @for (mode of modes; track mode.value) {
+            <button
+              appButton="secondary"
+              type="button"
+              [attr.aria-pressed]="current.mode === mode.value"
+              [disabled]="pending()"
+              (click)="setMode(mode.value)"
+            >
+              {{ mode.title }}
+            </button>
+          }
+        </div>
+        @if (current.mutedUntil) {
+          <p class="text-body-10">
+            Без звука до {{ current.mutedUntil | dayjs: "format" : "D MMM, HH:mm" }}
+          </p>
+        }
+      }
+    }
+  }
+  @if (pending()) {
+    <p class="text-body-10" role="status">Загрузка…</p>
+  }
+  @if (error()) {
+    <div class="tools__error text-body-10" role="alert">
+      <p>{{ error() }}</p>
+      @if (panel() === "files") {
+        <button appButton="text" type="button" (click)="loadFiles()">Повторить</button>
+      } @else if (panel() === "search" && started()) {
+        <button appButton="text" type="button" (click)="loadResults()">Повторить</button>
+      } @else if (panel() === "notifications" && !settings()) {
+        <button appButton="text" type="button" (click)="loadSettings()">Повторить</button>
+      }
+    </div>
+  }
+  @if (selectionError()) {
+    <p class="tools__error text-body-10" role="alert">{{ selectionError() }}</p>
+  }
+</div>

@@ -10,7 +10,7 @@ describe("ChatHttpAdapter", () => {
   let api: any;
 
   function setup(): void {
-    api = { get: vi.fn(), post: vi.fn() };
+    api = { get: vi.fn(), post: vi.fn(), put: vi.fn() };
     TestBed.configureTestingModule({
       providers: [ChatHttpAdapter, { provide: ApiService, useValue: api }],
     });
@@ -53,6 +53,35 @@ describe("ChatHttpAdapter", () => {
     expect(api.post).toHaveBeenCalledExactlyOnceWith("/chats/directs/7_14/report-spam/", {
       messageId: 42,
     });
+  });
+
+  it("sends scoped direct history search parameters to the messages endpoint", () => {
+    setup();
+    api.get.mockReturnValue(of({ results: [], count: 0, next: null, previous: null }));
+    adapter
+      .searchDirectMessages("7_14", { query: "макет", scope: "files", authorId: 14 }, 20)
+      .subscribe();
+    const [url, params] = api.get.mock.lastCall;
+    expect(url).toBe("/chats/directs/7_14/messages/");
+    expect(params.get("q")).toBe("макет");
+    expect(params.get("scope")).toBe("files");
+    expect(params.get("author_id")).toBe("14");
+    expect(params.get("offset")).toBe("20");
+  });
+
+  it("saves chat settings and account settings on their respective endpoints", () => {
+    setup();
+    api.put.mockReturnValue(of({}));
+    adapter.setDirectNotifications("7_14", "mute_8h").subscribe();
+    adapter.setDirectBlock("7_14", true).subscribe();
+    adapter.setDirectPrivacy("team_members").subscribe();
+    adapter.setSoundSettings(false).subscribe();
+    expect(api.put.mock.calls).toEqual([
+      ["/chats/directs/7_14/notification-settings/", { mode: "mute_8h" }],
+      ["/chats/directs/7_14/block/", { blocked: true }],
+      ["/chats/direct-privacy/", { incoming: "team_members" }],
+      ["/chats/sound-settings/", { soundEnabled: false }],
+    ]);
   });
 
   it("loadProjectFiles идет в GET /chats/projects/:id/files", () => {
