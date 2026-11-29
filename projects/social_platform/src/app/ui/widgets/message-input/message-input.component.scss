@@ -37,12 +37,14 @@ $button-size: 40px;
       position: static;
       flex-direction: column;
       gap: var(--ui-space-xs);
+      align-items: flex-start;
       max-height: 144px;
       overflow-y: auto;
     }
 
     .files-list__item {
       gap: var(--ui-space-xs);
+      max-width: 100%;
       padding: var(--ui-space-xs);
       margin-right: 0;
       border: 1px solid var(--medium-grey-for-outline);
