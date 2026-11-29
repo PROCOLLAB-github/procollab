@@ -4,7 +4,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, signal } f
 import { RouterLink } from "@angular/router";
 import { InviteParticipantSearchFacade } from "@api/invite/facades/invite-participant-search.facade";
 import { AppRoutes } from "@api/paths/app-routes";
-import { AvatarComponent, ButtonComponent, IconComponent } from "@ui/primitives";
+import { AvatarComponent, ButtonComponent } from "@ui/primitives";
 import { ModalComponent } from "@ui/primitives/modal/modal.component";
 import { DialogBodyDirective, DialogHeaderComponent, FieldDirective } from "@uilib";
 
@@ -16,7 +16,6 @@ import { DialogBodyDirective, DialogHeaderComponent, FieldDirective } from "@uil
     DialogBodyDirective,
     DialogHeaderComponent,
     FieldDirective,
-    IconComponent,
     ModalComponent,
     RouterLink,
   ],
@@ -29,10 +28,7 @@ import { DialogBodyDirective, DialogHeaderComponent, FieldDirective } from "@uil
       [disabled]="!currentUserId()"
       (click)="open.set(true)"
     >
-      <span class="new-chat-label">
-        <i appIcon icon="plus" appSquare="12" aria-hidden="true"></i>
-        Новый чат
-      </span>
+      Новый чат
     </app-button>
     <app-modal size="small" [open]="open()" labelledBy="chat-new-title" (openChange)="close()">
       <app-dialog-header title="Новый чат" titleId="chat-new-title" (closed)="close()" />
@@ -77,12 +73,6 @@ import { DialogBodyDirective, DialogHeaderComponent, FieldDirective } from "@uil
     </app-modal>
   `,
   styles: `
-    .new-chat-label {
-      display: inline-flex;
-      gap: var(--ui-space-xs);
-      align-items: center;
-    }
-
     .people {
       display: grid;
       gap: var(--ui-space-sm);
