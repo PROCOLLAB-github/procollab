@@ -52,9 +52,10 @@ describe("DirectDialogService", () => {
       loadDirectContext: vi.fn(() =>
         of({ results: [message(17, other)], olderThan: null, newerThan: null }),
       ),
+      setDirectBlock: vi.fn(),
     };
     const route = {
-      data: of({ data: { id: "1_2", opponent: other, firstUnreadMessageId } }),
+      data: new BehaviorSubject({ data: { id: "1_2", opponent: other, firstUnreadMessageId } }),
     };
     TestBed.configureTestingModule({
       providers: [
@@ -72,7 +73,7 @@ describe("DirectDialogService", () => {
     });
     const service = TestBed.inject(DirectDialogService);
     service.initializationChatDirect();
-    return { service, socket, repository, realtime, messageEvents, readEvents };
+    return { service, socket, repository, realtime, messageEvents, readEvents, route };
   }
 
   it("opens string chat ID around the first unread and only reads incoming messages", () => {
@@ -100,12 +101,16 @@ describe("DirectDialogService", () => {
   it("reuses the original UUID and payload for a reply with files after reconnect", () => {
     const incoming = message(17, other);
     const { service, socket, realtime, messageEvents } = setup(null, [incoming]);
-    service.onSubmitMessage({
-      text: "",
-      replyTo: 17,
-      fileUrls: ["one", "two"],
-      fileNames: ["one.png", "two.png"],
-    });
+    const delivered = vi.fn();
+    service.onSubmitMessage(
+      {
+        text: "",
+        replyTo: 17,
+        fileUrls: ["one", "two"],
+        fileNames: ["one.png", "two.png"],
+      },
+      delivered,
+    );
     const firstFrame = realtime.sendMessage.mock.calls[0][0];
     expect(firstFrame.clientMessageId).toMatch(/^[a-f0-9-]{36}$/);
     expect(service.pending()[0].fileNames).toEqual(["one.png", "two.png"]);
@@ -116,11 +121,13 @@ describe("DirectDialogService", () => {
     socket.isConnected = true;
     socket.connectionStatus$.next("connected");
     expect(realtime.sendMessage.mock.calls).toEqual([[firstFrame], [firstFrame]]);
+    expect(delivered).not.toHaveBeenCalled();
 
     const confirmed = { ...message(30, me), clientMessageId: firstFrame.clientMessageId };
     messageEvents.next({ chatId: "1_2", message: confirmed, isReplay: true });
     messageEvents.next({ chatId: "1_2", message: confirmed });
     expect(service.pending()).toEqual([]);
+    expect(delivered).toHaveBeenCalledTimes(1);
     expect(service.messages().filter(item => item.id === 30)).toHaveLength(1);
   });
 
@@ -133,5 +140,47 @@ describe("DirectDialogService", () => {
     socket.isConnected = true;
     socket.connectionStatus$.next("connected");
     expect(realtime.sendMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it("acknowledges queued text for its original conversation after opening a different one", () => {
+    const { service, realtime, messageEvents, route } = setup(null);
+    const delivered = vi.fn();
+    service.onSubmitMessage(
+      { text: "Текст", replyTo: null, fileUrls: [], fileNames: [] },
+      delivered,
+    );
+    const { clientMessageId } = realtime.sendMessage.mock.calls[0][0];
+    route.data.next({
+      data: { id: "1_3", opponent: { id: 3 } as User, firstUnreadMessageId: null },
+    });
+    messageEvents.next({ chatId: "1_2", message: { ...message(32, me), clientMessageId } });
+    expect(delivered).toHaveBeenCalledTimes(1);
+    expect(service.messages()).toEqual([]);
+  });
+
+  it("uses the server contact state after blocking and unblocking", () => {
+    const { service, repository, realtime } = setup(null);
+    repository.setDirectBlock.mockReturnValueOnce(of({ blockedByMe: true, canSend: false }));
+    service.setBlock(true).subscribe();
+    expect(repository.setDirectBlock).toHaveBeenCalledExactlyOnceWith("1_2", true);
+    expect(service.chat()?.blockedByMe).toBe(true);
+    expect(service.canSend()).toBe(false);
+
+    repository.setDirectBlock.mockReturnValueOnce(of({ blockedByMe: false, canSend: false }));
+    service.setBlock(false).subscribe();
+    expect(service.chat()?.blockedByMe).toBe(false);
+    expect(service.canSend()).toBe(false);
+    service.onSubmitMessage({ text: "Текст", replyTo: null, fileUrls: [], fileNames: [] });
+    expect(realtime.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it("loads a fresh chronological window for a search hit outside the current history", () => {
+    const { service, repository } = setup(null, [message(100, other)]);
+    service.locateMessage(17).subscribe();
+    expect(repository.loadDirectContext).toHaveBeenCalledExactlyOnceWith("1_2", 17, "around");
+    expect(service.messages().map(item => item.id)).toEqual([17]);
+    expect(service.locatedMessage()).toEqual({ id: 17 });
+    service.locateMessage(17).subscribe();
+    expect(repository.loadDirectContext).toHaveBeenCalledTimes(1);
   });
 });

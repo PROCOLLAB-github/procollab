@@ -2,7 +2,7 @@
 
 <div class="page">
   @if (direct.chat(); as chat) {
-    <section class="dialog" aria-label="Личный чат">
+    <section class="dialog" [class.dialog--panel]="panel()" aria-label="Личный чат">
       <header class="dialog__header">
         <app-back
           class="dialog__mobile-back"
@@ -17,6 +17,62 @@
         @if (!direct.connected()) {
           <span class="dialog__status text-body-10" role="status">Соединяемся…</span>
         }
+        <button
+          #dialogActionsButton
+          appButton="icon"
+          class="dialog__actions"
+          type="button"
+          aria-label="Действия с чатом"
+          [cdkMenuTriggerFor]="chatActions"
+        >
+          <i
+            appIcon
+            icon="dots"
+            appWidth="4"
+            appHeight="16"
+            appViewBox="0 0 4 10"
+            aria-hidden="true"
+          ></i>
+        </button>
+        <ng-template #chatActions>
+          <div cdkMenu class="message-menu" aria-label="Действия с чатом">
+            <button
+              appButton="text"
+              type="button"
+              cdkMenuItem
+              (cdkMenuItemTriggered)="openPanel('search')"
+            >
+              Поиск в чате
+            </button>
+            <button
+              appButton="text"
+              type="button"
+              cdkMenuItem
+              (cdkMenuItemTriggered)="openPanel('files')"
+            >
+              Вложения
+            </button>
+            <button
+              appButton="text"
+              type="button"
+              cdkMenuItem
+              (cdkMenuItemTriggered)="openNotifications()"
+            >
+              Звук в этом чате
+            </button>
+            @if (chat.opponent.id !== direct.currentUserId() && chat.blockedByMe !== undefined) {
+              <button
+                appButton="text"
+                type="button"
+                cdkMenuItem
+                [class.message-menu__report]="!chat.blockedByMe"
+                (cdkMenuItemTriggered)="openBlock()"
+              >
+                {{ chat.blockedByMe ? "Разблокировать" : "Заблокировать" }}
+              </button>
+            }
+          </div>
+        </ng-template>
       </header>
 
       <div #history class="history" role="region" aria-label="История сообщений" tabindex="0">
@@ -60,9 +116,11 @@
             #messageRow
             class="message"
             [class.message--mine]="isMine(message)"
+            [class.message--located]="direct.locatedMessage()?.id === message.id"
             [id]="'direct-message-' + message.id"
             [attr.data-message-id]="message.id"
             [cdkContextMenuTriggerFor]="actions"
+            tabindex="-1"
             appMessageHold
           >
             @if (!isMine(message)) {
@@ -254,7 +312,7 @@
                   }
                   @case ("failed") {
                     <span role="status">Не удалось подтвердить отправку</span>
-                    @if (!entry.attempted || direct.supportsDelivery()) {
+                    @if (direct.canSend() && (!entry.attempted || direct.supportsDelivery())) {
                       <button appButton="text" type="button" (click)="direct.retry(entry)">
                         Повторить
                       </button>
@@ -274,8 +332,35 @@
         @if (direct.typing()) {
           <p class="dialog__typing text-body-10" role="status">{{ chat.name }} печатает…</p>
         }
-        @if (chat.canSend === false) {
-          <p class="dialog__notice text-body-10">Отправка сообщений в этом диалоге недоступна.</p>
+        @if (chat.blockedByMe || chat.canSend === false) {
+          <p class="dialog__notice text-body-10">
+            {{
+              chat.blockedByMe
+                ? "Вы заблокировали этого пользователя."
+                : "Отправка сообщений в этом диалоге недоступна."
+            }}
+          </p>
+        }
+        @if (draftSession(); as draft) {
+          @switch (draft.state().status) {
+            @case ("conflict") {
+              <div class="dialog__draft-notice" role="status">
+                <p>Черновик изменен в другом окне или на другом устройстве.</p>
+                <button appButton="text" type="button" (click)="draft.keepLocal()">
+                  Сохранить мой текст
+                </button>
+                <button appButton="text" type="button" (click)="draft.useServer()">
+                  Загрузить сохраненный
+                </button>
+              </div>
+            }
+            @case ("error") {
+              <div class="dialog__draft-notice" role="status">
+                <p>Не удалось синхронизировать черновик.</p>
+                <button appButton="text" type="button" (click)="draft.flush()">Повторить</button>
+              </div>
+            }
+          }
         }
         <app-message-input
           [directDialog]="true"
@@ -289,9 +374,229 @@
           placeholder="Напишите сообщение"
         ></app-message-input>
       </div>
+
+      @if (panel(); as activePanel) {
+        <aside
+          #panelElement
+          class="dialog__panel"
+          aria-labelledby="direct-panel-title"
+          (keydown.escape)="closePanel()"
+        >
+          <app-dialog-header
+            [title]="activePanel === 'search' ? 'Поиск в чате' : 'Вложения'"
+            titleId="direct-panel-title"
+            (closed)="closePanel()"
+          />
+          @if (activePanel === "search") {
+            <form class="dialog__tools" (submit)="searchMessages($event)">
+              <input
+                #searchInput
+                appField
+                type="search"
+                maxlength="200"
+                [value]="query()"
+                placeholder="Текст или название файла"
+                aria-label="Текст или название файла"
+                (input)="query.set(searchInput.value)"
+              />
+              <label>
+                Где искать
+                <select appField [value]="searchScope()" (change)="setScope($event)">
+                  <option value="all">Сообщения и вложения</option>
+                  <option value="messages">Только сообщения</option>
+                  <option value="files">Только вложения</option>
+                </select>
+              </label>
+              <label>
+                Автор
+                <select appField [value]="searchAuthor() ?? ''" (change)="setAuthor($event)">
+                  <option value="">Все</option>
+                  @if (direct.currentUserId(); as me) {
+                    <option [value]="me">Я</option>
+                  }
+                  @if (chat.opponent.id !== direct.currentUserId()) {
+                    <option [value]="chat.opponent.id">{{ chat.name }}</option>
+                  }
+                </select>
+              </label>
+              <button appButton="primary" type="submit" [appButtonLoading]="searching()">
+                Найти
+              </button>
+            </form>
+            <div class="dialog__results" aria-live="polite">
+              @if (searchError()) {
+                <p role="alert">{{ searchError() }}</p>
+              }
+              @if (searchPage(); as results) {
+                @for (message of results.messages; track message.id) {
+                  <button
+                    appButton="text"
+                    class="dialog__result"
+                    type="button"
+                    [disabled]="locating() || direct.fetching()"
+                    (click)="locateMessage(message)"
+                  >
+                    <span class="text-bold-body-12"
+                      >{{ message.author.firstName }} {{ message.author.lastName }}</span
+                    >
+                    <time class="text-body-10" [attr.datetime]="message.createdAt">
+                      {{ message.createdAt | dayjs: "format" : "DD.MM.YYYY, HH:mm" }}
+                    </time>
+                    @if (message.text) {
+                      <span class="dialog__snippet">{{ message.text }}</span>
+                    }
+                    @for (file of message.files; track file.link) {
+                      <span class="dialog__snippet">{{ attachmentName(file) }}</span>
+                    }
+                  </button>
+                } @empty {
+                  <p>По этому запросу ничего не найдено.</p>
+                }
+                @if (results.more) {
+                  <button
+                    appButton="secondary"
+                    type="button"
+                    [appButtonLoading]="searching()"
+                    (click)="loadSearchPage()"
+                  >
+                    Показать еще
+                  </button>
+                }
+              }
+            </div>
+          } @else {
+            <div class="dialog__results" aria-live="polite">
+              @if (loadingAttachments()) {
+                <p role="status">Загрузка вложений…</p>
+              } @else if (attachmentsError()) {
+                <p role="alert">Не удалось загрузить вложения.</p>
+                <button appButton="secondary" type="button" (click)="loadAttachments()">
+                  Повторить
+                </button>
+              } @else if (attachments(); as files) {
+                @for (file of files; track file.link) {
+                  <app-chat-attachment [file]="file" chatType="directs" [chatId]="chat.id" />
+                } @empty {
+                  <p>В этом чате пока нет вложений.</p>
+                }
+              }
+            </div>
+          }
+        </aside>
+      }
     </section>
   }
 </div>
+
+<app-modal
+  size="small"
+  [open]="notificationsOpen()"
+  labelledBy="direct-notifications-title"
+  bodyClass="modal__body--no-flex"
+  (openChange)="closeNotifications()"
+>
+  <app-dialog-header
+    title="Звук в этом чате"
+    titleId="direct-notifications-title"
+    [closeDisabled]="notificationSaving()"
+    [initialFocus]="true"
+    (closed)="closeNotifications()"
+  />
+  <div appDialogBody class="dialog__tools">
+    @if (notificationLoading()) {
+      <p role="status">Загрузка настройки…</p>
+    } @else if (notificationMode(); as mode) {
+      <label>
+        Режим звука
+        <select
+          appField
+          [disabled]="notificationSaving()"
+          [value]="mode"
+          (change)="setNotificationMode($event)"
+        >
+          <option value="all">Со звуком</option>
+          <option value="mute_8h">Без звука на 8 часов</option>
+          <option value="muted">Без звука до включения</option>
+        </select>
+      </label>
+    }
+    @if (notificationError()) {
+      <p role="alert">{{ notificationError() }}</p>
+      @if (!notificationMode()) {
+        <button appButton="secondary" type="button" (click)="loadNotifications()">Повторить</button>
+      }
+    }
+  </div>
+  @if (notificationMode()) {
+    <footer appDialogFooter>
+      <button
+        appButton="secondary"
+        type="button"
+        [disabled]="notificationSaving()"
+        (click)="closeNotifications()"
+      >
+        Отмена
+      </button>
+      <button
+        appButton="primary"
+        type="button"
+        [appButtonLoading]="notificationSaving()"
+        [disabled]="notificationMode() === savedNotificationMode()"
+        (click)="saveNotifications()"
+      >
+        Сохранить
+      </button>
+    </footer>
+  }
+</app-modal>
+
+<app-modal
+  size="small"
+  [open]="confirmingBlock()"
+  labelledBy="direct-block-title"
+  describedBy="direct-block-help"
+  bodyClass="modal__body--no-flex"
+  (openChange)="closeBlock()"
+>
+  @let blockedByMe = direct.chat()?.blockedByMe;
+  <app-dialog-header
+    [title]="blockedByMe ? 'Разблокировать пользователя?' : 'Заблокировать пользователя?'"
+    titleId="direct-block-title"
+    [closeDisabled]="direct.blockPending()"
+    [initialFocus]="true"
+    (closed)="closeBlock()"
+  />
+  <div appDialogBody>
+    <p id="direct-block-help">
+      {{
+        blockedByMe
+          ? "Блокировка с вашей стороны будет снята."
+          : "Вы не сможете обмениваться новыми сообщениями. История переписки сохранится."
+      }}
+    </p>
+    @if (blockError()) {
+      <p role="alert">{{ blockError() }}</p>
+    }
+  </div>
+  <footer appDialogFooter>
+    <button
+      appButton="secondary"
+      type="button"
+      [disabled]="direct.blockPending()"
+      (click)="closeBlock()"
+    >
+      Отмена
+    </button>
+    <button
+      [appButton]="blockedByMe ? 'primary' : 'danger'"
+      type="button"
+      [appButtonLoading]="direct.blockPending()"
+      (click)="saveBlock()"
+    >
+      {{ blockedByMe ? "Разблокировать" : "Заблокировать" }}
+    </button>
+  </footer>
+</app-modal>
 
 <app-modal
   size="small"

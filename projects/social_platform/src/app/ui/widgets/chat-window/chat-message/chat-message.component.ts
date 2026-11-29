@@ -8,7 +8,7 @@ import { ChatMessage } from "@domain/chat/chat-message.model";
 import { SnackbarService } from "@domain/shared/snackbar.service";
 import { IconComponent } from "@ui/primitives";
 import { AvatarComponent } from "@ui/primitives/avatar/avatar.component";
-import { FileItemComponent } from "@ui/primitives/file-item/file-item.component";
+import { ChatAttachmentComponent } from "../chat-attachment.component";
 import { ButtonDirective } from "@uilib";
 import { MessageHoldDirective } from "../message-hold.directive";
 
@@ -19,7 +19,7 @@ import { MessageHoldDirective } from "../message-hold.directive";
   imports: [
     AvatarComponent,
     ButtonDirective,
-    FileItemComponent,
+    ChatAttachmentComponent,
     IconComponent,
     DayjsPipe,
     CdkContextMenuTrigger,
@@ -35,9 +35,12 @@ export class ChatMessageComponent {
 
   protected readonly profile = inject(ProfileInfoService).profile;
   readonly chatMessage = input.required<ChatMessage>();
+  readonly projectId = input<number>();
+  readonly sendTimedOut = input(false);
   readonly reply = output<number>();
   readonly edit = output<number>();
   readonly delete = output<number>();
+  readonly retry = output<number>();
 
   protected async onCopyContent(): Promise<void> {
     try {

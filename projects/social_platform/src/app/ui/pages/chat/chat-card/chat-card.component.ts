@@ -3,6 +3,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from "@angular/core";
 import { DayjsPipe } from "@corelib";
 import { AvatarComponent } from "@ui/primitives/avatar/avatar.component";
+import { IconComponent } from "@ui/primitives";
 import { ChatListItem } from "@domain/chat/chat-item.model";
 import { ChatReceiptComponent } from "../chat-receipt.component";
 
@@ -24,7 +25,7 @@ import { ChatReceiptComponent } from "../chat-receipt.component";
   selector: "app-chat-card",
   templateUrl: "./chat-card.component.html",
   styleUrl: "./chat-card.component.scss",
-  imports: [AvatarComponent, ChatReceiptComponent, DayjsPipe],
+  imports: [AvatarComponent, ChatReceiptComponent, DayjsPipe, IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChatCardComponent {
@@ -32,6 +33,8 @@ export class ChatCardComponent {
   readonly chat = input.required<ChatListItem>();
 
   readonly project = input(false);
+  readonly channel = input(false);
+  readonly hasDraft = input(false);
   readonly currentUserId = input<number>();
 
   protected readonly ownPreview = computed(() => {

@@ -9,17 +9,19 @@
   >
     <app-chat-message
       class="chat__message"
-      [id]="message.id"
       [chatMessage]="message"
-      [attr.data-been-read]="message.isRead ? '1' : '0'"
+      [projectId]="projectId()"
+      [sendTimedOut]="timedOutMessages().has(message.id)"
+      [attr.data-message-id]="message.id"
       (edit)="onEditMessage($event)"
       (reply)="onReplyMessage($event)"
       (delete)="onDeleteMessage($event)"
+      (retry)="retry.emit($event)"
       *cdkVirtualFor="let message of messages"
     ></app-chat-message>
   </cdk-virtual-scroll-viewport>
 
-  <form appFormLayout class="chat__input" [formGroup]="messageForm">
+  <div appFormLayout class="chat__input">
     @if (typingPersons.length) {
       <span class="chat__typing text-body-10">
         @for (person of typingPersons.slice(0, 3); let last = $last; track person.userId) {
@@ -36,15 +38,67 @@
         ...
       </span>
     }
+    @if (draft(); as currentDraft) {
+      @if (currentDraft.state().status === "conflict") {
+        <div class="chat__draft-status text-body-10">
+          <p role="status">На другом устройстве сохранен другой черновик.</p>
+          <button appButton="text" type="button" (click)="currentDraft.useServer()">
+            Загрузить сохраненный
+          </button>
+          <button appButton="text" type="button" (click)="currentDraft.keepLocal()">
+            Оставить этот
+          </button>
+        </div>
+      } @else if (currentDraft.state().status === "error") {
+        <div class="chat__draft-status text-body-10">
+          <p role="status">Не удалось синхронизировать черновик.</p>
+          <button appButton="text" type="button" (click)="currentDraft.flush()">Повторить</button>
+        </div>
+      }
+    }
+    @if (mentionRecipients().length && !editingMessage) {
+      <div class="chat__mentions">
+        <button
+          appButton="text"
+          type="button"
+          [attr.aria-expanded]="pickingMentions()"
+          (click)="toggleMentions()"
+        >
+          Упомянуть участника
+          @if (mentionIds().length) {
+            ({{ mentionIds().length }})
+          }
+        </button>
+        @if (pickingMentions()) {
+          <fieldset class="chat__mention-list">
+            <legend class="text-body-10">Упоминания в сообщении</legend>
+            @for (recipient of mentionRecipients(); track recipient.id) {
+              <label class="text-body-10">
+                <input
+                  #mention
+                  type="checkbox"
+                  [checked]="mentionIds().includes(recipient.id)"
+                  [disabled]="mentionIds().length >= 20 && !mentionIds().includes(recipient.id)"
+                  (change)="toggleMention(recipient.id, mention.checked)"
+                />
+                {{ recipient.firstName }} {{ recipient.lastName }}
+              </label>
+            }
+          </fieldset>
+        }
+      </div>
+    }
     <app-message-input
+      [directDialog]="true"
       [compact]="compact()"
       [editingMessage]="editingMessage"
       [replyMessage]="replyMessage"
       (resize)="onInputResize()"
       (cancel)="onCancelInput()"
       (submit)="onSubmitMessage()"
-      [placeholder]="compact() ? 'Напишите сообщение' : 'сегодня был хороший день'"
-      formControlName="messageControl"
+      placeholder="Напишите сообщение"
+      [appValue]="composer()"
+      (appValueChange)="onComposerChange($event)"
     ></app-message-input>
-  </form>
+  </div>
 </div>

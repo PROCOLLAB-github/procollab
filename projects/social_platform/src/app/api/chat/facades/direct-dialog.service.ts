@@ -8,7 +8,11 @@ import { ProfileInfoService } from "@api/profile/facades/profile-info.service";
 import { WebsocketService } from "@core/lib/services/websockets/websocket.service";
 import { ChatItem } from "@domain/chat/chat-item.model";
 import { ChatMessage } from "@domain/chat/chat-message.model";
-import { ChatRepositoryPort } from "@domain/chat/ports/chat.repository.port";
+import {
+  ChatRepositoryPort,
+  ChatSearchFilters,
+  DirectNotificationMode,
+} from "@domain/chat/ports/chat.repository.port";
 import {
   catchError,
   filter,
@@ -20,6 +24,7 @@ import {
   Subject,
   switchMap,
   takeUntil,
+  tap,
   timer,
 } from "rxjs";
 import { DirectMessageOutbox, DirectPendingMessage } from "../direct-message-outbox.service";
@@ -74,12 +79,23 @@ export class DirectDialogService {
   readonly hasNewer = this.state.hasNewer.asReadonly();
   readonly firstUnread = this.state.firstUnread.asReadonly();
   readonly scrollRequest = this.state.scrollRequest.asReadonly();
+  readonly locatedMessage = this.state.locatedMessage.asReadonly();
+  readonly blockPending = this.state.blockPending.asReadonly();
 
   readonly currentUserId = computed(() => this.profileInfo.profile()?.id);
   readonly pending = computed(() => this.outbox.forChat(this.currentUserId(), this.chat()?.id));
   readonly supportsDelivery = computed(() => this.chat()?.firstUnreadMessageId !== undefined);
   readonly connected = signal(false);
-  readonly canSend = computed(() => !!this.currentUserId() && this.chat()?.canSend !== false);
+  readonly canSend = computed(() => {
+    const chat = this.chat();
+    return (
+      !!this.currentUserId() &&
+      !!chat &&
+      chat.canSend !== false &&
+      !chat.blockedByMe &&
+      !this.blockPending()
+    );
+  });
 
   private readonly chatChanged = new Subject<void>();
   private readonly deferred = new Map<number, ChatMessage>();
@@ -155,6 +171,7 @@ export class DirectDialogService {
     this.state.typing.set(false);
     this.state.firstUnread.set(null);
     this.state.scrollRequest.set(null);
+    this.state.locatedMessage.set(null);
     this.state.hasNewer.set(false);
     this.state.hasOlder.set(false);
     this.loadInitial(chat.firstUnreadMessageId ?? null);
@@ -246,10 +263,75 @@ export class DirectDialogService {
       });
   }
 
-  onSubmitMessage(input: DirectMessageInput): void {
+  searchMessages(filters: ChatSearchFilters, offset: number) {
+    return this.repository
+      .searchDirectMessages(this.chat()!.id, filters, offset)
+      .pipe(takeUntil(this.chatChanged));
+  }
+
+  loadFiles() {
+    return this.repository.loadDirectFiles(this.chat()!.id).pipe(takeUntil(this.chatChanged));
+  }
+
+  locateMessage(id: number): Observable<unknown> {
+    if (this.messages().some(message => message.id === id)) {
+      this.state.locatedMessage.set({ id });
+      return of(undefined);
+    }
+    return this.repository.loadDirectContext(this.chat()!.id, id, "around").pipe(
+      takeUntil(this.chatChanged),
+      tap(page => {
+        this.older = page.olderThan;
+        this.newer = page.newerThan;
+        this.state.hasOlder.set(this.older !== null);
+        this.state.hasNewer.set(this.newer !== null);
+        const contextIds = new Set(page.results.map(message => message.id));
+        this.state.messages.update(messages =>
+          messages.filter(message => contextIds.has(message.id)),
+        );
+        this.state.historyError.set(false);
+        this.merge(page.results, true);
+        if (this.newer === null) {
+          this.merge([...this.deferred.values()], true);
+          this.deferred.clear();
+        }
+        this.state.locatedMessage.set({ id });
+      }),
+    );
+  }
+
+  getNotifications() {
+    return this.repository
+      .getDirectNotifications(this.chat()!.id)
+      .pipe(takeUntil(this.chatChanged));
+  }
+
+  setNotifications(mode: DirectNotificationMode) {
+    return this.repository
+      .setDirectNotifications(this.chat()!.id, mode)
+      .pipe(takeUntil(this.chatChanged));
+  }
+
+  setBlock(blocked: boolean): Observable<unknown> {
+    const chat = this.chat();
+    if (!chat || this.blockPending()) return of(undefined);
+    this.state.blockPending.set(true);
+    return this.repository.setDirectBlock(chat.id, blocked).pipe(
+      takeUntil(this.chatChanged),
+      tap(contact => {
+        this.state.chat.update(current =>
+          current?.id === chat.id ? { ...current, ...contact } : current,
+        );
+        if (contact.blockedByMe) this.state.typing.set(false);
+      }),
+      finalize(() => this.state.blockPending.set(false)),
+    );
+  }
+
+  onSubmitMessage(input: DirectMessageInput, onDelivered?: () => void): boolean {
     const chatId = this.chat()?.id;
     const authorId = this.currentUserId();
-    if (!chatId || !authorId || !this.canSend()) return;
+    if (!chatId || !authorId || !this.canSend()) return false;
     this.outbox.add({
       authorId,
       payload: {
@@ -264,9 +346,11 @@ export class DirectDialogService {
       fileNames: [...input.fileNames],
       status: "queued",
       attempted: false,
+      onDelivered,
     });
     if (!this.hasNewer()) this.state.scrollRequest.set("bottom");
     this.flush();
+    return true;
   }
 
   retry(entry: DirectPendingMessage): void {
@@ -280,7 +364,7 @@ export class DirectDialogService {
   }
 
   private flush(reconnect = false): void {
-    if (!this.socket.isConnected) return;
+    if (!this.socket.isConnected || !this.canSend()) return;
     for (const entry of this.pending()) {
       const replay = reconnect && this.supportsDelivery() && entry.status === "sending";
       if (entry.status !== "queued" && !replay) continue;
@@ -347,9 +431,10 @@ export class DirectDialogService {
       )
       .subscribe(event => {
         const message = event.message;
+        const chatId = String(event.chatId);
         const known =
           this.messages().some(item => item.id === message.id) || this.deferred.has(message.id);
-        this.outbox.acknowledge(String(event.chatId), message, !known && !this.supportsDelivery());
+        this.outbox.acknowledge(chatId, message, !known && !this.supportsDelivery());
         if (this.hasNewer() && !known) this.deferred.set(message.id, message);
         else this.merge([message]);
         if (!known && !this.supportsDelivery()) this.offset++;

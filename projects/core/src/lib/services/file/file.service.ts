@@ -29,11 +29,17 @@ export class FileService {
    * работают автоматически. CamelcaseInterceptor пропускает FormData без преобразования.
    */
   uploadFile(file: File, preserveOriginal = false): Observable<{ url: string }> {
+    return this.upload(file, preserveOriginal ? "?preserve_original=true" : "");
+  }
+
+  uploadChatFile(file: File): Observable<{ url: string }> {
+    return this.upload(file, "?purpose=chat");
+  }
+
+  private upload(file: File, query: string): Observable<{ url: string }> {
     const formData = new FormData();
     formData.append("file", file);
-
-    const path = `${this.FILES_URL}/${preserveOriginal ? "?preserve_original=true" : ""}`;
-    return this.apiService.post<{ url: string }>(path, formData);
+    return this.apiService.post<{ url: string }>(`${this.FILES_URL}/${query}`, formData);
   }
 
   isChatAttachmentLink(link: string): boolean {

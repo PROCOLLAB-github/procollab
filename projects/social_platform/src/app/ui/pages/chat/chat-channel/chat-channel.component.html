@@ -1,0 +1,415 @@
+<!-- @format -->
+
+<section class="channel" aria-label="Канал программы">
+  <header class="channel__header">
+    <app-back
+      class="channel__back"
+      path="/office/chats/channels"
+      namespace="К списку каналов"
+      [compact]="true"
+    />
+    @if (channel(); as current) {
+      <app-avatar [url]="current.imageAddress ?? ''" [size]="38" />
+      <div class="channel__identity">
+        <h2 class="text-bold-body-14">{{ current.name }}</h2>
+        <p class="text-body-10">Канал программы</p>
+      </div>
+      <button
+        #toolsTrigger
+        class="channel__tools-trigger"
+        appButton="icon"
+        type="button"
+        aria-label="Действия канала"
+        [cdkMenuTriggerFor]="toolsMenu"
+      >
+        <i
+          appIcon
+          icon="dots"
+          appWidth="4"
+          appHeight="10"
+          appViewBox="0 0 4 10"
+          aria-hidden="true"
+        ></i>
+      </button>
+      <ng-template #toolsMenu>
+        <div cdkMenu class="channel-menu" aria-label="Действия канала">
+          <button
+            appButton="text"
+            type="button"
+            cdkMenuItem
+            (cdkMenuItemTriggered)="openPanel('search')"
+          >
+            Поиск в канале
+          </button>
+          <button
+            appButton="text"
+            type="button"
+            cdkMenuItem
+            (cdkMenuItemTriggered)="openPanel('files')"
+          >
+            Файлы
+          </button>
+          <button
+            appButton="text"
+            type="button"
+            cdkMenuItem
+            (cdkMenuItemTriggered)="openPanel('notifications')"
+          >
+            Уведомления
+          </button>
+        </div>
+      </ng-template>
+    } @else {
+      <h2 class="text-bold-body-14">Канал программы</h2>
+    }
+  </header>
+
+  <div
+    class="channel__content"
+    [class.channel__content--tools]="panel() !== null && !showingSearchContext()"
+  >
+    <div
+      #history
+      class="channel__history"
+      role="region"
+      aria-label="Публикации канала"
+      tabindex="0"
+      [attr.aria-busy]="loading() || loadingPage()"
+      (scroll)="markVisibleRead()"
+      (focusin)="markVisibleRead()"
+    >
+      @if (loading()) {
+        <p class="channel__feedback text-body-12" role="status">Загрузка канала…</p>
+      } @else if (loadError()) {
+        <div class="channel__feedback text-body-12" role="alert">
+          <p>{{ loadError() }}</p>
+          <button appButton="text" type="button" (click)="reload()">Повторить</button>
+        </div>
+      } @else {
+        @if (showingSearchContext()) {
+          <button
+            appButton="text"
+            class="channel__return"
+            type="button"
+            (click)="openPanel('search')"
+          >
+            Вернуться к поиску
+          </button>
+        }
+        @if (olderThan()) {
+          <button
+            class="channel__paging"
+            appButton="text"
+            type="button"
+            [disabled]="loadingPage()"
+            (click)="loadPage('older')"
+          >
+            Загрузить предыдущие
+          </button>
+        }
+        @for (publication of publications(); track publication.id) {
+          @let day = publication.createdAt | dayjs: "format" : "D MMMM YYYY";
+          @if (
+            $first ||
+            day !== (publications()[$index - 1].createdAt | dayjs: "format" : "D MMMM YYYY")
+          ) {
+            <p class="channel__date text-body-10">{{ day }}</p>
+          }
+          @if (publication.id === firstUnread()) {
+            <p class="channel__unread text-body-10">Непрочитанные публикации</p>
+          }
+          <article
+            #publication
+            class="publication"
+            [class.publication--target]="contextTarget() === publication.id"
+            [attr.data-publication-id]="publication.id"
+            tabindex="-1"
+          >
+            <header class="publication__header">
+              <p class="text-body-12-bold">{{ channel()?.name }}</p>
+              <div class="publication__meta">
+                <time [attr.datetime]="publication.createdAt" class="text-body-10">
+                  {{ publication.createdAt | dayjs: "format" : "HH:mm" }}
+                </time>
+                @if (canChange(publication)) {
+                  <button
+                    appButton="icon"
+                    type="button"
+                    aria-label="Действия с публикацией"
+                    [cdkMenuTriggerFor]="publicationMenu"
+                  >
+                    <i
+                      appIcon
+                      icon="dots"
+                      appWidth="4"
+                      appHeight="10"
+                      appViewBox="0 0 4 10"
+                      aria-hidden="true"
+                    ></i>
+                  </button>
+                  <ng-template #publicationMenu>
+                    <div cdkMenu class="channel-menu" aria-label="Действия с публикацией">
+                      <button
+                        appButton="text"
+                        type="button"
+                        cdkMenuItem
+                        (cdkMenuItemTriggered)="startAction(publication, 'edit')"
+                      >
+                        Редактировать
+                      </button>
+                      <button
+                        appButton="text"
+                        type="button"
+                        cdkMenuItem
+                        (cdkMenuItemTriggered)="startAction(publication, 'delete')"
+                      >
+                        Удалить
+                      </button>
+                    </div>
+                  </ng-template>
+                }
+              </div>
+            </header>
+            @if (publication.text) {
+              <p class="publication__text text-body-12">{{ publication.text }}</p>
+            }
+            @if (publication.files.length) {
+              <div class="publication__files">
+                @for (file of publication.files; track file.link) {
+                  <app-chat-attachment
+                    [file]="file"
+                    chatType="channels"
+                    [chatId]="channelId()"
+                    [messageId]="publication.id"
+                  />
+                }
+              </div>
+            }
+            @if (publication.isEdited) {
+              <p class="publication__edited text-body-10">Изменено</p>
+            }
+            @if (action(); as currentAction) {
+              @if (canChange(publication) && currentAction.id === publication.id) {
+                <form
+                  class="publication__action"
+                  (submit)="$event.preventDefault(); submitAction(publication)"
+                >
+                  @if (currentAction.kind === "edit") {
+                    <textarea
+                      #editedText
+                      class="composer__text text-body-12"
+                      aria-label="Редактирование публикации"
+                      rows="2"
+                      [attr.maxlength]="textLimit"
+                      [value]="currentAction.text"
+                      [disabled]="actionPending()"
+                      (input)="setActionText(editedText.value)"
+                    ></textarea>
+                  } @else {
+                    <p class="text-body-12">Удалить публикацию?</p>
+                  }
+                  @if (actionError()) {
+                    <p class="composer__error text-body-10" role="alert">{{ actionError() }}</p>
+                  }
+                  <div class="composer__actions">
+                    <button
+                      appButton="text"
+                      type="button"
+                      [disabled]="actionPending()"
+                      (click)="cancelAction()"
+                    >
+                      Отмена
+                    </button>
+                    <button
+                      [appButton]="currentAction.kind === 'edit' ? 'primary' : 'danger'"
+                      type="submit"
+                      [disabled]="
+                        actionPending() ||
+                        (currentAction.kind === 'edit' &&
+                          !currentAction.text.trim() &&
+                          !publication.files.length)
+                      "
+                    >
+                      {{ currentAction.kind === "edit" ? "Сохранить" : "Удалить публикацию" }}
+                    </button>
+                  </div>
+                </form>
+              }
+            }
+          </article>
+        } @empty {
+          <p class="channel__feedback text-body-12">В канале пока нет публикаций.</p>
+        }
+        @if (newerThan()) {
+          <button
+            class="channel__paging"
+            appButton="text"
+            type="button"
+            [disabled]="loadingPage()"
+            (click)="loadPage('newer')"
+          >
+            Загрузить следующие
+          </button>
+        }
+        @if (loadingPage()) {
+          <p class="channel__feedback text-body-10" role="status">Загрузка публикаций…</p>
+        }
+        @if (pageError()) {
+          <p class="channel__feedback text-body-10" role="alert">{{ pageError() }}</p>
+        }
+      }
+    </div>
+    @for (tool of panels(); track tool.type) {
+      <app-channel-tools
+        [class.channel-tools--context]="showingSearchContext()"
+        [panel]="tool.type"
+        [channelId]="channelId()"
+        [authors]="searchAuthors()"
+        [selectionError]="panelError()"
+        (closed)="closePanel()"
+        (selected)="openPublication($event)"
+      />
+    }
+  </div>
+
+  @if (readError()) {
+    <div class="channel__feedback text-body-10" role="alert">
+      <p>Не удалось отметить публикации прочитанными.</p>
+      <button appButton="text" type="button" (click)="markVisibleRead()">Повторить</button>
+    </div>
+  }
+
+  @if (!loading() && !loadError() && channel()?.canPublish) {
+    <form
+      class="composer"
+      [class.composer--tools]="panel() !== null && !showingSearchContext()"
+      (submit)="$event.preventDefault(); publish()"
+    >
+      <textarea
+        class="composer__text text-body-12"
+        aria-label="Текст публикации"
+        placeholder="Новая публикация"
+        rows="2"
+        [attr.maxlength]="textLimit"
+        [disabled]="publishing() || !draftReady()"
+        [value]="text()"
+        (input)="setText($any($event.target).value)"
+      ></textarea>
+      @if (uploads().length) {
+        <ul class="composer__files" aria-label="Вложения публикации">
+          @for (upload of uploads(); track upload.file) {
+            <li class="text-body-10">
+              <i appIcon icon="file" appSquare="16" aria-hidden="true"></i>
+              <span>{{ upload.file.name }}</span>
+              @if (upload.state === "uploading") {
+                <span role="status">Загрузка…</span>
+              } @else if (upload.state === "failed") {
+                <span class="composer__error" role="alert">Не удалось загрузить файл.</span>
+                <button appButton="text" type="button" (click)="retryUpload(upload.file)">
+                  Повторить загрузку
+                </button>
+              }
+              <button
+                appButton="text"
+                type="button"
+                [disabled]="publishing() || upload.state === 'uploading'"
+                [attr.aria-label]="'Удалить файл ' + upload.file.name"
+                (click)="removeFile(upload.file)"
+              >
+                Удалить
+              </button>
+            </li>
+          }
+        </ul>
+      }
+      @if (publishError()) {
+        <p class="composer__error text-body-10" role="alert">{{ publishError() }}</p>
+      }
+      @if (mentionOpen()) {
+        <fieldset class="composer__mentions" [attr.aria-busy]="mentionPending()">
+          <legend class="text-body-10">Упоминания в публикации</legend>
+          @for (recipient of recipients(); track recipient.id) {
+            <label class="text-body-10">
+              <input
+                #recipientChoice
+                type="checkbox"
+                [checked]="mentionIds().includes(recipient.id)"
+                [disabled]="
+                  publishing() ||
+                  (mentionIds().length >= mentionLimit && !mentionIds().includes(recipient.id))
+                "
+                (change)="toggleRecipient(recipient.id, recipientChoice.checked)"
+              />
+              {{ recipient.firstName }} {{ recipient.lastName }}
+            </label>
+          } @empty {
+            @if (mentionReady()) {
+              <p class="text-body-10">Нет участников для упоминания.</p>
+            }
+          }
+          @if (mentionPending()) {
+            <p class="text-body-10" role="status">Загрузка участников…</p>
+          }
+          @if (mentionError()) {
+            <div class="composer__error text-body-10" role="alert">
+              <p>Не удалось загрузить участников.</p>
+              <button appButton="text" type="button" (click)="loadRecipients()">Повторить</button>
+            </div>
+          } @else if (mentionMore()) {
+            <button
+              appButton="text"
+              type="button"
+              [disabled]="mentionPending()"
+              (click)="loadRecipients()"
+            >
+              Загрузить еще
+            </button>
+          }
+        </fieldset>
+      }
+      @if (draftConflict()) {
+        <div class="composer__error text-body-10" role="alert">
+          <p>Черновик изменился в другой вкладке или на другом устройстве.</p>
+          <button appButton="text" type="button" (click)="resolveDraftConflict(true)">
+            Взять сохраненный
+          </button>
+          <button appButton="text" type="button" (click)="resolveDraftConflict(false)">
+            Оставить мой текст
+          </button>
+        </div>
+      } @else if (draftError()) {
+        <div class="composer__error text-body-10" role="alert">
+          <p>{{ draftError() }}</p>
+          <button appButton="text" type="button" (click)="retryDraft()">Повторить</button>
+        </div>
+      }
+      <div class="composer__actions">
+        <input #fileInput type="file" multiple hidden (change)="selectFiles(fileInput)" />
+        <button
+          appButton="text"
+          type="button"
+          [disabled]="publishing()"
+          (click)="fileInput.click()"
+        >
+          <i appIcon icon="file" appSquare="16" aria-hidden="true"></i>
+          Прикрепить файлы
+        </button>
+        <button
+          appButton="text"
+          type="button"
+          [disabled]="publishing()"
+          [attr.aria-expanded]="mentionOpen()"
+          (click)="toggleMentions()"
+        >
+          Упомянуть участника
+          @if (mentionIds().length) {
+            ({{ mentionIds().length }})
+          }
+        </button>
+        <button appButton="primary" type="submit" [disabled]="!canSubmit()">
+          {{ publishing() ? "Публикуем…" : "Опубликовать" }}
+        </button>
+      </div>
+    </form>
+  }
+</section>

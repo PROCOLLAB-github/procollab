@@ -38,6 +38,7 @@ export interface ChatListItem {
   /** Флаг непрочитанного последнего сообщения (вычисляется в фасаде) */
   isUnread?: boolean;
   unreadCount?: number;
+  hasDraft?: boolean;
 }
 
 /** Интерфейс детальной информации о чате */
@@ -53,4 +54,5 @@ export interface ChatItem {
   firstUnreadMessageId?: number | null;
   unreadCount?: number;
   canSend?: boolean;
+  blockedByMe?: boolean;
 }

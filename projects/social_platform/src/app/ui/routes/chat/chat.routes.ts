@@ -14,6 +14,15 @@ export const CHAT_ROUTES: Routes = [
       { path: "", pathMatch: "full", redirectTo: "directs" },
       { path: "directs", pathMatch: "full", data: { chatKind: "direct" }, children: [] },
       { path: "groups", pathMatch: "full", data: { chatKind: "projects" }, children: [] },
+      { path: "channels", pathMatch: "full", data: { chatKind: "channels" }, children: [] },
+      {
+        path: "channels/:channelId",
+        loadComponent: () =>
+          import("@ui/pages/chat/chat-channel/chat-channel-route.component").then(
+            component => component.ChatChannelRouteComponent,
+          ),
+        data: { chatKind: "channels", hasConversation: true },
+      },
       {
         path: "groups/:projectId",
         component: ProjectChatComponent,

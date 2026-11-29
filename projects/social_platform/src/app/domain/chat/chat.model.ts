@@ -14,6 +14,8 @@ export class OnChangeStatus {
  */
 export class OnChatMessageDto {
   isReplay?: boolean;
+  notify?: boolean;
+  chatType?: "direct" | "project";
   /** Идентификатор чата */
   chatId!: string;
   /** Объект сообщения */
@@ -63,6 +65,7 @@ export class OnDeleteChatMessageDto {
  * DTO для уведомления о прочтении сообщения
  */
 export class OnReadChatMessageDto {
+  readCount?: number;
   /** Тип чата */
   chatType!: "project" | "direct";
   /** Идентификатор чата */

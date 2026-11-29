@@ -15,6 +15,8 @@ export class DirectDialogState {
   readonly hasNewer = signal(false);
   readonly firstUnread = signal<number | null>(null);
   readonly scrollRequest = signal<number | "bottom" | null>(null);
+  readonly locatedMessage = signal<{ id: number } | null>(null);
+  readonly blockPending = signal(false);
 
   merge(messages: ChatMessage[], preferExisting = false): void {
     const merged = new Map(this.messages().map(message => [message.id, message]));

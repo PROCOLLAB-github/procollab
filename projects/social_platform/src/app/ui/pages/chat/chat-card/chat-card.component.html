@@ -2,25 +2,33 @@
 
 @let last = chat().lastMessage;
 <div class="card" [class.card--unread]="isUnread()">
-  <app-avatar
-    [isOnline]="chat().opponent?.relations?.isOnline ?? false"
-    [url]="chat().imageAddress"
-    [size]="36"
-  />
+  @if (channel() && !chat().imageAddress) {
+    <span class="card__channel-icon" aria-hidden="true">
+      <i appIcon icon="bell" appSquare="16"></i>
+    </span>
+  } @else {
+    <app-avatar
+      [isOnline]="chat().opponent?.relations?.isOnline ?? false"
+      [url]="chat().imageAddress"
+      [size]="36"
+    />
+  }
   <div class="card__body">
     <p class="card__name text-body-12-bold">{{ chat().name }}</p>
     <p class="card__preview text-body-10">
-      @if (last?.isDeleted) {
+      @if (hasDraft()) {
+        <span class="card__draft">Черновик</span>
+      } @else if (last?.isDeleted) {
         Сообщение удалено
       } @else if (last?.text || last?.files?.length) {
-        @if (ownPreview()) {
+        @if (!channel() && ownPreview()) {
           <span class="card__own">Вы:</span>
         } @else if (project() && last?.author; as author) {
           <span>{{ author.firstName }}:</span>
         }
         {{ last?.text || "Вложение" }}
       } @else {
-        Сообщений пока нет
+        {{ channel() ? "Публикаций пока нет" : "Сообщений пока нет" }}
       }
     </p>
   </div>
@@ -32,7 +40,7 @@
         }}</time>
       }
       <div class="card__status">
-        @if (!project() && ownPreview() && last) {
+        @if (!project() && !channel() && ownPreview() && last) {
           <app-chat-receipt [read]="last.isRead" />
         }
         @if (isUnread()) {

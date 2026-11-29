@@ -24,6 +24,8 @@ export class ChatDirectUIInfoService {
 
   readonly messages = signal<ChatMessage[]>([]);
   readonly chatFiles = signal<ChatFile[]>([]);
+  readonly filesLoading = signal(false);
+  readonly filesError = signal(false);
   readonly currentChatId = signal<string | undefined>(undefined);
   readonly fetching = signal(false);
   readonly historyLoaded = signal(false);
@@ -36,6 +38,8 @@ export class ChatDirectUIInfoService {
     this.currentChatId.set(chatId);
     this.messages.set([]);
     this.chatFiles.set([]);
+    this.filesLoading.set(false);
+    this.filesError.set(false);
     this.fetching.set(false);
     this.historyLoaded.set(false);
     this.historyError.set(false);
@@ -46,7 +50,16 @@ export class ChatDirectUIInfoService {
   readMessagesEvent(result: OnReadChatMessageDto): void {
     this.messages.update(list =>
       list.map(message =>
-        message.id === result.messageId ? { ...message, isRead: true } : message,
+        message.id === result.messageId
+          ? {
+              ...message,
+              isRead: true,
+              readCount:
+                result.readCount === undefined
+                  ? message.readCount
+                  : Math.max(message.readCount ?? 0, result.readCount),
+            }
+          : message,
       ),
     );
   }
@@ -79,16 +92,42 @@ export class ChatDirectUIInfoService {
 
   applyMessageEvent(result: OnChatMessageDto): void {
     if (!result.message || String(result.chatId) !== this.currentChatId()) return;
-    this.messages.update(list =>
-      list.some(message => message.id === result.message.id) ? list : [...list, result.message],
-    );
+    const incoming = result.message;
+    this.messages.update(list => {
+      if (list.some(message => message.id === incoming.id)) return list;
+
+      const pending =
+        incoming.id > 0 && incoming.clientMessageId
+          ? list.find(
+              message =>
+                message.id < 0 &&
+                message.clientMessageId === incoming.clientMessageId &&
+                message.author.id === incoming.author.id,
+            )
+          : undefined;
+      return pending
+        ? list.map(message => (message.id === pending.id ? incoming : message))
+        : [...list, incoming];
+    });
   }
 
   applyInitMessagesEvent(page: ApiPagination<ChatMessage>): void {
     this.messages.update(list => {
       const existingIds = new Set(list.map(message => message.id));
       const older = page.results.filter(message => !existingIds.has(message.id)).reverse();
-      return [...older, ...list];
+      const savedClientIds = new Set(
+        page.results
+          .filter(message => message.clientMessageId)
+          .map(message => message.author.id + ":" + message.clientMessageId),
+      );
+      return [
+        ...older,
+        ...list.filter(
+          message =>
+            message.id > 0 ||
+            !savedClientIds.has(message.author.id + ":" + message.clientMessageId),
+        ),
+      ];
     });
     this.messagesTotalCount.set(page.count);
     this.historyLoaded.set(true);

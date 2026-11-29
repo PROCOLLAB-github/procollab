@@ -268,22 +268,22 @@ export class MessageInputComponent implements OnInit, OnDestroy, ControlValueAcc
   upload(attachment: ComposerAttachment): void {
     attachment.loading = true;
     attachment.failed = false;
-    const upload = this.directDialog()
-      ? this.fileService.uploadFile(attachment.source, true)
-      : this.fileService.uploadFile(attachment.source);
-    upload.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: ({ url }) => {
-        attachment.link = url;
-        attachment.loading = false;
-        if (this.attachFiles.includes(attachment)) this.syncAttachmentValues();
-        this.cdr.markForCheck();
-      },
-      error: () => {
-        attachment.loading = false;
-        attachment.failed = true;
-        this.cdr.markForCheck();
-      },
-    });
+    this.fileService
+      .uploadChatFile(attachment.source)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ({ url }) => {
+          attachment.link = url;
+          attachment.loading = false;
+          if (this.attachFiles.includes(attachment)) this.syncAttachmentValues();
+          this.cdr.markForCheck();
+        },
+        error: () => {
+          attachment.loading = false;
+          attachment.failed = true;
+          this.cdr.markForCheck();
+        },
+      });
   }
 
   onDeleteFile(idx: number): void {

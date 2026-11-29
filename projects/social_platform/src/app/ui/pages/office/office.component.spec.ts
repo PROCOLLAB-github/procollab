@@ -11,6 +11,7 @@ import { OfficeInfoService } from "@api/office/facades/office-info.service";
 import { OfficeUIInfoService } from "@api/office/facades/ui/office-ui-info.service";
 import { AuthUIInfoService } from "@api/auth/facades/ui/auth-ui-info.service";
 import { AuthRegisterService } from "@api/auth/facades/auth-register.service";
+import { ChatSoundService } from "@api/chat/facades/chat-sound.service";
 import { ChatUnreadStateService } from "@api/chat/chat-unread-state.service";
 import { ProgramShellInfoService } from "@api/program/facades/program-shell-info.service";
 import { ProfileInfoService } from "@api/profile/facades/profile-info.service";
@@ -118,6 +119,7 @@ describe("OfficeComponent", () => {
             { provide: OfficeUIInfoService, useValue: officeUIInfoServiceSpy },
             { provide: AuthUIInfoService, useValue: authUIInfoServiceSpy },
             { provide: AuthRegisterService, useValue: authRegisterServiceSpy },
+            { provide: ChatSoundService, useValue: {} },
             { provide: ChatUnreadStateService, useValue: chatUnreadStateSpy },
             { provide: ProgramShellInfoService, useValue: programShellInfoServiceSpy },
             { provide: ProfileInfoService, useValue: profileInfoServiceSpy },

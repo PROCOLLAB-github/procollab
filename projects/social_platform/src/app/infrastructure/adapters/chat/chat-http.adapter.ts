@@ -11,6 +11,11 @@ import {
   ChatContextDirection,
   ChatMessageChanges,
   ChatMessageContext,
+  ChatSearchFilters,
+  DirectContactSettings,
+  DirectIncomingPolicy,
+  DirectNotificationMode,
+  DirectNotificationSettings,
 } from "@domain/chat/ports/chat.repository.port";
 
 /** HTTP-адаптер чата (REST): история сообщений, файлы, флаг непрочитанных. */
@@ -56,6 +61,72 @@ export class ChatHttpAdapter {
   reportDirectSpam(chatId: string, messageId: number): Observable<void> {
     return this.apiService.post<void>(this.chatsUrl + "/directs/" + chatId + "/report-spam/", {
       messageId,
+    });
+  }
+
+  searchDirectMessages(
+    chatId: string,
+    filters: ChatSearchFilters,
+    offset: number,
+  ): Observable<ApiPagination<ChatMessage>> {
+    let params = new HttpParams()
+      .set("q", filters.query)
+      .set("scope", filters.scope)
+      .set("offset", offset)
+      .set("limit", 20);
+    if (filters.authorId !== null) params = params.set("author_id", filters.authorId);
+    return this.apiService.get<ApiPagination<ChatMessage>>(
+      `${this.chatsUrl}/directs/${chatId}/messages/`,
+      params,
+    );
+  }
+
+  loadDirectFiles(chatId: string): Observable<ChatFile[]> {
+    return this.apiService.get<ChatFile[]>(`${this.chatsUrl}/directs/${chatId}/files/`);
+  }
+
+  getDirectNotifications(chatId: string): Observable<DirectNotificationSettings> {
+    return this.apiService.get<DirectNotificationSettings>(
+      `${this.chatsUrl}/directs/${chatId}/notification-settings/`,
+    );
+  }
+
+  setDirectNotifications(
+    chatId: string,
+    mode: DirectNotificationMode,
+  ): Observable<DirectNotificationSettings> {
+    return this.apiService.put<DirectNotificationSettings>(
+      `${this.chatsUrl}/directs/${chatId}/notification-settings/`,
+      { mode },
+    );
+  }
+
+  setDirectBlock(chatId: string, blocked: boolean): Observable<DirectContactSettings> {
+    return this.apiService.put<DirectContactSettings>(`${this.chatsUrl}/directs/${chatId}/block/`, {
+      blocked,
+    });
+  }
+
+  getDirectPrivacy(): Observable<{ incoming: DirectIncomingPolicy }> {
+    return this.apiService.get<{ incoming: DirectIncomingPolicy }>(
+      `${this.chatsUrl}/direct-privacy/`,
+    );
+  }
+
+  setDirectPrivacy(incoming: DirectIncomingPolicy): Observable<{ incoming: DirectIncomingPolicy }> {
+    return this.apiService.put<{ incoming: DirectIncomingPolicy }>(
+      `${this.chatsUrl}/direct-privacy/`,
+      { incoming },
+    );
+  }
+
+  getSoundSettings(): Observable<{ soundEnabled: boolean }> {
+    return this.apiService.get<{ soundEnabled: boolean }>(`${this.chatsUrl}/sound-settings/`);
+  }
+
+  setSoundSettings(soundEnabled: boolean): Observable<{ soundEnabled: boolean }> {
+    return this.apiService.put<{ soundEnabled: boolean }>(`${this.chatsUrl}/sound-settings/`, {
+      soundEnabled,
     });
   }
 

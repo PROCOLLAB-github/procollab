@@ -1,6 +1,12 @@
 <!-- @format -->
 
-<h1 class="heading text-heading-3">Чаты</h1>
+<header class="chat-heading" [class.chat-heading--conversation]="selectedId() !== null">
+  <h1 class="heading text-heading-3">Чаты</h1>
+  <div class="chat-heading__actions">
+    <app-chat-new-dialog [currentUserId]="currentUserId()" />
+    <app-chat-settings />
+  </div>
+</header>
 <div class="workspace" [class.workspace--conversation]="selectedId() !== null">
   <section class="sidebar" aria-label="Список чатов">
     <div class="sidebar__controls">
@@ -27,15 +33,25 @@
         >
           Проекты
         </a>
+        <a
+          routerLink="/office/chats/channels"
+          [attr.aria-current]="kind() === 'channels' ? 'page' : null"
+        >
+          Каналы
+        </a>
       </nav>
     </div>
 
     <div class="sidebar__list" [attr.aria-busy]="listState() === 'loading'">
       @if (listState() === "loading") {
-        <p class="list-feedback text-body-12" role="status">Загрузка чатов…</p>
+        <p class="list-feedback text-body-12" role="status">
+          {{ kind() === "channels" ? "Загрузка каналов…" : "Загрузка чатов…" }}
+        </p>
       } @else if (listState() === "error") {
         <div class="list-feedback text-body-12" role="alert">
-          Не удалось загрузить чаты.
+          {{
+            kind() === "channels" ? "Не удалось загрузить каналы." : "Не удалось загрузить чаты."
+          }}
           <button appButton="text" type="button" (click)="reload()">Повторить</button>
         </div>
       }
@@ -49,13 +65,19 @@
             [chat]="c"
             [currentUserId]="currentUserId()"
             [project]="kind() === 'projects'"
-            [isUnread]="c.isUnread ?? false"
+            [channel]="kind() === 'channels'"
+            [hasDraft]="!!c.hasDraft"
+            [isUnread]="c.isUnread"
           />
         </a>
       } @empty {
         @if (listState() === "ready") {
           <p class="list-feedback text-body-12">
-            {{ query().trim() ? "Чаты не найдены" : "Чатов пока нет" }}
+            @if (kind() === "channels") {
+              {{ query().trim() ? "Каналы не найдены" : "Каналов пока нет" }}
+            } @else {
+              {{ query().trim() ? "Чаты не найдены" : "Чатов пока нет" }}
+            }
           </p>
         }
       }
@@ -66,7 +88,9 @@
     @if (selectedId() === null) {
       <div class="conversation__empty">
         <i appIcon icon="empty-chat" appSquare="24" aria-hidden="true"></i>
-        <p class="text-body-14">Выберите переписку</p>
+        <p class="text-body-14">
+          {{ kind() === "channels" ? "Выберите канал" : "Выберите переписку" }}
+        </p>
       </div>
     }
   </div>
