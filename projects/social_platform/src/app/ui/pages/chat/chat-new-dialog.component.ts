@@ -29,8 +29,10 @@ import { DialogBodyDirective, DialogHeaderComponent, FieldDirective } from "@uil
       [disabled]="!currentUserId()"
       (click)="open.set(true)"
     >
-      <i appIcon icon="plus" appSquare="12" aria-hidden="true"></i>
-      Новый чат
+      <span class="new-chat-label">
+        <i appIcon icon="plus" appSquare="12" aria-hidden="true"></i>
+        Новый чат
+      </span>
     </app-button>
     <app-modal size="small" [open]="open()" labelledBy="chat-new-title" (openChange)="close()">
       <app-dialog-header title="Новый чат" titleId="chat-new-title" (closed)="close()" />
@@ -75,6 +77,12 @@ import { DialogBodyDirective, DialogHeaderComponent, FieldDirective } from "@uil
     </app-modal>
   `,
   styles: `
+    .new-chat-label {
+      display: inline-flex;
+      gap: var(--ui-space-xs);
+      align-items: center;
+    }
+
     .people {
       display: grid;
       gap: var(--ui-space-sm);
