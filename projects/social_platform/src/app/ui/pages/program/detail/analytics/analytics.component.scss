@@ -1,7 +1,6 @@
 /** @format */
 
 @use "styles/responsive";
-@use "styles/ui-foundation";
 
 .analytics {
   display: flex;
@@ -47,9 +46,9 @@
   }
 
   &__participants-link {
-    @include ui-foundation.button;
-
-    text-decoration: none;
+    color: var(--ui-accent);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
   }
 
   &__subtitle {
