@@ -1,0 +1,120 @@
+/** @format */
+
+@use "styles/ui-foundation";
+
+app-program-management-participants .participants {
+  display: grid;
+  gap: var(--ui-space-md);
+  padding: 4px 0 40px;
+  color: var(--ui-text);
+
+  &__header,
+  &__list {
+    min-width: 0;
+    padding: clamp(12px, 3vw, 20px);
+    background: var(--ui-surface);
+    border: 1px solid var(--ui-border-subtle);
+    border-radius: var(--ui-radius-card);
+  }
+
+  h1 {
+    margin: 0;
+  }
+
+  &__back {
+    display: inline-block;
+    margin-bottom: var(--ui-space-sm);
+    color: var(--ui-accent);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  &__search {
+    margin: 0 0 var(--ui-space-md);
+  }
+
+  &__search-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ui-space-sm);
+    margin-top: var(--ui-space-sm);
+
+    input {
+      @include ui-foundation.control;
+
+      flex: 1 1 15rem;
+      width: auto;
+    }
+  }
+
+  .ui-button {
+    @include ui-foundation.button;
+
+    padding-inline: 14px;
+  }
+
+  &__rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    > li {
+      padding: var(--ui-space-sm) 0;
+      border-top: 1px solid var(--ui-border-subtle);
+    }
+  }
+
+  &__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(100px, auto) auto;
+    gap: var(--ui-space-sm) var(--ui-space-md);
+    align-items: center;
+    overflow-wrap: anywhere;
+  }
+
+  &__identity,
+  &__date {
+    display: grid;
+    min-width: 0;
+    font-size: var(--ui-font-small);
+    color: var(--ui-text-muted);
+  }
+
+  &__identity strong {
+    font-size: var(--ui-font-body);
+    color: var(--ui-text);
+  }
+
+  &__answers {
+    margin-top: var(--ui-space-sm);
+    padding: var(--ui-space-md);
+    overflow-wrap: anywhere;
+    background: var(--ui-surface-subtle);
+    border-radius: var(--ui-radius-control);
+
+    dl {
+      display: grid;
+      gap: var(--ui-space-md);
+      margin: 0;
+    }
+
+    dt {
+      font-weight: 600;
+    }
+
+    dd {
+      margin: 4px 0 0;
+      white-space: pre-wrap;
+    }
+  }
+
+  @media screen and (max-width: 600px) {
+    &__row {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    &__identity {
+      grid-column: 1 / -1;
+    }
+  }
+}

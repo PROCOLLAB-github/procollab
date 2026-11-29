@@ -50,6 +50,13 @@ export const PROGRAM_DETAIL_ROUTES: Routes = [
         data: { listType: "rating" },
       },
       {
+        path: "analytics/participants",
+        loadComponent: () =>
+          import("@ui/pages/program/detail/analytics/participants/participants.component").then(
+            c => c.ProgramManagementParticipantsComponent,
+          ),
+      },
+      {
         path: "analytics",
         component: ProgramAnalyticsComponent,
       },

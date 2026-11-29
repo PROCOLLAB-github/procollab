@@ -4,30 +4,37 @@
   <header class="analytics__header">
     <div class="analytics__title-row">
       <h1 id="program-analytics-title" class="analytics__title text-heading-3">Аналитика</h1>
-      @if (data()) {
-        <button
-          appButton="icon"
-          type="button"
-          class="regions__export analytics__export-trigger"
-          [cdkMenuTriggerFor]="analyticsExports"
-          [disabled]="loadingExports()"
-          [attr.aria-busy]="loadingExports()"
-          aria-label="Выгрузить данные программы"
-          title="Выгрузить данные программы"
-        >
-          <i appIcon icon="download" appSquare="18" aria-hidden="true"></i>
-        </button>
-        <ng-template #analyticsExports>
-          <div cdkMenu class="analytics-export-menu" aria-label="Выгрузки программы">
-            <button cdkMenuItem type="button" (click)="downloadProgram()">Вся программа</button>
-            <button cdkMenuItem type="button" (click)="downloadProjects()">Все проекты</button>
-            <button cdkMenuItem type="button" (click)="downloadSubmittedProjects()">
-              Сданные проекты
-            </button>
-            <button cdkMenuItem type="button" (click)="downloadRates()">Оценки проектов</button>
-          </div>
-        </ng-template>
-      }
+      <div class="analytics__header-actions">
+        @if (programId(); as id) {
+          <a class="analytics__participants-link" [routerLink]="participantsPath(id)">
+            Список участников
+          </a>
+        }
+        @if (data()) {
+          <button
+            appButton="icon"
+            type="button"
+            class="regions__export analytics__export-trigger"
+            [cdkMenuTriggerFor]="analyticsExports"
+            [disabled]="loadingExports()"
+            [attr.aria-busy]="loadingExports()"
+            aria-label="Выгрузить данные программы"
+            title="Выгрузить данные программы"
+          >
+            <i appIcon icon="download" appSquare="18" aria-hidden="true"></i>
+          </button>
+          <ng-template #analyticsExports>
+            <div cdkMenu class="analytics-export-menu" aria-label="Выгрузки программы">
+              <button cdkMenuItem type="button" (click)="downloadProgram()">Вся программа</button>
+              <button cdkMenuItem type="button" (click)="downloadProjects()">Все проекты</button>
+              <button cdkMenuItem type="button" (click)="downloadSubmittedProjects()">
+                Сданные проекты
+              </button>
+              <button cdkMenuItem type="button" (click)="downloadRates()">Оценки проектов</button>
+            </div>
+          </ng-template>
+        }
+      </div>
     </div>
     @if (loadingExports()) {
       <p class="text-body-10" role="status">Подготавливаем Excel…</p>

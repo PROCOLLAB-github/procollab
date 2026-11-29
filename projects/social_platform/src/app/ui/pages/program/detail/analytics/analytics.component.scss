@@ -1,6 +1,7 @@
 /** @format */
 
 @use "styles/responsive";
+@use "styles/ui-foundation";
 
 .analytics {
   display: flex;
@@ -31,10 +32,24 @@
 
   &__title-row {
     display: flex;
+    flex-wrap: wrap;
     gap: 16px;
     align-items: center;
     justify-content: space-between;
     width: 100%;
+  }
+
+  &__header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ui-space-sm);
+    align-items: center;
+  }
+
+  &__participants-link {
+    @include ui-foundation.button;
+
+    text-decoration: none;
   }
 
   &__subtitle {

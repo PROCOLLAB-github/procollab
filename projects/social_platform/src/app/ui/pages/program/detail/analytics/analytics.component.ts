@@ -18,6 +18,8 @@ import {
 } from "@angular/core";
 import { MatProgressBarModule } from "@angular/material/progress-bar";
 import { DOCUMENT } from "@angular/common";
+import { RouterLink } from "@angular/router";
+import { AppRoutes } from "@api/paths/app-routes";
 import { ExportFileInfoService } from "@api/export-file/facades/export-file-info.service";
 import { ProgramCaseSelection } from "@domain/program/program-case-analytics.model";
 import { ProgramAnalyticsInfoService } from "@api/program/facades/detail/program-analytics-info.service";
@@ -66,6 +68,7 @@ interface AnalyticsCaseRow extends ProgramAnalyticsCaseMetrics {
   styleUrl: "./analytics.component.scss",
   imports: [
     CdkMenuModule,
+    RouterLink,
     StateComponent,
     ButtonDirective,
     ButtonComponent,
@@ -98,6 +101,7 @@ export class ProgramAnalyticsComponent implements OnInit {
 
   protected readonly data = this.analytics.data;
   protected readonly programId = this.analytics.programId;
+  protected readonly participantsPath = AppRoutes.program.analyticsParticipants;
   protected readonly programName = this.analytics.programName;
   protected readonly pending = this.analytics.pending;
   protected readonly failed = this.analytics.failed;
