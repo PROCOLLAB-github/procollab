@@ -55,6 +55,7 @@ describe("Program page: program-scoped news and role visibility", () => {
   const fetch = vi.fn(),
     add = vi.fn();
   const mine = vi.fn();
+  const acknowledgeWelcome = vi.fn();
   let data: BehaviorSubject<{ data: Program }>;
 
   beforeEach(async () => {
@@ -63,6 +64,9 @@ describe("Program page: program-scoped news and role visibility", () => {
     fetch.mockReset().mockReturnValue(of(ok({ count: 1, results: [news] })));
     add.mockReset().mockReturnValue(of(ok(added)));
     mine.mockReset().mockReturnValue(of([]));
+    acknowledgeWelcome
+      .mockReset()
+      .mockReturnValue(of(ok({ welcomeAcknowledgedAt: "2026-11-29T09:00:00Z" })));
     vi.spyOn(ProgramDetailMainService.prototype, "initScroll").mockImplementation(() => {});
     await TestBed.configureTestingModule({
       imports: [ProgramDetailMainComponent],
@@ -82,6 +86,7 @@ describe("Program page: program-scoped news and role visibility", () => {
         { provide: LoadingService, useValue: { hide: vi.fn() } },
         { provide: FetchNewsUseCase, useValue: { execute: fetch } },
         { provide: AddNewsUseCase, useValue: { execute: add } },
+        { provide: AcknowledgeProgramWelcomeUseCase, useValue: { execute: acknowledgeWelcome } },
         {
           provide: ProjectAdditionalService,
           useValue: {
@@ -89,13 +94,9 @@ describe("Program page: program-scoped news and role visibility", () => {
             errorAssignProjectToProgramModalMessage: signal(null),
           },
         },
-        ...[
-          ReadNewsUseCase,
-          DeleteNewsUseCase,
-          EditNewsUseCase,
-          ToggleLikeUseCase,
-          AcknowledgeProgramWelcomeUseCase,
-        ].map(provide => ({ provide, useValue: {} })),
+        ...[ReadNewsUseCase, DeleteNewsUseCase, EditNewsUseCase, ToggleLikeUseCase].map(
+          provide => ({ provide, useValue: {} }),
+        ),
       ],
     })
       .overrideComponent(MyCertificateComponent, {
@@ -164,6 +165,50 @@ describe("Program page: program-scoped news and role visibility", () => {
     expect(f.nativeElement.querySelector("app-news-form")).toBeNull();
     expect(mine).toHaveBeenCalledExactlyOnceWith(12);
   });
+
+  it("shows only the main role widget for an organizer who is also a participant", () => {
+    const f = render({ isUserManager: true, isUserMember: true, isUserExpert: true });
+    const widgets = f.debugElement.queryAll(By.directive(WidgetStub));
+    expect(widgets).toHaveLength(1);
+    expect(widgets[0].componentInstance.participantOnly()).toBe(false);
+  });
+
+  it("shows the participant widget for a registered expert without organizer access", () => {
+    const f = render({ isUserExpert: true, isUserMember: true });
+    const widgets = f.debugElement.queryAll(By.directive(WidgetStub));
+    expect(widgets).toHaveLength(2);
+    expect(widgets[1].componentInstance.participantOnly()).toBe(true);
+  });
+
+  it.each([
+    ["legacy_project", "Подать проект"],
+    ["solution", "Моё решение"],
+  ] as const)(
+    "shows the congratulatory welcome for %s and confirms it on click",
+    (solutionStorageMode, action) => {
+      const f = render({ isUserMember: true, welcomeAcknowledgedAt: null, solutionStorageMode });
+      vi.advanceTimersByTime(1);
+      f.detectChanges();
+
+      const dialog = document.querySelector(
+        '[role="dialog"][aria-labelledby="program-welcome-title"]',
+      );
+      expect(dialog?.textContent).toContain("Поздравляем с регистрацией на программу! 🎉");
+      expect(dialog?.textContent).toContain("Контакты организаторов");
+      expect(dialog?.textContent).toContain(action);
+      expect(acknowledgeWelcome).not.toHaveBeenCalled();
+
+      const confirm = Array.from(dialog?.querySelectorAll("button") ?? []).find(
+        button => button.textContent?.trim() === "Спасибо, понятно",
+      );
+      expect(confirm).toBeDefined();
+      confirm!.click();
+      expect(acknowledgeWelcome).toHaveBeenCalledExactlyOnceWith(12);
+      f.detectChanges();
+      vi.advanceTimersByTime(1);
+      expect(document.querySelector("#program-welcome-title")).toBeNull();
+    },
+  );
   it("shows expert widget without requesting or revealing member/manager news", () => {
     const f = render({ isUserExpert: true });
     TestBed.inject(NewsInfoService).applyAddNews(news);
