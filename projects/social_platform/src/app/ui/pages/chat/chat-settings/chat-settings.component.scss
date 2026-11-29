@@ -1,0 +1,26 @@
+/** @format */
+
+@use "styles/ui-foundation";
+
+:host {
+  display: inline-flex;
+}
+
+.settings,
+.settings__privacy {
+  display: grid;
+  gap: var(--ui-space-sm);
+}
+
+.settings__sound {
+  display: flex;
+  gap: var(--ui-space-sm);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.settings__incoming {
+  @include ui-foundation.control;
+
+  width: 100%;
+}

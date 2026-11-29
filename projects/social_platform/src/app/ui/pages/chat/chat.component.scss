@@ -154,6 +154,11 @@
 }
 
 @media (max-width: 999px) {
+  .chat-heading {
+    justify-content: flex-end;
+    padding-inline: var(--ui-space-sm);
+  }
+
   .chat-heading--conversation,
   .heading {
     display: none;

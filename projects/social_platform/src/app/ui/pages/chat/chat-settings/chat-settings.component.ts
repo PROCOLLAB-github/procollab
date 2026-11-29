@@ -6,7 +6,7 @@ import { ChatSoundService } from "@api/chat/facades/chat-sound.service";
 import { DirectIncomingPolicy } from "@domain/chat/ports/chat.repository.port";
 import { ChatHttpAdapter } from "@infrastructure/adapters/chat/chat-http.adapter";
 import { CheckboxComponent } from "@ui/primitives/checkbox/checkbox.component";
-import { IconComponent } from "@ui/primitives";
+import { ButtonComponent } from "@ui/primitives";
 import { ModalComponent } from "@ui/primitives/modal/modal.component";
 import {
   ButtonDirective,
@@ -24,14 +24,14 @@ import { finalize, forkJoin } from "rxjs";
     DialogBodyDirective,
     DialogHeaderComponent,
     FieldDirective,
-    IconComponent,
+    ButtonComponent,
     ModalComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <button appButton="icon" type="button" aria-label="Настройки чатов" (click)="openSettings()">
-      <i appIcon icon="settings" appSquare="20" aria-hidden="true"></i>
-    </button>
+    <app-button appearance="outline" size="medium" (click)="openSettings()">
+      Настройки чатов
+    </app-button>
 
     <app-modal
       size="small"
@@ -64,6 +64,7 @@ import { finalize, forkJoin } from "rxjs";
             Кто может мне писать
             <select
               appField
+              class="settings__incoming"
               aria-describedby="chat-settings-incoming-help"
               [value]="current.incoming"
               [disabled]="saving()"
@@ -89,24 +90,7 @@ import { finalize, forkJoin } from "rxjs";
       </div>
     </app-modal>
   `,
-  styles: `
-    :host {
-      display: inline-flex;
-    }
-
-    .settings,
-    .settings__privacy {
-      display: grid;
-      gap: var(--ui-space-sm);
-    }
-
-    .settings__sound {
-      display: flex;
-      gap: var(--ui-space-sm);
-      align-items: center;
-      justify-content: space-between;
-    }
-  `,
+  styleUrl: "./chat-settings.component.scss",
 })
 export class ChatSettingsComponent {
   private readonly api = inject(ChatHttpAdapter);
