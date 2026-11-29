@@ -83,6 +83,7 @@ $detail-bar-mb: 12px;
     }
   }
 
+  &__profile-title,
   &__project-title {
     max-width: 300px;
     margin: 0 auto 16px;
@@ -121,6 +122,7 @@ $detail-bar-mb: 12px;
     border-radius: 50%;
     transform: translate(-50%, 60%);
 
+    &--profile,
     &--project {
       @include responsive.apply-desktop {
         bottom: 0;
@@ -150,18 +152,6 @@ $detail-bar-mb: 12px;
     @include responsive.apply-desktop {
       justify-content: unset;
       margin-top: 0;
-    }
-  }
-
-  &__title {
-    margin-top: 10px;
-    overflow: hidden;
-    color: var(--black);
-    text-align: center;
-    text-overflow: ellipsis;
-
-    &--project {
-      transform: translateX(-31%);
     }
   }
 

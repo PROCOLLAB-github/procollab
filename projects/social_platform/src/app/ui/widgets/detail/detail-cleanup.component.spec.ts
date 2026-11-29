@@ -276,6 +276,28 @@ describe("Detail cleanup actions", () => {
     expect(copyLink).toHaveBeenCalledExactlyOnceWith(id);
   });
 
+  it.each([360, 1440])("opens the viewed profile's chat from an outline action at %ipx", width => {
+    type.set("profile");
+    info.set({ id: 8, firstName: "Имя", lastName: "Фамилия", skills: [] });
+    const fixture = TestBed.createComponent(DeatilComponent);
+    Object.assign(fixture.componentInstance, { appWidth: width });
+    fixture.detectChanges();
+
+    const page: HTMLElement = fixture.nativeElement;
+    const actions = [...page.querySelectorAll<HTMLButtonElement>(".info__actions button")];
+    const write = actions.find(button => button.textContent?.trim() === "написать")!;
+    const invite = actions.find(button => button.textContent?.trim() === "пригласить")!;
+    expect(write.className).toBe(invite.className);
+    expect(write.disabled).toBe(false);
+    if (width === 1440) {
+      expect(page.querySelector(".info__body > h1")?.textContent?.trim()).toBe("Имя Фамилия");
+    }
+
+    const navigate = vi.spyOn(TestBed.inject(Router), "navigateByUrl").mockResolvedValue(true);
+    write.click();
+    expect(navigate).toHaveBeenCalledExactlyOnceWith("/office/chats/7_8");
+  });
+
   it("does not wait for the current profile before offering application creation", () => {
     profile.set(null);
     const fixture = TestBed.createComponent(DeatilComponent);

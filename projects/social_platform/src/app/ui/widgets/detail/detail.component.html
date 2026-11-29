@@ -24,6 +24,7 @@
           <div
             class="info__avatar"
             (click)="redirectDetailInfo()"
+            [class.info__avatar--profile]="listType() === 'profile'"
             [class.info__avatar--project]="listType() === 'project'"
             [class.info__avatar--program]="listType() === 'program'"
             [style.width.px]="avatarSize"
@@ -43,25 +44,6 @@
                 [size]="avatarSize"
                 [isOnline]="cache[info().id] !== undefined ? cache[info().id] : info().isOnline"
               ></app-avatar>
-              @if (appWidth >= 1000 && listType() === "profile") {
-                <h1
-                  class="info__title text-body-12"
-                  [style.width]="
-                    listType() === 'project' || listType() === 'profile' ? '300px' : '100%'
-                  "
-                  [class.info__title--project]="
-                    listType() === 'project' || listType() === 'profile'
-                  "
-                >
-                  {{
-                    listType() === "project"
-                      ? info().name
-                      : listType() === "profile"
-                        ? info().firstName + " " + info().lastName
-                        : ""
-                  }}
-                </h1>
-              }
             }
           </div>
         </div>
@@ -93,6 +75,12 @@
           @if (appWidth >= 1000 && listType() === "program" && !publicationsOnly()) {
             <h1 class="info__program-heading text-body-18">{{ info().name }}</h1>
             <ng-container *ngTemplateOutlet="programInvitation" />
+          }
+
+          @if (appWidth >= 1000 && listType() === "profile") {
+            <h1 class="info__profile-title text-body-12">
+              {{ info().firstName }} {{ info().lastName }}
+            </h1>
           }
 
           @if (appWidth >= 1000 && listType() === "project") {
@@ -552,13 +540,15 @@
                 >
               }
               @if (+profile()!.id !== +info().id) {
-                <a
-                  appButton="secondary"
-                  class="info__send-message"
-                  [routerLink]="AppRoutes.chats.detail(profile()!.id + '_' + info().id)"
+                <app-button
+                  size="medium"
+                  appearance="outline"
+                  customTypographyClass="text-body-12"
+                  (click)="
+                    router.navigateByUrl(AppRoutes.chats.detail(profile()!.id + '_' + info().id))
+                  "
+                  >написать</app-button
                 >
-                  написать
-                </a>
               } @else {
                 <a
                   class="profile__edit"
