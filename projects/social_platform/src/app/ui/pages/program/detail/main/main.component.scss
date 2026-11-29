@@ -194,7 +194,25 @@
 }
 
 .program-welcome {
-  max-width: var(--ui-dialog-sm);
+  width: var(--ui-dialog-md);
+  max-width: 100%;
+
+  &__body {
+    display: grid;
+    gap: var(--ui-space-sm);
+  }
+
+  &__list {
+    padding-inline-start: var(--ui-space-md);
+    margin-block: var(--ui-space-xs) 0;
+    list-style: disc;
+  }
+
+  &__action {
+    display: flex;
+    justify-content: center;
+    margin-block-start: var(--ui-space-md);
+  }
 }
 
 .cancel {

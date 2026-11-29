@@ -20,7 +20,7 @@
                 <app-program-role-widget></app-program-role-widget>
               }
               @if (
-                program()!.isUserMember && (program()!.isUserManager || program()!.isUserExpert)
+                program()!.isUserMember && program()!.isUserExpert && !program()!.isUserManager
               ) {
                 <app-program-role-widget [participantOnly]="true" />
               }
@@ -204,7 +204,6 @@
   </app-modal>
 
   <app-modal
-    size="small"
     [open]="registeredProgramModal()"
     labelledBy="program-welcome-title"
     describedBy="program-welcome-description"
@@ -213,19 +212,53 @@
   >
     <section class="program-welcome">
       <app-dialog-header
-        title="Вы зарегистрированы на программу"
+        title="Поздравляем с регистрацией на программу! 🎉"
         titleId="program-welcome-title"
         [initialFocusOnTitle]="true"
         [closeDisabled]="welcomeAcknowledgementPending()"
         (closed)="onAcknowledgeProgramWelcome()"
       />
-      <div appDialogBody>
+      <div appDialogBody class="program-welcome__body">
         <p id="program-welcome-description">
-          На странице программы собраны новости, материалы и контакты организаторов.
+          Это закрытая группа программы. Доступ к ней есть у зарегистрированных участников.
         </p>
+        <div>
+          <p>Здесь вы найдёте:</p>
+          <ul class="program-welcome__list">
+            <li>Важные файлы программы, например положение</li>
+            <li>Контакты организаторов для связи</li>
+            <li>Новости программы</li>
+          </ul>
+        </div>
+        @if (program()?.solutionStorageMode === "solution") {
+          <p>
+            Через кнопку «Моё решение» вы открываете заявку команды и заполняете материалы
+            программы.
+          </p>
+          <p>
+            Сроки заполнения и сдачи указаны в заявке. Созданное решение можно открыть и после
+            закрытия приёма.
+          </p>
+        } @else {
+          <p>
+            Когда команда будет готова, отправьте результаты через кнопку «Подать проект» на
+            странице программы.
+          </p>
+          <p>Успейте подать проект до срока, который установили организаторы. 👻</p>
+        }
         @if (welcomeAcknowledgementError()) {
           <p appAlert="error">Не удалось закрыть приветствие. Попробуйте еще раз.</p>
         }
+      </div>
+      <div class="program-welcome__action">
+        <button
+          appButton="primary"
+          type="button"
+          [disabled]="welcomeAcknowledgementPending()"
+          (click)="onAcknowledgeProgramWelcome()"
+        >
+          Спасибо, понятно
+        </button>
       </div>
     </section>
   </app-modal>
