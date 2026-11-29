@@ -1,3 +1,5 @@
+# @format
+
 name: Проверка участников для prod
 on:
   push:
