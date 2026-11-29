@@ -124,7 +124,7 @@ describe("Список участников программы", () => {
     });
     harness.detectChanges();
     const answers = harness.routeNativeElement!.querySelector("dl")!;
-    expect(Array.from(answers.querySelectorAll("dt"), node => node.textContent)).toEqual([
+    expect(Array.from(answers.querySelectorAll("dt"), node => node.textContent?.trim())).toEqual([
       "legacy_key",
       "Ответ анкеты",
     ]);
