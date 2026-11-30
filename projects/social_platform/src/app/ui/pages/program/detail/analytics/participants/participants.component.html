@@ -1,0 +1,141 @@
+<!-- @format -->
+
+<main class="participants" aria-labelledby="program-participants-title">
+  <header class="participants__header">
+    @if (managerProgramId(); as programId) {
+      <a class="participants__back" [routerLink]="analyticsPath(programId)">К аналитике</a>
+    }
+    <h1 id="program-participants-title" class="text-heading-3">Список участников</h1>
+  </header>
+
+  @if (accessError(); as message) {
+    <app-state kind="error" [title]="message" />
+  } @else if (managerProgramId()) {
+    <section class="participants__list" aria-label="Зарегистрированные участники">
+      <form
+        class="participants__search"
+        (submit)="search($event)"
+        role="search"
+        aria-label="Поиск участников"
+      >
+        <label for="program-participants-search">Поиск по имени или электронной почте</label>
+        <div class="participants__search-controls">
+          <input
+            #searchField
+            id="program-participants-search"
+            appField
+            type="search"
+            [value]="searchInput()"
+            (input)="searchInput.set(searchField.value)"
+            autocomplete="off"
+          />
+          <button type="submit" appButton="primary">Найти</button>
+          @if (searchInput() || query().search) {
+            <button type="button" appButton="secondary" (click)="clearSearch()">Сбросить</button>
+          }
+        </div>
+      </form>
+
+      @let page = pageState();
+      @if (page.status === "failure") {
+        <app-state kind="error" [title]="page.error">
+          <button type="button" appButton="secondary" (click)="retryPage()">Повторить</button>
+        </app-state>
+      } @else if (page.status === "success") {
+        @if (page.data.results.length) {
+          <ul class="participants__rows">
+            @for (participant of page.data.results; track participant.id) {
+              @let expanded = selectedRegistration() === participant.id;
+              <li>
+                <div class="participants__row">
+                  <div class="participants__identity">
+                    <strong>{{ participant.fullName || "Имя не указано" }}</strong>
+                    <span>{{ participant.email || "Почта не указана" }}</span>
+                  </div>
+                  <div class="participants__date">
+                    <span>Регистрация</span>
+                    <time [attr.datetime]="participant.registeredAt">{{
+                      participant.registeredAt | date: "dd.MM.yyyy"
+                    }}</time>
+                  </div>
+                  <button
+                    type="button"
+                    appButton="secondary"
+                    [attr.aria-expanded]="expanded"
+                    [attr.aria-controls]="
+                      expanded ? 'registration-answers-' + participant.id : null
+                    "
+                    [attr.aria-label]="
+                      (expanded ? 'Свернуть ответы' : 'Ответы анкеты') +
+                      (participant.fullName ? ' — ' + participant.fullName : '')
+                    "
+                    (click)="toggleAnswers(participant.id)"
+                  >
+                    {{ expanded ? "Свернуть ответы" : "Ответы анкеты" }}
+                  </button>
+                </div>
+
+                @if (expanded) {
+                  <section
+                    class="participants__answers"
+                    [id]="'registration-answers-' + participant.id"
+                    aria-label="Ответы анкеты"
+                  >
+                    @let detail = answerState();
+                    @if (detail.status === "failure") {
+                      <app-state kind="error" [compact]="true" [title]="detail.error">
+                        <button type="button" appButton="secondary" (click)="retryAnswers()">
+                          Повторить
+                        </button>
+                      </app-state>
+                    } @else if (detail.status === "success") {
+                      @if (detail.data.answers.length) {
+                        <dl>
+                          @for (answer of detail.data.answers; track $index) {
+                            <div>
+                              <dt>
+                                {{ answer.label?.trim() || answer.key?.trim() || "Ответ анкеты" }}
+                              </dt>
+                              <dd>{{ answer.text }}</dd>
+                            </div>
+                          }
+                        </dl>
+                      } @else {
+                        <app-state [compact]="true" title="Сохранённых ответов нет." />
+                      }
+                    } @else {
+                      <app-state kind="loading" [compact]="true" title="Загружаем ответы анкеты…" />
+                    }
+                  </section>
+                }
+              </li>
+            }
+          </ul>
+        } @else {
+          <app-state
+            [title]="
+              query().offset > 0
+                ? 'На этой странице больше нет участников.'
+                : query().search
+                  ? 'По вашему запросу участники не найдены.'
+                  : 'В программе пока нет зарегистрированных участников.'
+            "
+          />
+        }
+        @if (page.data.count > pageSize || query().offset > 0) {
+          <app-pagination
+            [previousDisabled]="query().offset === 0"
+            [nextDisabled]="query().offset + pageSize >= page.data.count"
+            (previous)="changePage(-1)"
+            (next)="changePage(1)"
+            >{{ range() }}</app-pagination
+          >
+        }
+      } @else {
+        <app-state kind="loading" title="Загружаем список участников…" />
+      }
+    </section>
+  } @else {
+    <app-state kind="loading" title="Загружаем программу…" />
+  }
+</main>

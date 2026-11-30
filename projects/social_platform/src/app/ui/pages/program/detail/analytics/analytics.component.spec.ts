@@ -151,6 +151,7 @@ describe("ProgramAnalyticsComponent", () => {
       removeEventListener: () => {},
     }));
     data.set(overview());
+    analytics.programId.set(12);
     analytics.scheduleDates.set(null);
     pending.set(false);
     failed.set(false);
@@ -202,6 +203,19 @@ describe("ProgramAnalyticsComponent", () => {
         },
       })
       .compileComponents();
+  });
+
+  it("показывает ссылку на список только в контексте программы организатора", () => {
+    const fixture = TestBed.createComponent(ProgramAnalyticsComponent);
+    const host = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+    expect(host.querySelector(".analytics__participants-link")?.getAttribute("href")).toBe(
+      "/office/program/12/analytics/participants",
+    );
+
+    analytics.programId.set(null);
+    fixture.detectChanges();
+    expect(host.querySelector(".analytics__participants-link")).toBeNull();
   });
 
   describe("cases from manager overview", () => {

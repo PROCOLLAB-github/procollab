@@ -31,10 +31,24 @@
 
   &__title-row {
     display: flex;
+    flex-wrap: wrap;
     gap: 16px;
     align-items: center;
     justify-content: space-between;
     width: 100%;
+  }
+
+  &__header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ui-space-sm);
+    align-items: center;
+  }
+
+  &__participants-link {
+    color: var(--ui-accent);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
   }
 
   &__subtitle {
