@@ -1,33 +1,42 @@
 # @format
 
-name: Deploy to dev-stage
-
+name: Проверка оценивания программ для prod
 on:
   push:
-    branches: [dev]
-
+    branches: [qa/prod-program-evaluation-20261201]
+permissions:
+  contents: read
 jobs:
-  deploy:
+  verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - name: Use Node.js 20.x
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: "npm"
-          cache-dependency-path: package-lock.json
+          cache: npm
       - run: npm ci
       - run: npm run format:check
       - run: npm run lint:ts
-      - run: npm run test:ci
-      - run: npm run build:pr
-      - name: Deploy to dev-stage
-        uses: burnett01/rsync-deployments@5.2.1
+      - name: Критерии, эксперты, назначения и результаты
+        run: |
+          npm run test:ci -- --maxWorkers=2 pages/evaluation pages/program/management pages/program/rating evaluation-criterion-control.spec.ts rating-card program/detail.routes.spec.ts
+      - run: npm run build:prod
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    env:
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          switches: -avzr --delete
-          path: dist/social_platform/
-          remote_path: /home/front/app
-          remote_user: front
-          remote_key: ${{ secrets.DEPLOY_KEY_FRONT_DEV }}
-          remote_host: dev.procollab.ru
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run test:ci -- --shard=${{ matrix.shard }}/2 --maxWorkers=2
