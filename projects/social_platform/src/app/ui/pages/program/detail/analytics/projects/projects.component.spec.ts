@@ -1,0 +1,342 @@
+/** @format */
+
+import { HTTP_INTERCEPTORS, provideHttpClient, withInterceptorsFromDi } from "@angular/common/http";
+import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
+import { TestBed } from "@angular/core/testing";
+import { provideRouter } from "@angular/router";
+import { RouterTestingHarness } from "@angular/router/testing";
+import { AppRoutes } from "@api/paths/app-routes";
+import { ProgramDetailMainUIInfoService } from "@api/program/facades/detail/ui/program-detail-main-ui-info.service";
+import { API_URL, CamelcaseInterceptor } from "@corelib";
+import { Program } from "@domain/program/program.model";
+import { PROGRAM_PROVIDERS } from "@infrastructure/di/program/program.providers";
+import { PROJECT_PROGRAM_PROVIDERS } from "@infrastructure/di/project/project-program.providers";
+import { ProgramManagementProjectsComponent } from "./projects.component";
+
+describe("Список проектов программы", () => {
+  const caseName = "Кейс & А";
+  const filters = [
+    { name: "track", label: "Кейс", options: ["Чужой фильтр"] },
+    { name: "case", label: "Кейс программы", options: [caseName] },
+  ];
+  const row = {
+    program_project_id: 901,
+    project: {
+      id: 73,
+      name: "Умный город",
+      region: "Москва",
+      presentation_address: "https://example.org/deck.pdf",
+    },
+    case: { kind: "selected", name: caseName },
+    leader: { user_id: 14, full_name: "Анна Иванова" },
+    team_size: 3,
+    linked_at: "2026-09-01T10:00:00Z",
+    submitted: true,
+    submitted_at: "2026-09-20T11:00:00Z",
+  };
+  const allProjects = {
+    count: 1,
+    next: null,
+    previous: null,
+    results: [row],
+    selection: { scope: "all", case_name: null },
+    cases_configured: true,
+    submission_applicable: true,
+    case_metrics: null,
+  };
+  const caseMetrics = {
+    projects_total: 1,
+    participants_total: 3,
+    submitted: 1,
+    not_submitted: 0,
+  };
+  const snapshot = {
+    program_id: 12,
+    project_id: 73,
+    program_link_id: 901,
+    submitted: false,
+    fields: [
+      {
+        id: 5,
+        name: "note",
+        label: "Ответ программы",
+        value: "<b>Первая строка</b>\nВторая строка",
+      },
+      { id: 6, name: "empty", label: "Пустое поле", value: null },
+    ],
+  };
+  let http: HttpTestingController;
+  let program: ProgramDetailMainUIInfoService["program"];
+  let harness: RouterTestingHarness;
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptorsFromDi()),
+        provideHttpClientTesting(),
+        { provide: API_URL, useValue: "/api" },
+        { provide: HTTP_INTERCEPTORS, useClass: CamelcaseInterceptor, multi: true },
+        ...PROGRAM_PROVIDERS,
+        ...PROJECT_PROGRAM_PROVIDERS,
+        ProgramDetailMainUIInfoService,
+        provideRouter([
+          {
+            path: "office/program/:programId",
+            children: [
+              { path: "analytics/projects", component: ProgramManagementProjectsComponent },
+            ],
+          },
+        ]),
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    program = TestBed.inject(ProgramDetailMainUIInfoService).program;
+    harness = await RouterTestingHarness.create();
+  });
+
+  afterEach(() => http.verify());
+
+  const open = (id = 12) =>
+    harness.navigateByUrl(
+      AppRoutes.program.analyticsProjects(id),
+      ProgramManagementProjectsComponent,
+    );
+
+  const host = () => harness.routeNativeElement!;
+  const listUrl = (id: number) => `/api/programs/${id}/projects/`;
+  const fieldsUrl = (id: number) => `/api/programs/partner-program-projects/${id}/fields/`;
+
+  function setProgram(id: number, isUserManager = true): void {
+    program.set({ ...Program.default(), id, isUserManager });
+  }
+
+  function button(label: string): HTMLButtonElement {
+    return Array.from(host().querySelectorAll("button")).find(
+      item => item.textContent?.trim() === label,
+    )!;
+  }
+
+  function expectProjects(params: Record<string, string> = {}, id = 12) {
+    const request = http.expectOne(req => req.method === "GET" && req.url === listUrl(id));
+    const query = request.request.params;
+    expect(Object.fromEntries(query.keys().map(key => [key, query.get(key)]))).toEqual({
+      view: "case_analytics",
+      case_scope: "all",
+      offset: "0",
+      limit: "25",
+      ...params,
+    });
+    return request;
+  }
+
+  function expectFilters(id = 12) {
+    return http.expectOne({ method: "GET", url: `/api/programs/${id}/filters/` });
+  }
+
+  function changeSelect(index: number, value: string): void {
+    const select = host().querySelectorAll("select")[index];
+    select.value = value;
+    select.dispatchEvent(new Event("change"));
+    harness.detectChanges();
+  }
+
+  function search(name: string): void {
+    const input = host().querySelector("input")!;
+    input.value = name;
+    input.dispatchEvent(new Event("input"));
+    host()
+      .querySelector("form")!
+      .dispatchEvent(new Event("submit", { cancelable: true }));
+    harness.detectChanges();
+  }
+
+  it("использует актуальные варианты кейса, серверные фильтры и страницы по 25 строк", async () => {
+    setProgram(12);
+    await open();
+    expectFilters().flush(filters);
+    expectProjects().flush({ ...allProjects, count: 26, next: "/ignore/" });
+    harness.detectChanges();
+
+    expect(host().querySelector("select")?.textContent).toContain(caseName);
+    expect(host().textContent).not.toContain("Чужой фильтр");
+    button("Далее").click();
+    harness.detectChanges();
+    expectProjects({ offset: "25" }).flush({ ...allProjects, count: 26, previous: "/ignore/" });
+    harness.detectChanges();
+    expect(host().textContent).toContain("26–26 из 26");
+
+    search("  Умный город  ");
+    expectProjects({ search: "Умный город" }).flush(allProjects);
+    harness.detectChanges();
+
+    changeSelect(0, "selected:" + caseName);
+    const selection = { scope: "selected", case_name: caseName };
+    const selected = { ...allProjects, selection, case_metrics: caseMetrics };
+    const params = { search: "Умный город", case_scope: "selected", case_name: caseName };
+    expectProjects(params).flush(selected);
+    harness.detectChanges();
+
+    changeSelect(1, "submitted");
+    expectProjects({ ...params, submission: "submitted" }).flush(selected);
+    harness.detectChanges();
+
+    changeSelect(0, "without_case");
+    expectProjects({
+      search: "Умный город",
+      case_scope: "without_case",
+      submission: "submitted",
+    }).flush({
+      ...allProjects,
+      count: 0,
+      results: [],
+      selection: { scope: "without_case", case_name: null },
+      case_metrics: caseMetrics,
+    });
+    harness.detectChanges();
+    expect(host().textContent).toContain("По выбранным условиям проекты не найдены.");
+  });
+
+  it("скрывает фильтры без кейсов и сдачи решений и показывает пустой список", async () => {
+    setProgram(12);
+    await open();
+    expectFilters().flush(filters.slice(0, 1));
+    expectProjects().flush({
+      ...allProjects,
+      count: 0,
+      results: [],
+      cases_configured: false,
+      submission_applicable: false,
+    });
+    harness.detectChanges();
+    expect(host().querySelectorAll("select")).toHaveLength(0);
+    expect(host().textContent).toContain("В программе пока нет проектов.");
+  });
+
+  it("показывает ошибку списка и повторяет запрос без смены фильтров", async () => {
+    setProgram(12);
+    await open();
+    expectFilters().flush([]);
+    expectProjects().flush({}, { status: 403, statusText: "Forbidden" });
+    harness.detectChanges();
+
+    expect(host().textContent).toContain("У вас нет доступа к этим данным программы.");
+    button("Повторить").click();
+    harness.detectChanges();
+    expectProjects().flush(allProjects);
+    harness.detectChanges();
+    expect(host().textContent).toContain("Умный город");
+  });
+
+  it("раскрывает метаданные связи и сохраняет формат текста полей", async () => {
+    setProgram(12);
+    await open();
+    expectFilters().flush(filters);
+    expectProjects().flush(allProjects);
+    harness.detectChanges();
+    http.expectNone(fieldsUrl(901));
+
+    button("Детали проекта").click();
+    harness.detectChanges();
+    const fields = http.expectOne({ method: "GET", url: fieldsUrl(901) });
+    expect(host().querySelector("#program-project-901 a")?.getAttribute("href")).toBe(
+      AppRoutes.projects.detail(73),
+    );
+    expect(host().textContent).toContain("Анна Иванова");
+    expect(host().querySelector('time[datetime="2026-09-20T11:00:00Z"]')).not.toBeNull();
+    fields.flush(snapshot);
+    harness.detectChanges();
+    expect(host().textContent).toContain(snapshot.fields[0].value);
+    expect(host().textContent).toContain("Не заполнено");
+    expect(host().querySelector("#program-project-901 dd b")).toBeNull();
+    expect(host().querySelector(".program-projects__submission")?.textContent).toContain("Сдано");
+  });
+
+  it.each(["program_id", "project_id", "program_link_id"] as const)(
+    "отклоняет ответ с несовпадающим %s",
+    async key => {
+      setProgram(12);
+      await open();
+      expectFilters().flush(filters);
+      expectProjects().flush(allProjects);
+      harness.detectChanges();
+      button("Детали проекта").click();
+      harness.detectChanges();
+      http.expectOne(fieldsUrl(901)).flush({ ...snapshot, [key]: 999 });
+      harness.detectChanges();
+
+      expect(host().textContent).toContain("Получены данные другой записи.");
+      expect(host().textContent).not.toContain("Ответ программы");
+      button("Повторить").click();
+      harness.detectChanges();
+      http.expectOne(fieldsUrl(901)).flush(snapshot);
+      harness.detectChanges();
+      expect(host().textContent).toContain("Ответ программы");
+    },
+  );
+
+  it("сбрасывает фильтры и отменяет открытые детали при смене программы", async () => {
+    setProgram(12);
+    await open();
+    expectFilters().flush(filters);
+    expectProjects().flush(allProjects);
+    harness.detectChanges();
+    search("город");
+    expectProjects({ search: "город" }).flush(allProjects);
+    harness.detectChanges();
+    button("Детали проекта").click();
+    harness.detectChanges();
+    const oldDetail = http.expectOne(fieldsUrl(901));
+
+    await open(13);
+    expect(oldDetail.cancelled).toBe(true);
+    expect(host().textContent).not.toContain("Умный город");
+    http.expectNone(listUrl(13));
+
+    setProgram(13);
+    harness.detectChanges();
+    expectFilters(13).flush([]);
+    expectProjects({}, 13).flush({
+      ...allProjects,
+      cases_configured: false,
+      submission_applicable: false,
+      results: [{ ...row, program_project_id: 902, case: { kind: "without_case", name: null } }],
+    });
+    harness.detectChanges();
+    expect(host().querySelector("input")?.value).toBe("");
+    expect(host().querySelector(".program-projects__submission")).toBeNull();
+    expect(host().querySelector("#program-project-901")).toBeNull();
+    button("Детали проекта").click();
+    harness.detectChanges();
+    http.expectOne(fieldsUrl(902)).flush({
+      ...snapshot,
+      program_id: 13,
+      program_link_id: 902,
+      fields: [],
+    });
+    harness.detectChanges();
+    expect(host().textContent).toContain("В программе нет дополнительных полей проекта.");
+  });
+
+  it("ограничивает прямой вход и отменяет запросы, когда отозвана роль организатора", async () => {
+    setProgram(12, false);
+    await open();
+    expect(host().textContent).toContain("доступен только организаторам");
+    http.expectNone(req => req.url.startsWith("/api/programs/"));
+
+    setProgram(12);
+    harness.detectChanges();
+    expectFilters().flush(filters);
+    expectProjects().flush(allProjects);
+    harness.detectChanges();
+    button("Детали проекта").click();
+    harness.detectChanges();
+    const detail = http.expectOne(fieldsUrl(901));
+
+    setProgram(12, false);
+    harness.detectChanges();
+    expect(detail.cancelled).toBe(true);
+    expect(host().textContent).toContain("доступен только организаторам");
+    expect(host().textContent).not.toContain("Умный город");
+    http.expectNone(req => req.url.startsWith("/api/programs/"));
+  });
+});

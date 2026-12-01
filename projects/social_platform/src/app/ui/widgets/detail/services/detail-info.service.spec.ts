@@ -62,4 +62,34 @@ describe("DetailInfoService application identity", () => {
     }));
     expect(service.isProjectAssigned()).toBe(true);
   });
+
+  it("активирует аналитику при переходе к списку проектов организатора", () => {
+    const applyUpdateStage = vi.fn();
+    const router = { url: "/office/program/12/analytics/projects" };
+    TestBed.configureTestingModule({
+      providers: [
+        DetailInfoService,
+        {
+          provide: ActivatedRoute,
+          useValue: { data: of({ listType: "program" }), queryParams: of({}) },
+        },
+        { provide: Router, useValue: router },
+        { provide: Location, useValue: { onUrlChange: vi.fn(() => vi.fn()) } },
+        { provide: ProjectFormService, useValue: { getForm: () => new FormGroup({}) } },
+        {
+          provide: ProgramDetailMainUIInfoService,
+          useValue: { program: signal(Program.default()) },
+        },
+        { provide: ProjectsDetailUIInfoService, useValue: {} },
+        { provide: ProfileDetailUIInfoService, useValue: {} },
+        { provide: DetailProfileInfoService, useValue: {} },
+        { provide: DetailProjectInfoService, useValue: { applyUpdateStage: vi.fn() } },
+        { provide: DetailProgramInfoService, useValue: { applyUpdateStage } },
+      ],
+    });
+
+    TestBed.inject(DetailInfoService).initializationDetail();
+    expect(applyUpdateStage).toHaveBeenCalledWith("analytics", true);
+    expect(applyUpdateStage).toHaveBeenCalledWith("projects", false);
+  });
 });

@@ -20,6 +20,15 @@ describe("PROGRAM_DETAIL_ROUTES", () => {
     expect(detailRoute?.children?.find(route => route.path === "members")?.component).toBeDefined();
   });
 
+  it("регистрирует список проектов организатора отдельно от вкладки projects", () => {
+    const children = PROGRAM_DETAIL_ROUTES.find(route => route.path === "")?.children;
+
+    expect(
+      children?.find(route => route.path === "analytics/projects")?.loadComponent,
+    ).toBeDefined();
+    expect(children?.find(route => route.path === "projects")?.component).toBeDefined();
+  });
+
   it("перенаправляет legacy register URL на detail программы", () => {
     const registerRoute = PROGRAM_DETAIL_ROUTES.find(route => route.path === "register");
 

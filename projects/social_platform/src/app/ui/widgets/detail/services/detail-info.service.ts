@@ -153,7 +153,9 @@ export class DetailInfoService {
 
     this.detailProgramInfoService.applyUpdateStage(
       "projects",
-      currentUrl.includes("/projects") && !currentUrl.includes("/projects-rating"),
+      currentUrl.includes("/projects") &&
+        !currentUrl.includes("/projects-rating") &&
+        !currentUrl.includes("/analytics/projects"),
     );
 
     this.detailProgramInfoService.applyUpdateStage("members", currentUrl.includes("/members"));

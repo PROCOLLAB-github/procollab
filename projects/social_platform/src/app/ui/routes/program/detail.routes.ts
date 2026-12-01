@@ -57,6 +57,13 @@ export const PROGRAM_DETAIL_ROUTES: Routes = [
           ),
       },
       {
+        path: "analytics/projects",
+        loadComponent: () =>
+          import("@ui/pages/program/detail/analytics/projects/projects.component").then(
+            c => c.ProgramManagementProjectsComponent,
+          ),
+      },
+      {
         path: "analytics",
         component: ProgramAnalyticsComponent,
       },

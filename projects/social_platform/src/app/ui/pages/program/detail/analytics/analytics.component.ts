@@ -102,6 +102,7 @@ export class ProgramAnalyticsComponent implements OnInit {
   protected readonly data = this.analytics.data;
   protected readonly programId = this.analytics.programId;
   protected readonly participantsPath = AppRoutes.program.analyticsParticipants;
+  protected readonly projectsPath = AppRoutes.program.analyticsProjects;
   protected readonly programName = this.analytics.programName;
   protected readonly pending = this.analytics.pending;
   protected readonly failed = this.analytics.failed;
