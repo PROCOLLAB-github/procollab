@@ -46,9 +46,14 @@
             >Перейти к проектам</a
           >
         } @else {
-          <button type="button" appButton="primary" (click)="switchAccount()">
+          <a
+            appButton="primary"
+            [href]="accountSwitchUrl"
+            referrerpolicy="no-referrer"
+            (click)="switchAccount()"
+          >
             Войти с почтой приглашения
-          </button>
+          </a>
         }
       } @else if (hasSession() && !invite.matchesAccount) {
         <h2>Приглашение для другой почты</h2>
@@ -56,9 +61,14 @@
           Эта ссылка предназначена для {{ invite.email }}. Чтобы принять приглашение, войдите в
           соответствующий аккаунт.
         </p>
-        <button appButton="primary" type="button" (click)="switchAccount()">
+        <a
+          appButton="primary"
+          [href]="accountSwitchUrl"
+          referrerpolicy="no-referrer"
+          (click)="switchAccount()"
+        >
           Войти в другой аккаунт
-        </button>
+        </a>
       } @else if (hasSession() && invite.matchesAccount) {
         <h2>Стать экспертом программы</h2>
         <p>Приглашение для {{ invite.email }}. Ваш аккаунт и другие роли сохранятся.</p>
