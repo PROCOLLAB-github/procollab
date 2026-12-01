@@ -1,0 +1,215 @@
+<!-- @format -->
+
+<main class="program-projects" aria-labelledby="program-projects-title">
+  <header class="program-projects__header">
+    @if (managerProgramId(); as programId) {
+      <a class="program-projects__back" [routerLink]="analyticsPath(programId)">К аналитике</a>
+    }
+    <h1 id="program-projects-title" class="text-heading-3">Список проектов</h1>
+  </header>
+
+  @if (accessError(); as message) {
+    <app-state kind="error" [title]="message" />
+  } @else if (managerProgramId()) {
+    <section class="program-projects__list" aria-label="Проекты программы">
+      <form (submit)="search($event)" role="search" aria-label="Поиск проектов">
+        <label for="program-projects-search">Поиск по названию проекта</label>
+        <div class="program-projects__search-controls">
+          <input
+            #searchField
+            id="program-projects-search"
+            appField
+            type="search"
+            [value]="searchInput()"
+            (input)="searchInput.set(searchField.value)"
+            autocomplete="off"
+          />
+          <button type="submit" appButton="primary">Найти</button>
+          @if (searchInput() || query().search) {
+            <button type="button" appButton="secondary" (click)="clearSearch()">
+              Сбросить поиск
+            </button>
+          }
+        </div>
+      </form>
+
+      @let cases = caseState();
+      @let caseField = cases.status === "success" ? cases.data : undefined;
+      @if ((caseField && caseField.options.length) || submissionApplicable()) {
+        <div class="program-projects__filters">
+          @if (caseField && caseField.options.length) {
+            <label>
+              {{ caseField.label || "Кейс" }}
+              <select
+                #caseFilter
+                [value]="caseChoice()"
+                (change)="changeCase(caseFilter.value, caseField.options)"
+              >
+                <option value="all">Все кейсы</option>
+                @for (option of caseField.options; track option) {
+                  <option [value]="'selected:' + option">{{ option }}</option>
+                }
+                <option value="without_case">Без кейса</option>
+              </select>
+            </label>
+          }
+          @if (submissionApplicable()) {
+            <label>
+              Сдача решения
+              <select
+                #submissionFilter
+                [value]="query().submission"
+                (change)="changeSubmission(submissionFilter.value)"
+              >
+                <option value="all">Все статусы</option>
+                <option value="submitted">Сдано</option>
+                <option value="not_submitted">Не сдано</option>
+              </select>
+            </label>
+          }
+        </div>
+      }
+      @if (cases.status === "failure") {
+        <app-state kind="error" [compact]="true" [title]="cases.error">
+          <button type="button" appButton="secondary" (click)="retryCases()">Повторить</button>
+        </app-state>
+      }
+
+      @let page = pageState();
+      @if (page.status === "failure") {
+        <app-state kind="error" [title]="page.error">
+          <button type="button" appButton="secondary" (click)="retryPage()">Повторить</button>
+        </app-state>
+      } @else if (page.status === "success") {
+        @if (page.data.results.length) {
+          <ul class="program-projects__rows">
+            @for (row of page.data.results; track row.programProjectId) {
+              @let expanded = selectedProject()?.programProjectId === row.programProjectId;
+              @let name = row.project.name.trim() || "Проект без названия";
+              <li>
+                <div class="program-projects__row">
+                  <div class="program-projects__identity">
+                    <strong>{{ name }}</strong>
+                    @if (page.data.casesConfigured) {
+                      <span>{{ row.case.name ?? "Без кейса" }}</span>
+                    }
+                  </div>
+                  @if (page.data.submissionApplicable) {
+                    <div class="program-projects__submission">
+                      <span>{{ row.submitted ? "Сдано" : "Не сдано" }}</span>
+                      @if (row.submitted && row.submittedAt; as date) {
+                        <time [attr.datetime]="date">{{ date | date: "dd.MM.yyyy" }}</time>
+                      }
+                    </div>
+                  }
+                  <button
+                    type="button"
+                    appButton="secondary"
+                    [attr.aria-expanded]="expanded"
+                    [attr.aria-controls]="
+                      expanded ? 'program-project-' + row.programProjectId : null
+                    "
+                    [attr.aria-label]="
+                      (expanded ? 'Свернуть детали' : 'Детали проекта') + ' — ' + name
+                    "
+                    (click)="toggleDetails(row)"
+                  >
+                    {{ expanded ? "Свернуть детали" : "Детали проекта" }}
+                  </button>
+                </div>
+
+                @if (expanded) {
+                  <section
+                    class="program-projects__details"
+                    [id]="'program-project-' + row.programProjectId"
+                    [attr.aria-label]="'Проект в программе — ' + name"
+                  >
+                    <a [routerLink]="projectPath(row.project.id)">Страница проекта</a>
+                    <dl class="program-projects__metadata">
+                      <div>
+                        <dt>В программе с</dt>
+                        <dd>
+                          <time [attr.datetime]="row.linkedAt">{{
+                            row.linkedAt | date: "dd.MM.yyyy"
+                          }}</time>
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Лидер</dt>
+                        <dd>{{ row.leader?.fullName || "Лидер не указан" }}</dd>
+                      </div>
+                      <div>
+                        <dt>Размер команды</dt>
+                        <dd>{{ row.teamSize }}</dd>
+                      </div>
+                      <div>
+                        <dt>Регион</dt>
+                        <dd>{{ row.project.region || "Не указан" }}</dd>
+                      </div>
+                      <div>
+                        <dt>Презентация</dt>
+                        <dd>
+                          @if (presentationHref(row.project.presentationAddress); as href) {
+                            <a [href]="href" target="_blank" rel="noopener noreferrer"
+                              >Открыть презентацию</a
+                            >
+                          } @else {
+                            {{
+                              row.project.presentationAddress ? "Ссылка недоступна" : "Не добавлена"
+                            }}
+                          }
+                        </dd>
+                      </div>
+                    </dl>
+
+                    @let detail = detailState();
+                    @if (detail.status === "failure") {
+                      <app-state kind="error" [compact]="true" [title]="detail.error">
+                        <button type="button" appButton="secondary" (click)="retryDetails()">
+                          Повторить
+                        </button>
+                      </app-state>
+                    } @else if (detail.status === "success") {
+                      @if (detail.data.length) {
+                        <dl>
+                          @for (field of detail.data; track field.id) {
+                            <div>
+                              <dt>{{ field.label || field.name }}</dt>
+                              <dd>{{ fieldValue(field) }}</dd>
+                            </div>
+                          }
+                        </dl>
+                      } @else {
+                        <app-state
+                          [compact]="true"
+                          title="В программе нет дополнительных полей проекта."
+                        />
+                      }
+                    } @else {
+                      <app-state kind="loading" [compact]="true" title="Загружаем поля проекта…" />
+                    }
+                  </section>
+                }
+              </li>
+            }
+          </ul>
+        } @else {
+          <app-state [title]="emptyMessage()" />
+        }
+        @if (page.data.count > pageSize || query().offset > 0) {
+          <app-pagination
+            [previousDisabled]="query().offset === 0"
+            [nextDisabled]="query().offset + pageSize >= page.data.count"
+            (previous)="changePage(-1)"
+            (next)="changePage(1)"
+            >{{ range() }}</app-pagination
+          >
+        }
+      } @else {
+        <app-state kind="loading" title="Загружаем список проектов…" />
+      }
+    </section>
+  } @else {
+    <app-state kind="loading" title="Загружаем программу…" />
+  }
+</main>

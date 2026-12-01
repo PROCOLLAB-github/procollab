@@ -205,17 +205,21 @@ describe("ProgramAnalyticsComponent", () => {
       .compileComponents();
   });
 
-  it("показывает ссылку на список только в контексте программы организатора", () => {
+  it("показывает ссылки на списки только в контексте программы организатора", () => {
     const fixture = TestBed.createComponent(ProgramAnalyticsComponent);
     const host = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
     expect(host.querySelector(".analytics__participants-link")?.getAttribute("href")).toBe(
       "/office/program/12/analytics/participants",
     );
+    expect(host.querySelector(".analytics__projects-link")?.getAttribute("href")).toBe(
+      "/office/program/12/analytics/projects",
+    );
 
     analytics.programId.set(null);
     fixture.detectChanges();
     expect(host.querySelector(".analytics__participants-link")).toBeNull();
+    expect(host.querySelector(".analytics__projects-link")).toBeNull();
   });
 
   describe("cases from manager overview", () => {

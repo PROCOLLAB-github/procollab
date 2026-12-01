@@ -1,0 +1,299 @@
+/** @format */
+
+import { DatePipe } from "@angular/common";
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  linkedSignal,
+  signal,
+} from "@angular/core";
+import { toSignal } from "@angular/core/rxjs-interop";
+import { ActivatedRoute, RouterLink } from "@angular/router";
+import { AppRoutes } from "@api/paths/app-routes";
+import { ProgramDetailMainUIInfoService } from "@api/program/facades/detail/ui/program-detail-main-ui-info.service";
+import { GetProgramCaseProjectsUseCase } from "@api/program/use-cases/get-program-case-projects.use-case";
+import { GetProgramFiltersUseCase } from "@api/program/use-cases/get-program-filters.use-case";
+import { GetProgramLinkFieldsUseCase } from "@api/project/use-cases/get-program-link-fields.use-case";
+import { PartnerProgramFields } from "@domain/program/partner-program-fields.model";
+import {
+  ProgramCaseError,
+  ProgramCasePage,
+  ProgramCaseProject,
+  ProgramCaseSelection,
+  ProgramCaseSubmissionFilter,
+} from "@domain/program/program-case-analytics.model";
+import { PROGRAM_CASE_FIELD_NAME } from "@domain/program/program-case-field.const";
+import { ProgramLinkField } from "@domain/project/program-link-fields.model";
+import { AsyncState, failure, initial, loading, success } from "@domain/shared/async-state";
+import { ButtonDirective, FieldDirective, PaginationComponent, StateComponent } from "@uilib";
+import { analyticsRequestError } from "@utils/program-analytics-assignment";
+import { presentationHref } from "@utils/program-case-analytics";
+import { map } from "rxjs";
+
+interface ProjectsQuery {
+  selection: ProgramCaseSelection;
+  limit: number;
+  offset: number;
+  search: string;
+  submission: ProgramCaseSubmissionFilter;
+}
+
+@Component({
+  selector: "app-program-management-projects",
+  imports: [
+    ButtonDirective,
+    DatePipe,
+    FieldDirective,
+    PaginationComponent,
+    RouterLink,
+    StateComponent,
+  ],
+  templateUrl: "./projects.component.html",
+  styleUrl: "./projects.component.scss",
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ProgramManagementProjectsComponent {
+  private readonly route = inject(ActivatedRoute);
+  private readonly program = inject(ProgramDetailMainUIInfoService).program;
+  private readonly getProjects = inject(GetProgramCaseProjectsUseCase);
+  private readonly getFilters = inject(GetProgramFiltersUseCase);
+  private readonly getLinkFields = inject(GetProgramLinkFieldsUseCase);
+  private readonly routeProgramId = toSignal(
+    this.route.parent!.paramMap.pipe(
+      map(params => {
+        const id = Number(params.get("programId"));
+        return Number.isInteger(id) && id > 0 ? id : null;
+      }),
+    ),
+    { initialValue: null },
+  );
+  protected readonly managerProgramId = computed(() => {
+    const program = this.program();
+    return program?.isUserManager && program.id === this.routeProgramId() ? program.id : null;
+  });
+  protected readonly accessError = computed(() => {
+    const program = this.program();
+    const id = this.routeProgramId();
+    if (id === null || (program && !program.id)) return "Программа не найдена.";
+    if (program?.id === id && !program.isUserManager) {
+      return "Список проектов доступен только организаторам программы.";
+    }
+    return null;
+  });
+
+  protected readonly analyticsPath = AppRoutes.program.analytics;
+  protected readonly projectPath = AppRoutes.projects.detail;
+  protected readonly presentationHref = presentationHref;
+  protected readonly pageSize = 25;
+  protected readonly searchInput = linkedSignal({
+    source: this.managerProgramId,
+    computation: () => "",
+  });
+  protected readonly query = linkedSignal({
+    source: this.managerProgramId,
+    computation: (): ProjectsQuery => ({
+      selection: { scope: "all" },
+      limit: this.pageSize,
+      offset: 0,
+      search: "",
+      submission: "all",
+    }),
+  });
+  private readonly pageRequest = computed(() => ({
+    programId: this.managerProgramId(),
+    query: this.query(),
+  }));
+  protected readonly pageState = linkedSignal({
+    source: this.pageRequest,
+    computation: (): AsyncState<ProgramCasePage> => initial(),
+  });
+  protected readonly submissionApplicable = linkedSignal({
+    source: this.managerProgramId,
+    computation: () => false,
+  });
+
+  private readonly caseRefresh = signal(0);
+  private readonly caseRequest = computed(() => ({
+    programId: this.managerProgramId(),
+    refresh: this.caseRefresh(),
+  }));
+  protected readonly caseState = linkedSignal({
+    source: this.caseRequest,
+    computation: (): AsyncState<PartnerProgramFields | undefined> => initial(),
+  });
+  protected readonly caseChoice = computed(() => {
+    const selection = this.query().selection;
+    return selection.scope === "selected" ? "selected:" + selection.caseName : selection.scope;
+  });
+
+  protected readonly selectedProject = linkedSignal({
+    source: this.pageRequest,
+    computation: (): ProgramCaseProject | null => null,
+  });
+  private readonly detailRefresh = signal(0);
+  private readonly detailRequest = computed(() => ({
+    programId: this.managerProgramId(),
+    project: this.selectedProject(),
+    refresh: this.detailRefresh(),
+  }));
+  protected readonly detailState = linkedSignal({
+    source: this.detailRequest,
+    computation: (): AsyncState<ProgramLinkField[]> => initial(),
+  });
+
+  protected readonly range = computed(() => {
+    const page = this.pageState();
+    if (page.status !== "success" || !page.data.results.length) return "0";
+    const { offset } = this.query();
+    return `${offset + 1}–${offset + page.data.results.length} из ${page.data.count}`;
+  });
+  protected readonly emptyMessage = computed(() => {
+    const { offset, search, selection, submission } = this.query();
+    if (offset > 0) return "На этой странице больше нет проектов.";
+    if (search || selection.scope !== "all" || submission !== "all") {
+      return "По выбранным условиям проекты не найдены.";
+    }
+    return "В программе пока нет проектов.";
+  });
+
+  constructor() {
+    effect(onCleanup => {
+      const context = this.pageRequest();
+      if (context.programId === null) return;
+
+      this.pageState.set(loading());
+      const request = this.getProjects
+        .execute(context.programId, context.query)
+        .subscribe(result => {
+          if (this.pageRequest() !== context) return;
+          if (result.ok) {
+            this.submissionApplicable.set(result.value.submissionApplicable);
+            this.pageState.set(success(result.value));
+          } else {
+            this.pageState.set(failure(this.pageError(result.error)));
+          }
+        });
+      onCleanup(() => request.unsubscribe());
+    });
+
+    effect(onCleanup => {
+      const context = this.caseRequest();
+      if (context.programId === null) return;
+
+      const request = this.getFilters.execute(context.programId).subscribe(result => {
+        if (this.caseRequest() !== context) return;
+        this.caseState.set(
+          result.ok
+            ? success(result.value.find(field => field.name === PROGRAM_CASE_FIELD_NAME))
+            : failure("Не удалось загрузить варианты кейсов."),
+        );
+      });
+      onCleanup(() => request.unsubscribe());
+    });
+
+    effect(onCleanup => {
+      const context = this.detailRequest();
+      const { programId, project } = context;
+      if (programId === null || !project) return;
+
+      const request = this.getLinkFields.execute(project.programProjectId).subscribe(result => {
+        if (this.detailRequest() !== context) return;
+        if (!result.ok) {
+          this.detailState.set(failure("Не удалось загрузить поля проекта в этой программе."));
+          return;
+        }
+        const snapshot = result.value;
+        this.detailState.set(
+          snapshot.programId === programId &&
+            snapshot.projectId === project.project.id &&
+            snapshot.programLinkId === project.programProjectId
+            ? success(snapshot.fields)
+            : failure("Получены данные другой записи. Повторите загрузку полей."),
+        );
+      });
+      onCleanup(() => request.unsubscribe());
+    });
+  }
+
+  protected search(event: Event): void {
+    event.preventDefault();
+    const search = this.searchInput().trim();
+    this.searchInput.set(search);
+    this.query.update(query => ({ ...query, search, offset: 0 }));
+  }
+
+  protected clearSearch(): void {
+    this.searchInput.set("");
+    if (this.query().search) this.query.update(query => ({ ...query, search: "", offset: 0 }));
+  }
+
+  protected changeCase(choice: string, options: string[]): void {
+    let selection: ProgramCaseSelection;
+    if (choice === "all" || choice === "without_case") {
+      selection = { scope: choice };
+    } else {
+      const caseName = options.find(option => "selected:" + option === choice);
+      if (caseName === undefined) return;
+      selection = { scope: "selected", caseName };
+    }
+    this.query.update(query => ({ ...query, selection, offset: 0 }));
+  }
+
+  protected changeSubmission(submission: string): void {
+    if (submission !== "all" && submission !== "submitted" && submission !== "not_submitted") {
+      return;
+    }
+    this.query.update(query => ({ ...query, submission, offset: 0 }));
+  }
+
+  protected changePage(step: -1 | 1): void {
+    this.query.update(query => ({
+      ...query,
+      offset: Math.max(0, query.offset + step * this.pageSize),
+    }));
+  }
+
+  protected toggleDetails(project: ProgramCaseProject): void {
+    this.selectedProject.update(selected =>
+      selected?.programProjectId === project.programProjectId ? null : project,
+    );
+  }
+
+  protected retryPage(): void {
+    this.query.update(query => ({ ...query }));
+  }
+
+  protected retryCases(): void {
+    this.caseRefresh.update(value => value + 1);
+  }
+
+  protected retryDetails(): void {
+    this.detailRefresh.update(value => value + 1);
+  }
+
+  protected fieldValue(field: ProgramLinkField): string {
+    if (field.fieldType === "checkbox") {
+      if (field.value === "true") return "Да";
+      if (field.value === "false") return "Нет";
+    }
+    return field.value?.trim() ? field.value : "Не заполнено";
+  }
+
+  private pageError(error: ProgramCaseError): string {
+    switch (error.kind) {
+      case "invalid":
+        return "Не удалось применить фильтры. Обновите страницу и выберите актуальные значения.";
+      case "unsupported":
+        return "Список проектов программы временно недоступен.";
+      case "not_found":
+        return "Программа не найдена.";
+      case "network":
+        return "Не удалось загрузить список проектов.";
+      default:
+        return analyticsRequestError({ kind: error.kind });
+    }
+  }
+}

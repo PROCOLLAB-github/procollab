@@ -1,0 +1,158 @@
+/** @format */
+
+@use "styles/ui-foundation";
+
+.program-projects {
+  display: grid;
+  gap: var(--ui-space-md);
+  padding: 4px 0 40px;
+  color: var(--ui-text);
+
+  &__header,
+  &__list {
+    min-width: 0;
+    padding: clamp(12px, 3vw, 20px);
+    background: var(--ui-surface);
+    border: 1px solid var(--ui-border-subtle);
+    border-radius: var(--ui-radius-card);
+  }
+
+  h1 {
+    margin: 0;
+  }
+
+  a {
+    color: var(--ui-accent);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  &__back {
+    display: inline-block;
+    margin-bottom: var(--ui-space-sm);
+  }
+
+  &__list {
+    display: grid;
+    gap: var(--ui-space-md);
+  }
+
+  &__search-controls,
+  &__filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ui-space-sm);
+  }
+
+  &__search-controls {
+    margin-top: var(--ui-space-sm);
+
+    input {
+      @include ui-foundation.control;
+
+      flex: 1 1 15rem;
+      width: auto;
+    }
+  }
+
+  &__filters {
+    label {
+      display: grid;
+      flex: 0 1 15rem;
+      gap: var(--ui-space-sm);
+      min-width: 0;
+    }
+
+    select {
+      @include ui-foundation.control;
+    }
+  }
+
+  .ui-button {
+    @include ui-foundation.button;
+
+    padding-inline: 14px;
+  }
+
+  &__rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    > li {
+      padding: var(--ui-space-sm) 0;
+      border-top: 1px solid var(--ui-border-subtle);
+    }
+  }
+
+  &__row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ui-space-sm) var(--ui-space-md);
+    align-items: center;
+    overflow-wrap: anywhere;
+  }
+
+  &__identity,
+  &__submission {
+    display: grid;
+    min-width: 0;
+    font-size: var(--ui-font-small);
+    color: var(--ui-text-muted);
+  }
+
+  &__identity {
+    flex: 1 1 14rem;
+
+    strong {
+      font-size: var(--ui-font-body);
+      color: var(--ui-text);
+    }
+  }
+
+  &__submission {
+    flex: 0 0 6rem;
+  }
+
+  &__details {
+    display: grid;
+    gap: var(--ui-space-md);
+    justify-items: start;
+    margin-top: var(--ui-space-sm);
+    padding: var(--ui-space-md);
+    overflow-wrap: anywhere;
+    background: var(--ui-surface-subtle);
+    border-radius: var(--ui-radius-control);
+
+    dl {
+      display: grid;
+      gap: var(--ui-space-md);
+      width: 100%;
+      min-width: 0;
+      margin: 0;
+    }
+
+    dt {
+      font-weight: 600;
+    }
+
+    dd {
+      margin: 4px 0 0;
+      white-space: pre-wrap;
+    }
+  }
+
+  &__metadata {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  }
+
+  @media screen and (max-width: 600px) {
+    &__identity {
+      flex-basis: 100%;
+    }
+
+    &__row {
+      justify-content: space-between;
+    }
+  }
+}
