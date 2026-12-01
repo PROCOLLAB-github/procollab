@@ -36,6 +36,36 @@
         </div>
       </form>
 
+      <div class="participants__export">
+        <button
+          type="button"
+          appButton="secondary"
+          aria-label="Выгрузить участников по текущему поиску в Excel"
+          [disabled]="exportBusy()"
+          (click)="createExport()"
+        >
+          Выгрузить в Excel
+        </button>
+        @if (exportStatusError()) {
+          <button type="button" appButton="secondary" (click)="refreshExport()">
+            Обновить статус
+          </button>
+        } @else if (exportJob()?.status === "ready") {
+          <button
+            type="button"
+            appButton="primary"
+            [appButtonLoading]="downloadingExport()"
+            [disabled]="exportBusy()"
+            (click)="downloadExport()"
+          >
+            Скачать Excel
+          </button>
+        }
+        <p role="status" class="participants__export-status">
+          {{ exportStatusError() || exportActionError() || exportMessage() }}
+        </p>
+      </div>
+
       @let page = pageState();
       @if (page.status === "failure") {
         <app-state kind="error" [title]="page.error">
