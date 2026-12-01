@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  computed,
   DestroyRef,
   HostListener,
   OnDestroy,
@@ -24,6 +25,7 @@ import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { ButtonDirective, DrawerDirective } from "@uilib";
 import { IconComponent } from "@ui/primitives";
 import { NavService } from "@api/shared/nav.service";
+import { ProfileInfoService } from "@api/profile/facades/profile-info.service";
 import { AppRoutes } from "@api/paths/app-routes";
 
 /** Мобильная навигация; backend-уведомления остаются в production ProfileControlPanel. */
@@ -48,6 +50,10 @@ export class NavComponent implements OnInit, OnDestroy {
   private readonly menuScrollStrategy = inject(Overlay).scrollStrategies.block();
   private menuTrigger?: HTMLElement;
   readonly logout = output<void>();
+  private readonly profile = inject(ProfileInfoService).profile;
+  protected readonly evaluationAccess = computed(
+    () => this.profile()?.relations?.hasEvaluationAccess,
+  );
   mobileMenuOpen = false;
   title = "";
   protected readonly AppRoutes = AppRoutes;
@@ -83,6 +89,7 @@ export class NavComponent implements OnInit, OnDestroy {
       projects: "Проекты",
       members: "Участники",
       program: "Программы",
+      evaluation: "Оценивание",
       courses: "Курсы",
       vacancies: "Вакансии",
       profile: "Профиль",

@@ -5,8 +5,8 @@
     <input
       type="number"
       [value]="value"
-      [min]="0"
-      [max]="max()"
+      [attr.min]="min()"
+      [attr.max]="max()"
       [step]="1"
       [disabled]="disabled"
       (input)="onInput($event)"
@@ -17,8 +17,10 @@
       class="field__input text-body-10"
       [class.field__input--error]="error()"
     />
-    <span class="text-body-10">&nbsp;/</span>
-    <span class="text-body-10">{{ max() }}</span>
+    @if (max() !== null) {
+      <span class="text-body-10">&nbsp;/</span>
+      <span class="text-body-10">{{ max() }}</span>
+    }
   </div>
 } @else {
   <div class="field" [class.field--error]="error()">
@@ -26,8 +28,8 @@
       appField
       type="number"
       [value]="value"
-      [min]="0"
-      [max]="max()"
+      [attr.min]="min()"
+      [attr.max]="max()"
       [step]="1"
       [disabled]="disabled"
       (input)="onInput($event)"
@@ -38,7 +40,9 @@
       class="field__input text-body-10"
       [class.field__input--error]="error()"
     />
-    <span class="text-body-10">&nbsp;/</span>
-    <span class="text-body-10">{{ max() }}</span>
+    @if (max() !== null) {
+      <span class="text-body-10">&nbsp;/</span>
+      <span class="text-body-10">{{ max() }}</span>
+    }
   </div>
 }

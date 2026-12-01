@@ -1,0 +1,41 @@
+<!-- @format -->
+<main class="evaluation-management" aria-labelledby="evaluation-management-title">
+  @if (programId(); as id) {
+    <a [routerLink]="analyticsPath(id)">К аналитике программы</a>
+    <h1 class="text-heading-3" id="evaluation-management-title">Оценивание</h1>
+    <nav class="evaluation-management__sections" aria-label="Разделы оценивания">
+      @for (item of sections; track item.key) {
+        <button
+          type="button"
+          [appButton]="section() === item.key ? 'primary' : 'secondary'"
+          [attr.aria-current]="section() === item.key ? 'true' : null"
+          (click)="select(item.key)"
+        >
+          {{ item.label }}
+        </button>
+      }
+    </nav>
+    @switch (section()) {
+      @case ("criteria") {
+        <app-management-criteria
+          [programId]="id"
+          [confirmDiscard]="confirmDiscard"
+          (statusChange)="criteriaState.set($event)"
+        />
+      }
+      @case ("experts") {
+        <app-management-experts [programId]="id" (busyChange)="expertsBusy.set($event)" />
+      }
+      @case ("results") {
+        <app-management-results [programId]="id" />
+      }
+    }
+  } @else {
+    <h1 class="text-heading-3" id="evaluation-management-title">Оценивание</h1>
+    @if (accessError()) {
+      <app-state kind="error" title="Оценивание доступно организаторам программы." />
+    } @else {
+      <p role="status">Загружаем программу…</p>
+    }
+  }
+</main>

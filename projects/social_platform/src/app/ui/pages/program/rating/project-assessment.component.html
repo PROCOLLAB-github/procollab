@@ -1,0 +1,77 @@
+<!-- @format -->
+<main class="project-assessment" aria-labelledby="project-assessment-title">
+  <a [routerLink]="returnUrl()">К оцениванию</a>
+  <h1 class="text-heading-3" id="project-assessment-title">
+    {{ project()?.name || "Оценивание проекта" }}
+  </h1>
+  @if (saved()) {
+    <p appAlert="success" role="status">Оценка сохранена.</p>
+  }
+  @if (saveError()) {
+    <p appAlert="error" role="alert">{{ saveError() }}</p>
+  }
+  @if (loading()) {
+    <p role="status">Загружаем проект и критерии…</p>
+  } @else if (loadError()) {
+    <p appAlert="error" role="alert">{{ loadError() }}</p>
+    <button appButton="secondary" type="button" (click)="reload()">Повторить загрузку</button>
+  } @else if (unavailable()) {
+    <p>Проект не найден среди ваших назначений.</p>
+  } @else if (project(); as row) {
+    <section class="project-assessment__section" aria-label="Материалы проекта">
+      @if (row.description) {
+        <p class="project-assessment__description">{{ row.description }}</p>
+      }
+      <div class="project-assessment__actions">
+        <a [routerLink]="paths.projects.detail(row.id)">Открыть проект</a>
+        @if (presentationHref(row.presentationAddress); as href) {
+          <a [href]="href" target="_blank" rel="noopener noreferrer">Открыть презентацию</a>
+        }
+      </div>
+      @if (row.programFields?.length) {
+        <dl class="project-assessment__fields">
+          @for (field of row.programFields; track field.id) {
+            <dt>{{ field.label || field.name }}</dt>
+            <dd>
+              @if (field.fieldType === "file" && presentationHref(field.value); as url) {
+                <a [href]="url" target="_blank" rel="noopener noreferrer">Открыть файл</a>
+              } @else if (field.fieldType === "checkbox" && field.value) {
+                {{ field.value.toLowerCase() === "true" ? "Да" : "Нет" }}
+              } @else {
+                {{ field.value ?? "—" }}
+              }
+            </dd>
+          }
+        </dl>
+      }
+    </section>
+    <section class="project-assessment__section" aria-labelledby="assessment-form-heading">
+      <h2 class="text-heading-4" id="assessment-form-heading">
+        {{ row.scored ? "Сохранённая оценка" : "Оценка" }}
+      </h2>
+      @if (blockedMessage()) {
+        <p>{{ blockedMessage() }}</p>
+      }
+      @if (row.criterias.length && (editing() || row.scored)) {
+        <app-assessment-form
+          [criteria]="row.criterias"
+          [form]="form()"
+          [disabled]="!editing() || !editable() || saving() || stale()"
+        />
+      }
+      @if (stale()) {
+        <button appButton="secondary" type="button" (click)="reload()">
+          Обновить проект и критерии
+        </button>
+      } @else if (editable()) {
+        @if (editing()) {
+          <button appButton="primary" type="button" [disabled]="saving()" (click)="save()">
+            {{ saving() ? "Сохраняем…" : "Сохранить оценку" }}
+          </button>
+        } @else {
+          <button appButton="secondary" type="button" (click)="edit()">Изменить оценку</button>
+        }
+      }
+    </section>
+  }
+</main>

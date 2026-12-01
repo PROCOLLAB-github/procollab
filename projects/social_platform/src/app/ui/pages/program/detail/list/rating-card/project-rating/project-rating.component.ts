@@ -108,7 +108,11 @@ export class ProjectRatingComponent implements OnDestroy, ControlValueAccessor, 
     // Числовой критерий - обязательное поле
     int: val => new FormControl<number>(<number>val, [Validators.required]),
     // Булевый критерий - преобразование строки в boolean
-    bool: val => new FormControl<boolean>(val ? JSON.parse((val as string).toLowerCase()) : false),
+    bool: val => new FormControl<boolean>(String(val).toLowerCase() === "true"),
+    float: val =>
+      new FormControl<number | null>(val === "" || val == null ? null : Number(val), [
+        Validators.required,
+      ]),
     // Строковый критерий - без валидации (комментарии опциональны)
     str: val => new FormControl<string>(<string>val, Validators.maxLength(50)),
   };
@@ -162,7 +166,12 @@ export class ProjectRatingComponent implements OnDestroy, ControlValueAccessor, 
 
     criteria.forEach(criterion => {
       const controlCreator = this.controlCreators[criterion.type];
-      formGroupControls[criterion.id] = controlCreator(criterion.value);
+      const control = controlCreator(criterion.value);
+      if (criterion.type === "int" || criterion.type === "float") {
+        if (criterion.minValue != null) control.addValidators(Validators.min(criterion.minValue));
+        if (criterion.maxValue != null) control.addValidators(Validators.max(criterion.maxValue));
+      }
+      formGroupControls[criterion.id] = control;
     });
 
     this.form = new FormGroup(formGroupControls);

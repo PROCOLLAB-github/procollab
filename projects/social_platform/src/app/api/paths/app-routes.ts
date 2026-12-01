@@ -9,6 +9,7 @@ export const AppRoutes = {
   office: {
     root: () => "/office",
     feed: () => "/office/feed",
+    evaluation: () => "/office/evaluation",
     chats: () => "/office/chats",
     members: () => "/office/members",
     vacancies: () => "/office/vacancies/all",
@@ -47,6 +48,10 @@ export const AppRoutes = {
     detail: (programId: number | string) => `/office/program/${programId}`,
     projects: (programId: number | string) => `/office/program/${programId}/projects`,
     projectsRating: (programId: number | string) => `/office/program/${programId}/projects-rating`,
+    projectAssessment: (programId: number | string, projectId: number | string) =>
+      `/office/program/${programId}/projects-rating/${projectId}`,
+    evaluationManagement: (programId: number | string) =>
+      `/office/program/${programId}/analytics/evaluation`,
     analytics: (programId: number | string) => `/office/program/${programId}/analytics`,
     analyticsParticipants: (programId: number | string) =>
       `/office/program/${programId}/analytics/participants`,

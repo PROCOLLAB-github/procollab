@@ -1,0 +1,50 @@
+/** @format */
+.experts {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.experts__form,
+.experts__choices {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.experts__choices {
+  padding: 12px;
+  border: 1px solid var(--color-border, #ddd);
+  border-radius: 12px;
+}
+
+.experts__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.experts__list {
+  display: grid;
+  gap: 12px;
+  list-style: none;
+  padding: 0;
+}
+
+.experts__row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding-block: 12px;
+  border-bottom: 1px solid var(--color-border, #ddd);
+
+  > div:first-child {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+  }
+}

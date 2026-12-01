@@ -93,6 +93,25 @@
               программы
             </li>
           </a>
+          @if (evaluationAccess()) {
+            <a
+              class="nav__link"
+              [routerLink]="AppRoutes.office.evaluation()"
+              routerLinkActive="nav__link--active"
+            >
+              <li class="text-body-14 nav__item">
+                <i
+                  appIcon
+                  icon="program"
+                  appSquare="24"
+                  appViewBox="0 0 24 16"
+                  class="nav-bar__icon"
+                  aria-hidden="true"
+                ></i>
+                Оценивание
+              </li>
+            </a>
+          }
           <a class="nav__link" routerLink="courses" routerLinkActive="nav__link--active">
             <li class="text-body-14 nav__item">
               <i

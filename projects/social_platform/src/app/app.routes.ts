@@ -24,6 +24,13 @@ export const APP_ROUTES: Routes = [
     loadChildren: () => import("./ui/routes/auth/auth.routes").then(c => c.AUTH_ROUTES),
   },
   {
+    path: "expert-invitation/:token",
+    loadComponent: () =>
+      import("./ui/pages/evaluation/invitation/expert-invitation.component").then(
+        c => c.ExpertInvitationComponent,
+      ),
+  },
+  {
     path: "error",
     loadChildren: () => import("./ui/routes/error/error.routes").then(c => c.ERROR_ROUTES),
   },

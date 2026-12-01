@@ -1,0 +1,13 @@
+/** @format */
+.evaluation-management {
+  display: grid;
+  gap: 20px;
+  padding: clamp(16px, 3vw, 32px);
+  min-width: 0;
+}
+
+.evaluation-management__sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

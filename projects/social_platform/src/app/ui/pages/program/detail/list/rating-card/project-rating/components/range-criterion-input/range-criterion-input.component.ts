@@ -34,7 +34,8 @@ import { ControlValueAccessor, NG_VALUE_ACCESSOR } from "@angular/forms";
 export class RangeCriterionInputComponent implements ControlValueAccessor {
   protected readonly releaseDesktop = injectReleaseLayout(ReleaseDesktopLayoutService).desktop;
 
-  readonly max = input<number>(10);
+  readonly min = input<number | null>(0);
+  readonly max = input<number | null>(10);
   readonly error = input<boolean>(false);
 
   value!: number | null;
@@ -51,25 +52,32 @@ export class RangeCriterionInputComponent implements ControlValueAccessor {
 
   onPaste(event: ClipboardEvent): void {
     const pasteData = event.clipboardData?.getData("text/plain");
-    if (pasteData && pasteData.match(/[^0-9]/)) {
+    const pattern = this.allowsNegative() ? /^-?\d+$/ : /^\d+$/;
+    if (pasteData && !pattern.test(pasteData.trim())) {
       event.preventDefault();
     }
   }
 
   onKeydown(event: KeyboardEvent): void {
-    if (["e", "E", "+", "-"].some(char => event.key === char)) {
+    if (["e", "E", "+"].includes(event.key) || (event.key === "-" && !this.allowsNegative())) {
       event.preventDefault();
     }
   }
 
   onBlur(): void {
-    if (this.value) {
-      const val = Math.min(this.value, this.max());
-
-      this.value = val;
-      this.onChange(val);
+    const val = this.value;
+    if (val != null) {
+      const bounded = Math.min(this.max() ?? Infinity, Math.max(this.min() ?? -Infinity, val));
+      if (bounded !== val) {
+        this.value = bounded;
+        this.onChange(bounded);
+      }
     }
     this.onTouch();
+  }
+
+  private allowsNegative(): boolean {
+    return (this.min() ?? -Infinity) < 0;
   }
 
   // Методы ControlValueAccessor
