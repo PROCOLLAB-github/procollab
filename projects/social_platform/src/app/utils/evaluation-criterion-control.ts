@@ -1,7 +1,10 @@
 /** @format */
 
 import { AbstractControl, FormControl, FormRecord, Validators } from "@angular/forms";
-import { ProjectRatingCriterion } from "@domain/project/project-rating-criterion";
+import {
+  EVALUATION_COMMENT_MAX_LENGTH,
+  ProjectRatingCriterion,
+} from "@domain/project/project-rating-criterion";
 
 /** One validation contract for real expert forms and organizer preview. */
 export function evaluationCriterionControl(c: ProjectRatingCriterion): FormControl {
@@ -10,7 +13,8 @@ export function evaluationCriterionControl(c: ProjectRatingCriterion): FormContr
       c.value == null || c.value === "" ? null : String(c.value).toLowerCase() === "true";
     return new FormControl(value, Validators.required);
   }
-  if (c.type === "str") return new FormControl(c.value ?? "", Validators.maxLength(1000));
+  if (c.type === "str")
+    return new FormControl(c.value ?? "", Validators.maxLength(EVALUATION_COMMENT_MAX_LENGTH));
   const validators = [
     Validators.required,
     (control: AbstractControl) => {

@@ -81,4 +81,23 @@ describe("ProjectRatingComponent", () => {
     expect(rating.form.getRawValue()).toEqual({ 1: 3, 2: false, 3: "Updated" });
     expect(host.rating.getRawValue()).toEqual({ 1: 3, 2: false, 3: "Updated" });
   });
+
+  it("keeps long comments saved in the assessment page editable", () => {
+    const savedComment = "О".repeat(1000);
+    host.rating.setValue({ 1: 4, 2: true, 3: savedComment });
+    fixture.detectChanges();
+
+    const textarea = fixture.nativeElement.querySelector("textarea") as HTMLTextAreaElement;
+    expect(textarea.value).toBe(savedComment);
+    expect(fixture.nativeElement.querySelector(".field__counter").textContent).toMatch(
+      /1000\s*\/\s*1000/,
+    );
+    expect(rating.form.valid).toBe(true);
+
+    rating.form.get("1")!.setValue(5);
+    expect(host.rating.getRawValue()).toEqual({ 1: 5, 2: true, 3: savedComment });
+
+    rating.form.get("3")!.setValue(savedComment + "О");
+    expect(rating.form.get("3")!.hasError("maxlength")).toBe(true);
+  });
 });
