@@ -35,7 +35,7 @@
 
       @let cases = caseState();
       @let caseField = cases.status === "success" ? cases.data : undefined;
-      @if (caseField?.options.length || submissionApplicable()) {
+      @if ((caseField && caseField.options.length) || submissionApplicable()) {
         <div class="program-projects__filters">
           @if (caseField && caseField.options.length) {
             <label>
