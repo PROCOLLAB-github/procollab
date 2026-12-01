@@ -13,8 +13,7 @@ import { ProfileInfoService } from "@api/profile/facades/profile-info.service";
 import { ExpertInvitation } from "@domain/program/evaluation-workspace.model";
 import { evaluationError } from "@utils/evaluation-workspace";
 import { AppRoutes } from "@api/paths/app-routes";
-import { EventBus } from "@domain/shared/event-bus";
-import { loggedOut } from "@domain/auth/events/logged-out.event";
+import { AccountSessionStateService } from "@api/auth/facades/account-session-state.service";
 
 @Component({
   selector: "app-expert-invitation",
@@ -33,7 +32,7 @@ import { loggedOut } from "@domain/auth/events/logged-out.event";
 export class ExpertInvitationComponent {
   private readonly api = inject(EvaluationUseCase);
   private readonly login = inject(LoginUseCase);
-  private readonly events = inject(EventBus);
+  private readonly accountSession = inject(AccountSessionStateService);
   private readonly tokens = inject(TokenService);
   private readonly profile = inject(ProfileInfoService);
   private readonly route = inject(ActivatedRoute);
@@ -100,13 +99,12 @@ export class ExpertInvitationComponent {
     this.mode.set(mode);
     this.password.reset("");
   }
+  get accountSwitchUrl(): string {
+    return `/expert-invitation/${encodeURIComponent(this.token)}?mode=login`;
+  }
   switchAccount(): void {
     this.tokens.clearTokens();
-    this.events.emit(loggedOut());
-    this.profile.invalidateProfile();
-    this.hasSession.set(false);
-    this.mode.set("login");
-    this.load();
+    this.accountSession.clear();
   }
   signIn(): void {
     const invitation = this.invitation();

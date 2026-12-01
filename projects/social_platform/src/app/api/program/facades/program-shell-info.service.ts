@@ -13,7 +13,7 @@ import {
   success,
 } from "@domain/shared/async-state";
 import { Observable, finalize, shareReplay, of, tap } from "rxjs";
-import { readCache, writeCache } from "@utils/cache";
+import { clearCacheKey, readCache, writeCache } from "@utils/cache";
 import { plainToInstance } from "class-transformer";
 import { HttpParams } from "@angular/common/http";
 import { ParticipatingProgramUseCase } from "../use-cases/participating-program.use-case";
@@ -97,6 +97,7 @@ export class ProgramShellInfoService {
     this.allProgramsInflight = null;
     this.filteredInflight = null;
     this.programs$.set(initial());
+    clearCacheKey(PROGRAM_CACHE_KEY, CACHE_VERSION);
   }
 
   private fetchAllPrograms(): Observable<Result<ApiPagination<Program>, unknown>> {
@@ -110,20 +111,24 @@ export class ProgramShellInfoService {
 
     const request$ = source$.pipe(
       tap(result => {
-        if (!result.ok) return;
+        if (this.allProgramsInflight !== request$ || !result.ok) return;
         this.programs$.set(success(result.value.results));
         try {
           writeCache(PROGRAM_CACHE_KEY, CACHE_VERSION, result.value.results);
         } catch {}
       }),
-      finalize(() => (this.allProgramsInflight = null)),
+      finalize(() => {
+        if (this.allProgramsInflight === request$) this.allProgramsInflight = null;
+      }),
       shareReplay({ bufferSize: 1, refCount: true }),
     );
 
     this.allProgramsInflight = request$;
 
     request$.subscribe({
-      error: error => this.programs$.set(failure(error, prev)),
+      error: error => {
+        if (this.allProgramsInflight === request$) this.programs$.set(failure(error, prev));
+      },
     });
 
     return request$;

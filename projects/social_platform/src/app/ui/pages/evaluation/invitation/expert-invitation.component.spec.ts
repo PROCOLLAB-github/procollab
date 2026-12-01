@@ -7,6 +7,7 @@ import { HttpErrorResponse } from "@angular/common/http";
 import { TokenService } from "@corelib";
 import { EvaluationUseCase } from "@api/program/use-cases/evaluation.use-case";
 import { LoginUseCase } from "@api/auth/use-cases/login.use-case";
+import { AccountSessionStateService } from "@api/auth/facades/account-session-state.service";
 import { ProfileInfoService } from "@api/profile/facades/profile-info.service";
 import { ExpertInvitationComponent } from "./expert-invitation.component";
 
@@ -30,8 +31,10 @@ describe("Путь приглашённого эксперта", () => {
     expect(event.defaultPrevented).toBe(true);
     expect(login.execute).toHaveBeenCalledOnce();
   });
-  function setup() {
-    let session: { access: string; refresh: string } | null = null;
+  function setup(signedIn = false) {
+    let session: { access: string; refresh: string } | null = signedIn
+      ? { access: "old-access", refresh: "old-refresh" }
+      : null;
     const token = "an-invitation-token-0123456789012345";
     const invitation = {
       id: 1,
@@ -53,6 +56,7 @@ describe("Путь приглашённого эксперта", () => {
       clearTokens: vi.fn(() => (session = null)),
     };
     const profiles = { invalidateProfile: vi.fn(), ensureProfileLoaded: vi.fn() };
+    const accountSession = { clear: vi.fn() };
     const login = {
       execute: vi.fn(() =>
         of({ ok: true, value: { tokens: { access: "access", refresh: "refresh" } } }),
@@ -73,6 +77,7 @@ describe("Путь приглашённого эксперта", () => {
         { provide: TokenService, useValue: tokens },
         { provide: LoginUseCase, useValue: login },
         { provide: ProfileInfoService, useValue: profiles },
+        { provide: AccountSessionStateService, useValue: accountSession },
       ],
     });
     const fixture = TestBed.createComponent(ExpertInvitationComponent);
@@ -83,6 +88,7 @@ describe("Путь приглашённого эксперта", () => {
       api,
       tokens,
       profiles,
+      accountSession,
       login,
       token,
       invitation,
@@ -132,6 +138,17 @@ describe("Путь приглашённого эксперта", () => {
     expect(tokens.memTokens).toHaveBeenCalled();
     expect(api.accept).not.toHaveBeenCalled();
     expect(component.mode()).toBe("intro");
+  });
+  it("при смене аккаунта очищает состояние сессии и остаётся на приглашении", () => {
+    const { fixture, tokens, accountSession, token } = setup(true);
+    const link = fixture.nativeElement.querySelector(
+      'a[referrerpolicy="no-referrer"]',
+    ) as HTMLAnchorElement;
+    expect(link.getAttribute("href")).toBe(`/expert-invitation/${token}?mode=login`);
+    link.addEventListener("click", event => event.preventDefault());
+    link.click();
+    expect(tokens.clearTokens).toHaveBeenCalledOnce();
+    expect(accountSession.clear).toHaveBeenCalledOnce();
   });
   it("ошибка регистрации сохраняет введённые данные", () => {
     const { component, api } = setup();

@@ -150,17 +150,21 @@ export class ProfileInfoService {
     const prevChagableRoles = isSuccess(changeableRoles) ? changeableRoles.data : undefined;
     this.changeableRoles$.set(loading(prevChagableRoles));
 
-    this.profileInflight = forkJoin({
+    const request$ = forkJoin({
       profile: this.authRepository.fetchProfile(),
       roles: this.authRepository.fetchUserRoles(),
       changeableRoles: this.authRepository.fetchChangeableRoles(),
     }).pipe(
-      finalize(() => (this.profileInflight = null)),
+      finalize(() => {
+        if (this.profileInflight === request$) this.profileInflight = null;
+      }),
       shareReplay({ bufferSize: 1, refCount: true }),
     );
 
-    this.profileInflight.subscribe({
-      next: (result: any) => {
+    this.profileInflight = request$;
+    request$.subscribe({
+      next: result => {
+        if (this.profileInflight !== request$) return;
         this.profile$.set(success(result.profile));
         this.roles$.set(success(result.roles));
         this.changeableRoles$.set(success(result.changeableRoles));
@@ -170,6 +174,7 @@ export class ProfileInfoService {
         } catch {}
       },
       error: error => {
+        if (this.profileInflight !== request$) return;
         this.profile$.set(failure(error, prevProfile));
         this.roles$.set(failure(error, prevRoles));
         this.changeableRoles$.set(failure(error, prevChagableRoles));
