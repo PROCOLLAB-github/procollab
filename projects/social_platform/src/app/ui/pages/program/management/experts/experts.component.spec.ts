@@ -74,6 +74,7 @@ const workspace: ExpertWorkspace = {
 function setup() {
   const api = {
     workspace: vi.fn(() => of(workspace)),
+    invite: vi.fn(() => of(undefined)),
     saveProjectExperts: vi.fn(() => of(workspace)),
   };
   TestBed.configureTestingModule({
@@ -98,8 +99,21 @@ function setup() {
     button!.click();
     fixture.detectChanges();
   };
-  return { api, options, click };
+  return { api, options, click, element, fixture };
 }
+
+it("отправляет приглашение из формы без перезагрузки", () => {
+  const { api, element, fixture } = setup();
+  const email = element.querySelector<HTMLInputElement>("#evaluation-expert-email")!;
+  email.value = "guest@example.com";
+  email.dispatchEvent(new Event("input"));
+  const submit = new Event("submit", { bubbles: true, cancelable: true });
+  email.closest("form")!.dispatchEvent(submit);
+  fixture.detectChanges();
+
+  expect(submit.defaultPrevented).toBe(true);
+  expect(api.invite).toHaveBeenCalledExactlyOnceWith(12, "guest@example.com");
+});
 
 describe("Ручное назначение эксперта", () => {
   it("добавляет только новые Expert.id к выбранному Project.id", () => {

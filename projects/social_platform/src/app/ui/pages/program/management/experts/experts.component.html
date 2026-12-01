@@ -10,7 +10,7 @@
   @if (loading()) {
     <p role="status">Загружаем экспертов и назначения…</p>
   } @else if (workspace(); as data) {
-    <form class="experts__form" (ngSubmit)="invite()">
+    <form class="experts__form" (submit)="$event.preventDefault(); invite()" novalidate>
       <label for="evaluation-expert-email">Электронная почта эксперта</label>
       <div class="experts__actions">
         <input
