@@ -75,8 +75,9 @@ describe("Список участников программы", () => {
     return buttons.find(item => item.textContent?.trim() === label)!;
   }
 
-  function expectPage(offset: number, search: string | null = null) {
-    const request = http.expectOne(req => req.method === "GET" && req.url === listUrl);
+  function expectPage(offset: number, search: string | null = null, programId = 12) {
+    const url = `/api/programs/${programId}/management/participants/`;
+    const request = http.expectOne(req => req.method === "GET" && req.url === url);
     expect(request.request.params.get("limit")).toBe("25");
     expect(request.request.params.get("offset")).toBe(String(offset));
     expect(request.request.params.get("search")).toBe(search);
@@ -334,7 +335,7 @@ describe("Список участников программы", () => {
     program.set({ ...Program.default(), id: 13, isUserManager: true });
     harness.detectChanges();
     expectLatestExport(13).flush({ job: null });
-    http.expectOne("/api/programs/13/management/participants/").flush(emptyPage);
+    expectPage(0, null, 13).flush(emptyPage);
     harness.detectChanges();
     expect(button("Выгрузить в Excel").disabled).toBe(false);
     expect(button("Скачать Excel")).toBeUndefined();
