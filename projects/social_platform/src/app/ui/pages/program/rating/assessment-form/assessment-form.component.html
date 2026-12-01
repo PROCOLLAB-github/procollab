@@ -47,10 +47,10 @@
           appField
           [attr.aria-label]="criterion.name"
           [formControlName]="criterion.id"
-          maxlength="1000"
+          [maxlength]="commentMaxLength"
           rows="4"
         ></textarea>
-        <p>Необязательно · до 1000 символов</p>
+        <p>Необязательно · до {{ commentMaxLength }} символов</p>
       }
       @if (control(criterion.id).invalid && control(criterion.id).touched) {
         <p class="rating__error" role="alert">

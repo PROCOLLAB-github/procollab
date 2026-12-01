@@ -8,7 +8,10 @@ import {
   input,
 } from "@angular/core";
 import { FormControl, FormRecord, ReactiveFormsModule } from "@angular/forms";
-import { ProjectRatingCriterion } from "@domain/project/project-rating-criterion";
+import {
+  EVALUATION_COMMENT_MAX_LENGTH,
+  ProjectRatingCriterion,
+} from "@domain/project/project-rating-criterion";
 import { ButtonDirective, FieldDirective } from "@uilib";
 
 @Component({
@@ -19,6 +22,7 @@ import { ButtonDirective, FieldDirective } from "@uilib";
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AssessmentFormComponent {
+  protected readonly commentMaxLength = EVALUATION_COMMENT_MAX_LENGTH;
   readonly criteria = input.required<ProjectRatingCriterion[]>();
   readonly form = input.required<FormRecord<FormControl>>();
   readonly disabled = input(false);

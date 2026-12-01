@@ -50,7 +50,7 @@
               size="big"
               [formControlName]="criterion.id"
               placeholder="Небольшой комментарий, если необходимо"
-              [maxLength]="50"
+              [maxLength]="commentMaxLength"
             ></app-textarea>
 
             @if (form.get(criterion.id.toString())?.errors?.["maxlength"]) {
@@ -116,7 +116,7 @@
               size="big"
               [formControlName]="criterion.id"
               placeholder="Небольшой комментарий, если необходимо"
-              [maxLength]="50"
+              [maxLength]="commentMaxLength"
             ></app-textarea>
 
             @if (form.get(criterion.id.toString())?.errors?.["maxlength"]) {

@@ -32,7 +32,10 @@ import { noop, Subscription } from "rxjs";
 import { BooleanCriterionComponent } from "./components/boolean-criterion/boolean-criterion.component";
 import { RangeCriterionInputComponent } from "./components/range-criterion-input/range-criterion-input.component";
 import { ControlErrorPipe } from "@corelib";
-import { ProjectRatingCriterion } from "@domain/project/project-rating-criterion";
+import {
+  EVALUATION_COMMENT_MAX_LENGTH,
+  ProjectRatingCriterion,
+} from "@domain/project/project-rating-criterion";
 import { ErrorMessage } from "@core/lib/models/error/error-message";
 
 /** Оценка проекта по числовым, булевым и текстовым критериям через ControlValueAccessor. */
@@ -64,6 +67,7 @@ import { ErrorMessage } from "@core/lib/models/error/error-message";
 })
 export class ProjectRatingComponent implements OnDestroy, ControlValueAccessor, Validator {
   protected readonly releaseDesktop = injectReleaseLayout(ReleaseDesktopLayoutService).desktop;
+  protected readonly commentMaxLength = EVALUATION_COMMENT_MAX_LENGTH;
 
   @Input({ required: true })
   set criteria(val: ProjectRatingCriterion[]) {
@@ -113,8 +117,7 @@ export class ProjectRatingComponent implements OnDestroy, ControlValueAccessor, 
       new FormControl<number | null>(val === "" || val == null ? null : Number(val), [
         Validators.required,
       ]),
-    // Строковый критерий - без валидации (комментарии опциональны)
-    str: val => new FormControl<string>(<string>val, Validators.maxLength(50)),
+    str: val => new FormControl<string>(<string>val, Validators.maxLength(this.commentMaxLength)),
   };
 
   /** Сигнал для хранения подписок */
