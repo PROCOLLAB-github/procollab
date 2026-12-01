@@ -1,0 +1,177 @@
+<!-- @format -->
+<section class="experts" aria-labelledby="evaluation-experts-title">
+  <h2 class="text-heading-4" id="evaluation-experts-title">Эксперты</h2>
+  @if (error()) {
+    <p appAlert="error" role="alert">{{ error() }}</p>
+  }
+  @if (success()) {
+    <p appAlert="success" role="status">{{ success() }}</p>
+  }
+  @if (loading()) {
+    <p role="status">Загружаем экспертов и назначения…</p>
+  } @else if (workspace(); as data) {
+    <form class="experts__form" (submit)="$event.preventDefault(); invite()" novalidate>
+      <label for="evaluation-expert-email">Электронная почта эксперта</label>
+      <div class="experts__actions">
+        <input
+          id="evaluation-expert-email"
+          appField
+          type="email"
+          [formControl]="email"
+          autocomplete="off"
+        />
+        <button appButton="primary" type="submit" [disabled]="busy()">Пригласить эксперта</button>
+      </div>
+      @if (email.touched && email.invalid) {
+        <p role="alert">Укажите корректный адрес электронной почты.</p>
+      }
+    </form>
+    <ul class="experts__list" aria-label="Эксперты и приглашения">
+      @for (expert of data.experts; track expert.id) {
+        <li class="experts__row">
+          <div>
+            <strong>{{ expert.name || expert.email }}</strong>
+            @if (expert.name) {
+              <span class="experts__email">{{ expert.email }}</span>
+            }
+            <span>{{ statusLabels[expert.status] }}</span>
+            @if (expert.status === "joined") {
+              <span>Оценено {{ expert.completed ?? 0 }} из {{ expert.assigned ?? 0 }}</span>
+            } @else if (expert.deliveryStatus === "failed") {
+              <span>Не удалось отправить письмо</span>
+            }
+          </div>
+          @if (expert.invitationId; as invitationId) {
+            <div class="experts__actions">
+              @if (expert.status === "pending" || expert.status === "expired") {
+                <button
+                  appButton="secondary"
+                  type="button"
+                  [disabled]="busy()"
+                  [attr.aria-label]="'Отправить приглашение повторно: ' + expert.email"
+                  (click)="invitationAction(invitationId, 'resend')"
+                >
+                  Отправить повторно
+                </button>
+              }
+              @if (expert.status === "pending") {
+                <button
+                  appButton="secondary"
+                  type="button"
+                  [disabled]="busy()"
+                  [attr.aria-label]="'Отозвать приглашение: ' + expert.email"
+                  (click)="invitationAction(invitationId, 'revoke')"
+                >
+                  Отозвать
+                </button>
+              }
+            </div>
+          }
+        </li>
+      } @empty {
+        <li>Экспертов и приглашений пока нет.</li>
+      }
+    </ul>
+
+    <h2 class="text-heading-4">Назначения</h2>
+    <p>
+      Нужное число оценок получено у {{ data.readyProjects }} из
+      {{ data.submittedProjects }} проектов.
+    </p>
+    @if (data.projects?.length) {
+      <div class="experts__form">
+        <label for="evaluation-assignment-project">Проект</label>
+        <select
+          class="ui-field"
+          id="evaluation-assignment-project"
+          #projects
+          [disabled]="busy()"
+          [value]="selectedProjectId() ?? ''"
+          (change)="selectProject(+projects.value || null)"
+        >
+          <option value="">Выберите проект</option>
+          @for (project of data.projects; track project.id) {
+            <option [value]="project.id">
+              {{ project.name }}{{ project.caseName ? " · " + project.caseName : "" }}
+            </option>
+          }
+        </select>
+      </div>
+      @if (selectedProject(); as project) {
+        <fieldset class="experts__choices" [disabled]="busy() || stale()">
+          <legend>Эксперты проекта</legend>
+          @for (expert of eligibleExperts(); track expert.id) {
+            @let ownTeam =
+              project.teamUserIds.includes(expert.userId ?? 0) ||
+              project.leaderId === expert.userId;
+            @let outsideCase =
+              expert.allCases === false && !expert.caseNames?.includes(project.caseName);
+            @let assigned = isAssigned(expert.id);
+            @let protectedAssignment = isProtected(expert.id);
+            <label>
+              <input
+                appChoice
+                type="checkbox"
+                [checked]="expertIds().has(expert.id)"
+                [disabled]="protectedAssignment || (!assigned && (ownTeam || outsideCase))"
+                (change)="toggleExpert(expert.id)"
+              />
+              {{ expert.name || expert.email }}
+              @if (ownTeam) {
+                <span>· В команде проекта</span>
+              }
+              @if (outsideCase) {
+                <span>· Другой кейс</span>
+              }
+              @if (protectedAssignment) {
+                <span>· Оценка сохранена</span>
+              }
+            </label>
+          } @empty {
+            <p>Назначить можно экспертов, принявших приглашение.</p>
+          }
+          @for (expert of historicalExperts(); track expert.expertId) {
+            <label>
+              <input
+                appChoice
+                type="checkbox"
+                [checked]="expertIds().has(expert.expertId)"
+                [disabled]="expert.protected"
+                (change)="toggleExpert(expert.expertId)"
+              />
+              {{ expert.name || expert.email }} · Недоступен для новых назначений
+              @if (expert.protected) {
+                <span>· Оценка сохранена</span>
+              }
+            </label>
+          }
+        </fieldset>
+        <div class="experts__actions">
+          <button
+            appButton="primary"
+            type="button"
+            [disabled]="busy() || stale() || !addIds().length"
+            (click)="save('add')"
+          >
+            Добавить к назначениям
+          </button>
+          <button
+            appButton="secondary"
+            type="button"
+            [disabled]="busy() || stale() || !changed()"
+            (click)="save('replace')"
+          >
+            Сохранить выбранные назначения
+          </button>
+        </div>
+      }
+    } @else {
+      <p>Пока нет проектов для назначения экспертов.</p>
+    }
+    @if (stale()) {
+      <button appButton="secondary" type="button" (click)="reload()">Обновить список</button>
+    }
+  } @else {
+    <button appButton="secondary" type="button" (click)="reload()">Повторить загрузку</button>
+  }
+</section>

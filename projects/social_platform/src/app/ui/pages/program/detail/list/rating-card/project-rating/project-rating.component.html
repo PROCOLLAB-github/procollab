@@ -8,10 +8,25 @@
           <div class="rating__field">
             <app-range-criterion-input
               class="rating__input"
-              [max]="criterion.maxValue!"
+              [min]="criterion.minValue"
+              [max]="criterion.maxValue"
               [formControlName]="criterion.id"
               [disabled]="disabled"
             ></app-range-criterion-input>
+            <label class="text-body-10">{{ criterion.name }}</label>
+          </div>
+        }
+        @if (criterion.type === "float") {
+          <div class="rating__field">
+            <input
+              type="number"
+              step="any"
+              class="rating__input"
+              [attr.aria-label]="criterion.name"
+              [attr.min]="criterion.minValue"
+              [attr.max]="criterion.maxValue"
+              [formControlName]="criterion.id"
+            />
             <label class="text-body-10">{{ criterion.name }}</label>
           </div>
         }
@@ -35,7 +50,7 @@
               size="big"
               [formControlName]="criterion.id"
               placeholder="Небольшой комментарий, если необходимо"
-              [maxLength]="50"
+              [maxLength]="commentMaxLength"
             ></app-textarea>
 
             @if (form.get(criterion.id.toString())?.errors?.["maxlength"]) {
@@ -59,10 +74,25 @@
           <div class="rating__field">
             <app-range-criterion-input
               class="rating__input"
-              [max]="criterion.maxValue!"
+              [min]="criterion.minValue"
+              [max]="criterion.maxValue"
               [formControlName]="criterion.id"
               [disabled]="disabled"
             ></app-range-criterion-input>
+            <label class="text-body-10">{{ criterion.name }}</label>
+          </div>
+        }
+        @if (criterion.type === "float") {
+          <div class="rating__field">
+            <input
+              type="number"
+              step="any"
+              class="rating__input"
+              [attr.aria-label]="criterion.name"
+              [attr.min]="criterion.minValue"
+              [attr.max]="criterion.maxValue"
+              [formControlName]="criterion.id"
+            />
             <label class="text-body-10">{{ criterion.name }}</label>
           </div>
         }
@@ -86,7 +116,7 @@
               size="big"
               [formControlName]="criterion.id"
               placeholder="Небольшой комментарий, если необходимо"
-              [maxLength]="50"
+              [maxLength]="commentMaxLength"
             ></app-textarea>
 
             @if (form.get(criterion.id.toString())?.errors?.["maxlength"]) {

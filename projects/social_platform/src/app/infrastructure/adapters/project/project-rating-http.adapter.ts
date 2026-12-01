@@ -30,7 +30,14 @@ export class ProjectRatingHttpAdapter {
     return this.apiService.post(url, { filters });
   }
 
-  rate(projectId: number, scores: ProjectRatingCriterionOutput[]): Observable<void> {
-    return this.apiService.post(`${this.RATE_PROJECT_URL}/rate/${projectId}`, scores);
+  rate(
+    projectId: number,
+    scores: ProjectRatingCriterionOutput[],
+    revision?: string,
+  ): Observable<void> {
+    return this.apiService.post(
+      `${this.RATE_PROJECT_URL}/rate/${projectId}`,
+      revision ? { expected_revision: revision, scores } : scores,
+    );
   }
 }

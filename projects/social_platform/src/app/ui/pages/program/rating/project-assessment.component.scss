@@ -1,0 +1,42 @@
+/** @format */
+.project-assessment {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+  padding: clamp(16px, 3vw, 32px);
+  overflow-wrap: anywhere;
+}
+
+.project-assessment__section {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+
+  > button {
+    justify-self: start;
+  }
+}
+
+.project-assessment__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.project-assessment__description,
+.project-assessment__fields dd {
+  white-space: pre-wrap;
+}
+
+.project-assessment__fields {
+  display: grid;
+  gap: 4px;
+
+  dt {
+    font-weight: 600;
+  }
+
+  dd {
+    margin: 0 0 8px;
+  }
+}

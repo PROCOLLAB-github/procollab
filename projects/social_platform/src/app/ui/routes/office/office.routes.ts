@@ -34,6 +34,13 @@ export const OFFICE_ROUTES: Routes = [
         loadChildren: () => import("../projects/projects.routes").then(c => c.PROJECTS_ROUTES),
       },
       {
+        path: "evaluation",
+        loadComponent: () =>
+          import("@ui/pages/evaluation/programs/evaluation-programs.component").then(
+            c => c.EvaluationProgramsComponent,
+          ),
+      },
+      {
         path: "program",
         loadChildren: () => import("../program/program.routes").then(c => c.PROGRAM_ROUTES),
       },

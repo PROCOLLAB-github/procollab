@@ -27,8 +27,14 @@ export class ProjectRatingRepository implements ProjectRatingRepositoryPort {
     return this.projectRatingAdapter.postFilters(programId, filters, params);
   }
 
-  rate(projectId: number, scores: ProjectRatingCriterionOutput[]): Observable<void> {
-    return this.projectRatingAdapter.rate(projectId, scores);
+  rate(
+    projectId: number,
+    scores: ProjectRatingCriterionOutput[],
+    revision?: string,
+  ): Observable<void> {
+    return revision
+      ? this.projectRatingAdapter.rate(projectId, scores, revision)
+      : this.projectRatingAdapter.rate(projectId, scores);
   }
 
   /*
@@ -53,7 +59,7 @@ export class ProjectRatingRepository implements ProjectRatingRepositoryPort {
       }
 
       // оценки с числовым значением из инпута приходят строкой, их нужно привести к number
-      if (criterion.type === "int") {
+      if (criterion.type === "int" || criterion.type === "float") {
         value = Number(value);
       }
 

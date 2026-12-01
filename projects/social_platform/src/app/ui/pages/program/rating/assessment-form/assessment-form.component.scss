@@ -1,0 +1,38 @@
+/** @format */
+.rating {
+  display: grid;
+  gap: 20px;
+}
+
+.rating__criterion {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  h3,
+  p {
+    margin: 0;
+  }
+
+  h3 {
+    font-size: 16px;
+  }
+
+  input {
+    width: min(100%, 12rem);
+  }
+
+  textarea {
+    resize: vertical;
+  }
+}
+
+.rating__boolean {
+  display: flex;
+  gap: 8px;
+}
+
+.rating__error {
+  color: var(--red-dark);
+}

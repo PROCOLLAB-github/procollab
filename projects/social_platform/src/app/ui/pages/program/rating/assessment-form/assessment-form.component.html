@@ -1,0 +1,70 @@
+<!-- @format -->
+<div class="rating" [formGroup]="form()">
+  @for (criterion of criteria(); track criterion.id) {
+    <section class="rating__criterion" [attr.data-criterion]="criterion.id">
+      <h3>{{ criterion.name }}</h3>
+      @if (criterion.description) {
+        <p>{{ criterion.description }}</p>
+      }
+      @if (criterion.type === "int" || criterion.type === "float") {
+        <input
+          appField
+          type="number"
+          [attr.aria-label]="criterion.name"
+          [attr.min]="criterion.minValue"
+          [attr.max]="criterion.maxValue"
+          [attr.step]="criterion.type === 'int' ? 1 : 'any'"
+          [formControlName]="criterion.id"
+        />
+        <p>
+          {{ criterion.type === "int" ? "Целые баллы" : "Дробные баллы" }} ·
+          {{ criterion.minValue === null ? "без минимума" : "от " + criterion.minValue
+          }}{{ criterion.maxValue === null ? ", без максимума" : " до " + criterion.maxValue }}
+        </p>
+      } @else if (criterion.type === "bool") {
+        <div class="rating__boolean" role="group" [attr.aria-label]="criterion.name">
+          <button
+            type="button"
+            [appButton]="control(criterion.id).value === true ? 'primary' : 'secondary'"
+            [attr.aria-pressed]="control(criterion.id).value === true"
+            [disabled]="disabled()"
+            (click)="chooseBoolean(criterion.id, true)"
+          >
+            Да
+          </button>
+          <button
+            type="button"
+            [appButton]="control(criterion.id).value === false ? 'primary' : 'secondary'"
+            [attr.aria-pressed]="control(criterion.id).value === false"
+            [disabled]="disabled()"
+            (click)="chooseBoolean(criterion.id, false)"
+          >
+            Нет
+          </button>
+        </div>
+      } @else {
+        <textarea
+          appField
+          [attr.aria-label]="criterion.name"
+          [formControlName]="criterion.id"
+          [maxlength]="commentMaxLength"
+          rows="4"
+        ></textarea>
+        <p>Необязательно · до {{ commentMaxLength }} символов</p>
+      }
+      @if (control(criterion.id).invalid && control(criterion.id).touched) {
+        <p class="rating__error" role="alert">
+          {{
+            criterion.type === "bool"
+              ? "Выберите «Да» или «Нет»."
+              : criterion.type === "str"
+                ? "Не больше 1000 символов."
+                : "Введите баллы в допустимом диапазоне."
+          }}
+        </p>
+      }
+    </section>
+  } @empty {
+    <p>Организатор ещё не настроил критерии.</p>
+  }
+</div>

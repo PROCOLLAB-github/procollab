@@ -32,7 +32,10 @@ import { noop, Subscription } from "rxjs";
 import { BooleanCriterionComponent } from "./components/boolean-criterion/boolean-criterion.component";
 import { RangeCriterionInputComponent } from "./components/range-criterion-input/range-criterion-input.component";
 import { ControlErrorPipe } from "@corelib";
-import { ProjectRatingCriterion } from "@domain/project/project-rating-criterion";
+import {
+  EVALUATION_COMMENT_MAX_LENGTH,
+  ProjectRatingCriterion,
+} from "@domain/project/project-rating-criterion";
 import { ErrorMessage } from "@core/lib/models/error/error-message";
 
 /** Оценка проекта по числовым, булевым и текстовым критериям через ControlValueAccessor. */
@@ -64,6 +67,7 @@ import { ErrorMessage } from "@core/lib/models/error/error-message";
 })
 export class ProjectRatingComponent implements OnDestroy, ControlValueAccessor, Validator {
   protected readonly releaseDesktop = injectReleaseLayout(ReleaseDesktopLayoutService).desktop;
+  protected readonly commentMaxLength = EVALUATION_COMMENT_MAX_LENGTH;
 
   @Input({ required: true })
   set criteria(val: ProjectRatingCriterion[]) {
@@ -108,9 +112,12 @@ export class ProjectRatingComponent implements OnDestroy, ControlValueAccessor, 
     // Числовой критерий - обязательное поле
     int: val => new FormControl<number>(<number>val, [Validators.required]),
     // Булевый критерий - преобразование строки в boolean
-    bool: val => new FormControl<boolean>(val ? JSON.parse((val as string).toLowerCase()) : false),
-    // Строковый критерий - без валидации (комментарии опциональны)
-    str: val => new FormControl<string>(<string>val, Validators.maxLength(50)),
+    bool: val => new FormControl<boolean>(String(val).toLowerCase() === "true"),
+    float: val =>
+      new FormControl<number | null>(val === "" || val == null ? null : Number(val), [
+        Validators.required,
+      ]),
+    str: val => new FormControl<string>(<string>val, Validators.maxLength(this.commentMaxLength)),
   };
 
   /** Сигнал для хранения подписок */
@@ -162,7 +169,12 @@ export class ProjectRatingComponent implements OnDestroy, ControlValueAccessor, 
 
     criteria.forEach(criterion => {
       const controlCreator = this.controlCreators[criterion.type];
-      formGroupControls[criterion.id] = controlCreator(criterion.value);
+      const control = controlCreator(criterion.value);
+      if (criterion.type === "int" || criterion.type === "float") {
+        if (criterion.minValue != null) control.addValidators(Validators.min(criterion.minValue));
+        if (criterion.maxValue != null) control.addValidators(Validators.max(criterion.maxValue));
+      }
+      formGroupControls[criterion.id] = control;
     });
 
     this.form = new FormGroup(formGroupControls);

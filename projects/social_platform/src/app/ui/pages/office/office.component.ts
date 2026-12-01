@@ -3,7 +3,14 @@
 import { inject as injectReleaseLayout } from "@angular/core";
 import { DesktopLayoutService as ReleaseDesktopLayoutService } from "../../../../../../ui/src/lib/services/desktop-layout.service";
 
-import { Component, OnInit, signal, inject, ChangeDetectionStrategy } from "@angular/core";
+import {
+  Component,
+  OnInit,
+  computed,
+  signal,
+  inject,
+  ChangeDetectionStrategy,
+} from "@angular/core";
 import { RouterLink, RouterOutlet } from "@angular/router";
 import { ProgramSidebarCardComponent } from "./program-sidebar-card/program-sidebar-card.component";
 import { ButtonComponent } from "@ui/primitives";
@@ -80,7 +87,12 @@ export class OfficeComponent implements OnInit {
 
   protected readonly programs = this.programShellInfoService.actualPrograms;
 
-  protected readonly navItems = this.officeUIInfoService.navItems;
+  protected readonly navItems = computed(() => {
+    const items = this.officeUIInfoService.navItems();
+    return this.profile()?.relations?.hasEvaluationAccess
+      ? [...items, { name: "Оценивание", icon: "program", link: "evaluation" }]
+      : items;
+  });
   protected readonly AppRoutes = AppRoutes;
 
   protected currentYear = signal(new Date().getFullYear());

@@ -18,10 +18,14 @@ export class RateProjectUseCase {
     projectId: number,
     criteria: ProjectRatingCriterion[],
     outputVals: Record<string, string | number | boolean>,
+    revision?: string,
   ): Observable<Result<void, { kind: "rate_project_error"; cause?: unknown }>> {
     const dto = this.projectRatingRepositoryPort.formValuesToDTO(criteria, outputVals);
 
-    return this.projectRatingRepositoryPort.rate(projectId, dto).pipe(
+    const request = revision
+      ? this.projectRatingRepositoryPort.rate(projectId, dto, revision)
+      : this.projectRatingRepositoryPort.rate(projectId, dto);
+    return request.pipe(
       tap(() =>
         this.events.emit({ type: "ProgramWidgetChanged", payload: {}, occurredAt: new Date() }),
       ),
