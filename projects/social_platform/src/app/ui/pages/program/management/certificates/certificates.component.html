@@ -1,0 +1,991 @@
+<!-- @format -->
+<header class="certificates__heading">
+  <h2>Сертификаты</h2>
+  <a appButton="text" [routerLink]="participantsRoute()">К участникам</a>
+</header>
+<nav class="certificates__steps" aria-label="Настройка сертификатов">
+  @for (label of steps; track label; let index = $index) {
+    <button
+      type="button"
+      [attr.data-program-guide]="'certificate-tab-' + (index + 1)"
+      [appButton]="step() === index + 1 ? 'primary' : 'secondary'"
+      [attr.aria-current]="step() === index + 1 ? 'step' : null"
+      (click)="setStep(index + 1)"
+    >
+      {{ label }}
+    </button>
+  }
+</nav>
+@if (error() && !confirmOpen() && !selectionAction()) {
+  <div class="certificates__notice" appAlert="error" role="alert">
+    {{ error() }}
+    <button type="button" appButton="secondary" [disabled]="busy()" (click)="reload()">
+      Обновить
+    </button>
+  </div>
+}
+@if (loading()) {
+  <section class="certificates__card" aria-busy="true">Загружаем настройки сертификатов…</section>
+} @else if (draft(); as d) {
+  @if (step() === 1) {
+    <fieldset
+      class="certificates__template"
+      [disabled]="busy()"
+      [attr.aria-busy]="busy()"
+      (keydown)="editorKeydown($event)"
+    >
+      <app-certificate-canvas
+        [draft]="d"
+        [uploadedFonts]="fontOptions()"
+        [fontRevision]="fontRevision()"
+        (uploadFont)="uploadTypeface($event)"
+        [programName]="programName()"
+        [background]="backgroundUrl()"
+        [signature]="signatureUrl()"
+        [signatureRatio]="signatureRatio()"
+        [selected]="selected()"
+        (selectedChange)="selected.set($event)"
+        [longName]="longName()"
+        (longNameChange)="longName.set($event)"
+        [preview]="editorPreview()"
+        [settings]="editorSettings"
+        [disabled]="busy()"
+        (interactionStart)="remember()"
+        (layoutChange)="patch({ layout: $event }, false)"
+        (removeElement)="hideElement($event)"
+      >
+        <header
+          canvas-header
+          class="certificates__canvas-heading"
+          data-program-guide="certificate-template"
+        >
+          <h3>Шаблон сертификата</h3>
+          <div class="certificates__canvas-actions" role="group" aria-label="Действия с шаблоном">
+            <button
+              type="button"
+              appButton="icon"
+              aria-label="Отменить действие"
+              title="Отменить действие"
+              [disabled]="busy() || !undoStack().length"
+              (click)="undo()"
+            >
+              <i appIcon icon="reply" appSquare="18" aria-hidden="true"></i>
+            </button>
+            <button
+              type="button"
+              appButton="icon"
+              aria-label="Повторить действие"
+              title="Повторить действие"
+              [disabled]="busy() || !redoStack().length"
+              (click)="redo()"
+            >
+              <i
+                class="certificates__redo-icon"
+                appIcon
+                icon="reply"
+                appSquare="18"
+                aria-hidden="true"
+              ></i>
+            </button>
+            <button
+              type="button"
+              appButton="icon"
+              class="certificates__download"
+              aria-label="Скачать пробный PDF"
+              title="Скачать пробный PDF"
+              [disabled]="busy()"
+              (click)="preview()"
+            >
+              <i appIcon icon="download" appSquare="18" aria-hidden="true"></i>
+            </button>
+          </div>
+          <p class="certificates__muted">{{ formatLabel() }}</p>
+        </header>
+        <label canvas-preview class="certificates__check">
+          <input
+            type="checkbox"
+            appChoice
+            [checked]="editorPreview()"
+            (change)="editorPreview.set($any($event.target).checked)"
+          />
+          Предпросмотр
+        </label>
+        <button
+          canvas-expand
+          type="button"
+          appButton="secondary"
+          class="certificates__expand"
+          aria-label="Развернуть предпросмотр сертификата"
+          (click)="editorOpen.set(true)"
+        >
+          Развернуть
+        </button>
+      </app-certificate-canvas>
+    </fieldset>
+  }
+  <ng-template #editorSettings let-textControls>
+    <aside class="certificates__sidebar" aria-label="Настройки шаблона">
+      <div class="certificates__card certificates__settings">
+        <section class="certificates__format-settings">
+          <h4 id="certificate-orientation">Ориентация</h4>
+          <div
+            class="certificates__orientation"
+            role="group"
+            aria-labelledby="certificate-orientation"
+          >
+            <button
+              type="button"
+              [appButton]="d.orientation === 'portrait' ? 'primary' : 'secondary'"
+              [attr.aria-pressed]="d.orientation === 'portrait'"
+              (click)="setOrientation('portrait')"
+            >
+              Вертикальная
+            </button>
+            <button
+              type="button"
+              [appButton]="d.orientation === 'landscape' ? 'primary' : 'secondary'"
+              [attr.aria-pressed]="d.orientation === 'landscape'"
+              (click)="setOrientation('landscape')"
+            >
+              Альбомная
+            </button>
+          </div>
+        </section>
+        <section>
+          <h4>Фон</h4>
+          @if (assets().background; as background) {
+            <p class="certificates__filename">{{ background.name }}</p>
+          }
+          <input
+            #backgroundFile
+            type="file"
+            accept="image/png,image/jpeg"
+            hidden
+            (change)="upload($event, 'background')"
+          />
+          <div class="certificates__actions">
+            <button
+              type="button"
+              appButton="secondary"
+              aria-describedby="certificate-background-types"
+              (click)="backgroundFile.click()"
+            >
+              {{ assets().background ? "Заменить фон" : "Загрузить фон" }}
+            </button>
+            @if (assets().background) {
+              <button type="button" appButton="text" (click)="remove('background')">Убрать</button>
+            }
+          </div>
+          <p id="certificate-background-types" class="certificates__muted">PNG или JPG до 10 МБ</p>
+        </section>
+        <section class="certificates__layers-section">
+          <div class="certificates__row">
+            <h4>Элементы</h4>
+            @if (visibleElements().length > 1) {
+              <button type="button" appButton="text" (click)="onlyName()">Только имя</button>
+            }
+          </div>
+          <div class="certificates__layers" aria-label="Элементы сертификата">
+            @for (key of visibleElements(); track key) {
+              <div
+                class="certificates__layer"
+                [class.certificates__layer--selected]="selected() === key"
+              >
+                <button
+                  type="button"
+                  class="certificates__layer-select"
+                  [attr.aria-pressed]="selected() === key"
+                  [attr.aria-label]="'Выбрать: ' + elementLabels[key]"
+                  (click)="selected.set(key)"
+                >
+                  {{ elementLabels[key] }}
+                </button>
+                @if (key === "name") {
+                  <span class="certificates__required" title="Обязательный элемент"
+                    ><img src="/assets/icons/svg/lock.svg" alt="" /><span class="sr-only"
+                      >Обязательный элемент</span
+                    ></span
+                  >
+                } @else {
+                  <button
+                    type="button"
+                    appButton="icon"
+                    [attr.aria-label]="'Удалить: ' + elementLabels[key]"
+                    (click)="hideElement(key)"
+                  >
+                    <img src="/assets/icons/svg/basket.svg" alt="" />
+                  </button>
+                }
+              </div>
+            }
+          </div>
+          <details #elementMenu class="certificates__add">
+            <summary class="ui-button ui-button--secondary">Добавить элемент</summary>
+            <div>
+              @for (key of hiddenElements(); track key) {
+                <button type="button" (click)="addElement(key); elementMenu.open = false">
+                  {{ elementLabels[key] }}
+                </button>
+              } @empty {
+                <p class="certificates__muted">Все элементы уже добавлены.</p>
+              }
+            </div>
+          </details>
+        </section>
+      </div>
+      <section
+        class="certificates__card certificates__element-settings"
+        aria-labelledby="certificate-element-settings"
+      >
+        <div class="certificates__element-heading">
+          <h4 id="certificate-element-settings">Настройки элемента</h4>
+          <details class="certificates__element-help">
+            <summary
+              class="ui-button ui-button--icon"
+              aria-label="Как выбрать элемент"
+              title="Как выбрать элемент"
+            >
+              <i appIcon icon="hint" appSquare="16" aria-hidden="true"></i>
+            </summary>
+            <p class="certificates__muted">
+              Выберите элемент в списке выше или на листе, чтобы настроить его.
+            </p>
+          </details>
+        </div>
+        <p class="certificates__element-name">{{ elementLabels[selected()] }}</p>
+        @if (selected() === "title") {
+          <label class="certificates__field">
+            <span>Текст заголовка</span>
+            <input
+              appField
+              type="text"
+              maxlength="250"
+              [ngModel]="d.title ?? defaultTitle"
+              [disabled]="editorPreview()"
+              (ngModelChange)="patch({ title: $event })"
+            />
+          </label>
+        }
+        @if (selected() === "director") {
+          <label class="certificates__field"
+            ><span>Имя директора</span
+            ><input
+              appField
+              maxlength="250"
+              [ngModel]="d.director"
+              (ngModelChange)="patch({ director: $event })"
+          /></label>
+        }
+        @if (selected() === "position") {
+          <label class="certificates__field"
+            ><span>Должность</span
+            ><input
+              appField
+              maxlength="250"
+              [ngModel]="d.position"
+              (ngModelChange)="patch({ position: $event })"
+          /></label>
+        }
+        @if (selected() === "signature") {
+          <p class="certificates__filename">
+            {{ assets().signature?.name || "Загрузите прозрачный PNG" }}
+          </p>
+          <input
+            #signatureFile
+            type="file"
+            accept="image/png"
+            hidden
+            (change)="upload($event, 'signature')"
+          />
+          <button type="button" appButton="secondary" (click)="signatureFile.click()">
+            {{ assets().signature ? "Заменить подпись" : "Загрузить подпись" }}
+          </button>
+          <p class="certificates__muted">
+            Перетащите подпись и потяните за угол. Пропорции сохраняются.
+          </p>
+        }
+        <ng-container [ngTemplateOutlet]="textControls" />
+      </section>
+    </aside>
+  </ng-template>
+  @if (step() === 2) {
+    @let counts = eligibleCounts();
+    <fieldset class="certificates__issuance" [disabled]="busy()">
+      <div class="certificates__card certificates__rules">
+        <section aria-labelledby="certificate-audience" data-program-guide="certificate-audience">
+          <h3 id="certificate-audience">Кому выдать</h3>
+          <div
+            class="certificates__options"
+            role="radiogroup"
+            aria-labelledby="certificate-audience"
+          >
+            <label class="certificates__option">
+              <input
+                type="radio"
+                appChoice
+                name="audience"
+                value="all"
+                [ngModel]="d.audience"
+                (ngModelChange)="patch({ audience: $event })"
+              />
+              <span
+                >Всем зарегистрированным
+                <small>{{ counts.all }} {{ counts.all | pluralize: participantForms }}</small>
+              </span>
+            </label>
+            <label class="certificates__option">
+              <input
+                type="radio"
+                appChoice
+                name="audience"
+                value="submitted"
+                [ngModel]="d.audience"
+                (ngModelChange)="patch({ audience: $event })"
+              />
+              <span
+                >Только сдавшим решение
+                <small
+                  >{{ counts.submitted }}
+                  {{ counts.submitted | pluralize: participantForms }}</small
+                >
+              </span>
+            </label>
+          </div>
+        </section>
+        <section aria-labelledby="certificate-timing" data-program-guide="certificate-timing">
+          <h3 id="certificate-timing">Когда выдать</h3>
+          <div class="certificates__options" role="radiogroup" aria-labelledby="certificate-timing">
+            <label class="certificates__option">
+              <input
+                type="radio"
+                appChoice
+                name="timing"
+                value="manual"
+                [ngModel]="d.timing"
+                (ngModelChange)="patch({ timing: $event })"
+              />
+              <span
+                >По кнопке «Выдать сертификаты»<small
+                  >После подтверждения начнется подготовка PDF.</small
+                ></span
+              >
+            </label>
+            <label class="certificates__option">
+              <input
+                type="radio"
+                appChoice
+                name="timing"
+                value="scheduled"
+                [ngModel]="d.timing"
+                (ngModelChange)="patch({ timing: $event })"
+              />
+              <span>По расписанию<small>После окончания программы</small></span>
+            </label>
+          </div>
+          @if (d.timing === "scheduled") {
+            <label class="certificates__field certificates__date">
+              Дата и время запуска (МСК)
+              <input
+                appField
+                type="datetime-local"
+                [attr.aria-invalid]="scheduleProblem() ? 'true' : null"
+                [attr.aria-describedby]="
+                  scheduleProblem()
+                    ? 'certificate-schedule-help certificate-schedule-error'
+                    : 'certificate-schedule-help'
+                "
+                [ngModel]="scheduleInput()"
+                (ngModelChange)="schedule($event)"
+              />
+              <small id="certificate-schedule-help">Не ранее даты окончания программы.</small>
+              @if (scheduleProblem()) {
+                <span id="certificate-schedule-error" class="certificates__error">{{
+                  scheduleProblem()
+                }}</span>
+              }
+            </label>
+          }
+        </section>
+        <section aria-labelledby="certificate-channel" data-program-guide="certificate-channel">
+          <h3 id="certificate-channel">Где участник получит сертификат</h3>
+          <div
+            class="certificates__options"
+            role="radiogroup"
+            aria-labelledby="certificate-channel"
+          >
+            <label class="certificates__option">
+              <input
+                type="radio"
+                appChoice
+                name="delivery"
+                [value]="false"
+                [ngModel]="d.sendEmail"
+                (ngModelChange)="patch({ sendEmail: $event })"
+              />
+              <span
+                >На странице программы<small
+                  >Участник скачает PDF в блоке «Ваш сертификат готов».</small
+                ></span
+              >
+            </label>
+            <label class="certificates__option">
+              <input
+                type="radio"
+                appChoice
+                name="delivery"
+                [value]="true"
+                [ngModel]="d.sendEmail"
+                (ngModelChange)="patch({ sendEmail: $event })"
+              />
+              <span
+                >На странице программы и по почте<small
+                  >Участник также получит письмо со ссылкой на PDF.</small
+                ></span
+              >
+            </label>
+          </div>
+          @if (d.sendEmail) {
+            <label class="certificates__field">
+              Тема письма
+              <input
+                appField
+                maxlength="200"
+                [ngModel]="d.subject"
+                (ngModelChange)="patch({ subject: $event })"
+              />
+            </label>
+            <label class="certificates__field">
+              Текст письма
+              <textarea
+                appField
+                rows="5"
+                maxlength="5000"
+                [ngModel]="d.message"
+                (ngModelChange)="patch({ message: $event })"
+              ></textarea>
+            </label>
+            <p class="certificates__muted">Подстановки {{ placeholders }}</p>
+            <button
+              type="button"
+              appButton="secondary"
+              class="certificates__test"
+              aria-label="Отправить пробное письмо себе"
+              [disabled]="busy()"
+              (click)="test()"
+            >
+              Пробное письмо себе
+            </button>
+          }
+        </section>
+      </div>
+      <aside class="certificates__card certificates__launch">
+        <h3>Получат сертификат</h3>
+        <p class="certificates__recipient-count">
+          {{ recipients() }} {{ recipients() | pluralize: participantForms }}
+        </p>
+        <p class="certificates__muted">
+          {{ d.sendEmail ? "На странице программы и по почте" : "На странице программы" }}
+        </p>
+        <button
+          type="button"
+          appButton="primary"
+          [disabled]="busy() || (!snapshot()?.batch?.active && !!launchProblem())"
+          (click)="prepareLaunch()"
+        >
+          {{
+            snapshot()?.batch?.active
+              ? "Открыть журнал"
+              : d.timing === "scheduled"
+                ? "Запланировать выдачу"
+                : "Выдать сертификаты"
+          }}
+        </button>
+        @if (snapshot()?.batch?.active) {
+          <p class="certificates__muted">Статусы выдачи видны в журнале.</p>
+        } @else if (launchProblem(); as problem) {
+          <p class="certificates__launch-problem" role="status">{{ problem }}</p>
+        }
+      </aside>
+    </fieldset>
+  }
+  @if (step() === 3) {
+    <section class="certificates__card">
+      <div
+        class="certificates__metrics"
+        data-program-guide="certificate-journal"
+        aria-live="polite"
+      >
+        <div>
+          <strong>{{ journal()?.summary?.ready ?? 0 }}</strong
+          ><span>PDF готовы</span>
+        </div>
+        <div>
+          <strong>{{ journal()?.summary?.sent ?? 0 }}</strong
+          ><span>Письма отправлены</span>
+        </div>
+        <div>
+          <strong>{{ journal()?.summary?.pdfFailed ?? "—" }}</strong
+          ><span>Ошибки PDF</span>
+        </div>
+        <div>
+          <strong>{{ journal()?.summary?.emailFailed ?? "—" }}</strong
+          ><span>Ошибки писем</span>
+        </div>
+      </div>
+      @if (snapshot()?.batch; as batch) {
+        <div class="certificates__queue">
+          <p>
+            {{ batch.active ? "Автовыдача работает" : "Автовыдача приостановлена" }} · запуск
+            {{ batch.issueAt | date: "dd.MM.yyyy, HH:mm" : "+0300" }} (МСК)
+          </p>
+          <button type="button" appButton="secondary" [disabled]="busy()" (click)="queue()">
+            {{ batch.active ? "Приостановить" : "Возобновить" }}
+          </button>
+        </div>
+      }
+      <div class="certificates__toolbar">
+        <label class="certificates__search">
+          <span class="sr-only">Поиск по имени или почте</span>
+          <i
+            class="certificates__search-icon"
+            appIcon
+            icon="search"
+            appSquare="16"
+            aria-hidden="true"
+          ></i>
+          <input
+            appField
+            type="search"
+            placeholder="Поиск"
+            [ngModel]="search()"
+            (ngModelChange)="searchChanged($event)"
+          />
+        </label>
+        <button
+          type="button"
+          appButton="icon"
+          class="certificates__download"
+          aria-label="Скачать архив по фильтру"
+          title="Скачать архив по фильтру"
+          [disabled]="busy() || journalLoading() || !journal()?.summary?.ready"
+          (click)="archive(false)"
+        >
+          <i appIcon icon="download" appSquare="18" aria-hidden="true"></i>
+        </button>
+      </div>
+      <div class="certificates__filters" role="group" aria-label="Фильтр сертификатов">
+        <button
+          type="button"
+          [appButton]="filter() === 'all' ? 'primary' : 'secondary'"
+          [attr.aria-pressed]="filter() === 'all'"
+          (click)="setFilter('all')"
+        >
+          Все
+        </button>
+        <button
+          type="button"
+          [appButton]="attentionFilter() ? 'primary' : 'secondary'"
+          [attr.aria-pressed]="attentionFilter()"
+          (click)="setFilter('attention')"
+        >
+          Требуют внимания
+        </button>
+        <button
+          type="button"
+          [appButton]="filter() === 'unsent' ? 'primary' : 'secondary'"
+          [attr.aria-pressed]="filter() === 'unsent'"
+          (click)="setFilter('unsent')"
+        >
+          Не отправлено
+        </button>
+        <button
+          type="button"
+          [appButton]="filter() === 'sent' ? 'primary' : 'secondary'"
+          [attr.aria-pressed]="filter() === 'sent'"
+          (click)="setFilter('sent')"
+        >
+          Отправлено
+        </button>
+      </div>
+      @if (attentionFilter()) {
+        <div
+          class="certificates__filters certificates__filters--types"
+          role="group"
+          aria-label="Тип ошибки"
+        >
+          <button
+            type="button"
+            [appButton]="
+              filter() === 'attention' || filter() === 'failed' ? 'primary' : 'secondary'
+            "
+            [attr.aria-pressed]="filter() === 'attention' || filter() === 'failed'"
+            (click)="setFilter('attention')"
+          >
+            Все ошибки
+          </button>
+          <button
+            type="button"
+            [appButton]="filter() === 'pdf_failed' ? 'primary' : 'secondary'"
+            [attr.aria-pressed]="filter() === 'pdf_failed'"
+            (click)="setFilter('pdf_failed')"
+          >
+            Ошибки PDF
+          </button>
+          <button
+            type="button"
+            [appButton]="filter() === 'email_failed' ? 'primary' : 'secondary'"
+            [attr.aria-pressed]="filter() === 'email_failed'"
+            (click)="setFilter('email_failed')"
+          >
+            Ошибки писем
+          </button>
+        </div>
+      }
+      @if (journalError()) {
+        <p appAlert="error" role="alert">
+          {{ journalError() }}
+          <button type="button" appButton="secondary" (click)="loadJournal()">Повторить</button>
+        </p>
+      }
+      @if (journal()?.results?.length) {
+        <div class="certificates__table" [attr.aria-busy]="journalLoading()">
+          <table>
+            <thead>
+              <tr>
+                <th class="certificates__select-cell">
+                  <label>
+                    <input
+                      type="checkbox"
+                      appChoice
+                      aria-label="Выбрать всех по текущему фильтру"
+                      [checked]="allChecked()"
+                      [indeterminate]="selectedCount() > 0 && !allChecked()"
+                      [disabled]="busy() || !journal()?.count || journalLoading()"
+                      (change)="selectAll($any($event.target).checked)"
+                    />
+                    <span class="certificates__mobile-select">Выбрать всех</span>
+                  </label>
+                </th>
+                <th>Участник</th>
+                <th>Письмо</th>
+                <th>Сертификат</th>
+                <th>Действие</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of journal()?.results; track row.id) {
+                @let pdfState = pdfStatus(row);
+                @let emailState = emailStatus(row);
+                <tr>
+                  <td class="certificates__select-cell">
+                    <input
+                      type="checkbox"
+                      appChoice
+                      [attr.aria-label]="'Выбрать: ' + row.name"
+                      [checked]="isSelected(row.id)"
+                      [disabled]="busy() || journalLoading()"
+                      (change)="toggleRow(row.id, $any($event.target).checked)"
+                    />
+                  </td>
+                  <td>
+                    <strong>{{ row.name }}</strong
+                    ><small>{{ row.email }}</small>
+                  </td>
+                  <td data-label="Письмо">
+                    <span [class.certificates__error]="emailState === 'failed'">{{
+                      emailState === "pending" && pdfState !== "ready"
+                        ? "Ожидает PDF"
+                        : emailLabels[emailState]
+                    }}</span>
+                    @if (emailState === "sent" && row.sentAt) {
+                      <small>{{ row.sentAt | date: "dd.MM.yyyy, HH:mm" : "+0300" }}</small>
+                    } @else if (emailState === "failed" && row.error) {
+                      <small>{{ row.error }}</small>
+                    }
+                  </td>
+                  <td data-label="Сертификат">
+                    <span [class.certificates__error]="pdfState === 'failed'">{{
+                      pdfState === "failed"
+                        ? row.pdfReady
+                          ? "Ошибка обновления PDF"
+                          : "Ошибка создания PDF"
+                        : pdfState === "ready"
+                          ? "PDF готов"
+                          : "Готовится"
+                    }}</span>
+                    @if (pdfState === "failed" && row.error) {
+                      <small>{{ row.error }}</small>
+                    } @else if (row.outdated && pdfState === "ready") {
+                      <small>Шаблон изменен</small>
+                    }
+                  </td>
+                  <td data-label="Действие">
+                    @if (row.status === "failed") {
+                      <button
+                        type="button"
+                        appButton="text"
+                        [disabled]="busy()"
+                        (click)="selectFailed(row.id)"
+                      >
+                        Повторить
+                      </button>
+                    }
+                    @if (row.pdfReady) {
+                      <button
+                        type="button"
+                        appButton="text"
+                        [disabled]="
+                          busy() ||
+                          row.status === 'pending' ||
+                          row.status === 'generating' ||
+                          row.status === 'sending'
+                        "
+                        (click)="pdf(row)"
+                      >
+                        Скачать PDF
+                      </button>
+                      @if (row.outdated || dirty()) {
+                        <button
+                          type="button"
+                          appButton="text"
+                          [disabled]="busy()"
+                          (click)="updateOnPlatform(row.id)"
+                        >
+                          Обновить на платформе
+                        </button>
+                      }
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else if (journalLoading()) {
+        <p role="status">Загружаем сертификаты…</p>
+      } @else if (!journalError()) {
+        <app-state [icon]="search() ? 'search' : 'empty-chat'" [title]="journalEmptyTitle()" />
+      }
+      @if ((journal()?.count ?? 0) > 20 || retryCount()) {
+        <footer class="certificates__footer">
+          @if ((journal()?.count ?? 0) > 20) {
+            <div class="certificates__pages">
+              <span
+                >{{ offset() + 1 }}–{{ offset() + (journal()?.results?.length ?? 0) }} из
+                {{ journal()?.count }}</span
+              >
+              <button
+                type="button"
+                appButton="text"
+                aria-label="Предыдущая страница"
+                [disabled]="offset() === 0 || journalLoading()"
+                (click)="page(-1)"
+              >
+                Назад
+              </button>
+              <button
+                type="button"
+                appButton="text"
+                aria-label="Следующая страница"
+                [disabled]="offset() + 20 >= (journal()?.count ?? 0) || journalLoading()"
+                (click)="page(1)"
+              >
+                Далее
+              </button>
+            </div>
+          }
+          @if (retryCount(); as failed) {
+            <button
+              type="button"
+              appButton="secondary"
+              [disabled]="busy() || journalLoading()"
+              (click)="selectFailed()"
+            >
+              Повторить ошибки ({{ failed }})
+            </button>
+          }
+        </footer>
+      }
+    </section>
+    @if (selectedCount()) {
+      <aside
+        class="certificates__selection"
+        aria-label="Действия с выбранными участниками"
+        [style.left.px]="floatingPosition()?.center"
+        [style.width.px]="floatingPosition()?.width"
+      >
+        <span class="certificates__selection-count" aria-live="polite"
+          >Выбрано: {{ selectedCount() }}</span
+        >
+        <div class="certificates__actions">
+          <button
+            type="button"
+            appButton="secondary"
+            [disabled]="busy() || journalLoading() || !hasDownloadableSelection()"
+            aria-label="Скачать ZIP выбранных сертификатов"
+            (click)="archive(true)"
+          >
+            Скачать ZIP
+          </button>
+          <button
+            type="button"
+            appButton="secondary"
+            [disabled]="busy() || journalLoading()"
+            (click)="selectionAction.set('refresh')"
+          >
+            Обновить на платформе
+          </button>
+          <button
+            type="button"
+            appButton="primary"
+            [disabled]="busy() || journalLoading()"
+            (click)="selectionAction.set('send')"
+          >
+            Отправить письма
+          </button>
+        </div>
+        <button
+          type="button"
+          appButton="icon"
+          aria-label="Снять выбор"
+          [disabled]="busy()"
+          (click)="clearSelection()"
+        >
+          <i appIcon icon="cross" appSquare="12" aria-hidden="true"></i>
+        </button>
+        @if (!journalLoading() && !hasDownloadableSelection()) {
+          <p class="certificates__selection-hint">
+            Для скачивания дождитесь готовности выбранных PDF.
+          </p>
+        }
+      </aside>
+      <div class="certificates__selection-space" aria-hidden="true"></div>
+    }
+  }
+  @if (step() === 1 || (step() === 2 && dirty())) {
+    <footer class="certificates__save">
+      <div aria-live="polite">
+        <p>
+          {{
+            busy() ? "Сохраняем…" : dirty() ? "Есть несохраненные изменения" : "Изменения сохранены"
+          }}
+        </p>
+        @if (step() === 1 && snapshot()?.batch) {
+          <button type="button" appButton="text" (click)="viewJournal()">Открыть журнал</button>
+        }
+      </div>
+      <div class="certificates__actions">
+        @if (dirty()) {
+          <button type="button" appButton="text" [disabled]="busy()" (click)="discard()">
+            Сбросить изменения
+          </button>
+        }
+        <button type="button" appButton="primary" [disabled]="busy() || !dirty()" (click)="save()">
+          {{ step() === 1 ? "Сохранить шаблон" : "Сохранить настройки" }}
+        </button>
+      </div>
+    </footer>
+  }
+  <app-modal
+    [open]="editorOpen()"
+    (openChange)="editorOpen.set($event)"
+    size="large"
+    labelledBy="certificate-editor-heading"
+  >
+    @if (editorOpen()) {
+      <div class="certificates__editor">
+        <app-dialog-header
+          title="Предпросмотр сертификата"
+          titleId="certificate-editor-heading"
+          closeLabel="Закрыть предпросмотр"
+          (closed)="editorOpen.set(false)"
+        />
+        <app-certificate-canvas
+          [draft]="d"
+          [fontRevision]="fontRevision()"
+          [programName]="programName()"
+          [background]="backgroundUrl()"
+          [signature]="signatureUrl()"
+          [longName]="longName()"
+          (longNameChange)="longName.set($event)"
+          [preview]="true"
+          [expanded]="true"
+        />
+      </div>
+    }
+  </app-modal>
+  <app-modal
+    [open]="!!selectionAction()"
+    (openChange)="!$event && closeSelectionConfirmation()"
+    size="small"
+    labelledBy="certificate-selection-heading"
+  >
+    <div class="certificates__confirmation">
+      <app-dialog-header
+        [title]="selectionCopy().title"
+        titleId="certificate-selection-heading"
+        [closeDisabled]="busy()"
+        (closed)="closeSelectionConfirmation()"
+      />
+      @if (error()) {
+        <p appAlert="error" role="alert">{{ error() }}</p>
+      }
+      <p>Выбрано участников: {{ selectedCount() }}.</p>
+      <p>
+        {{ selectionCopy().hint }}
+      </p>
+      <div class="certificates__actions">
+        <button
+          type="button"
+          appButton="secondary"
+          [disabled]="busy()"
+          (click)="closeSelectionConfirmation()"
+        >
+          Отмена
+        </button>
+        <button
+          type="button"
+          appButton="primary"
+          [disabled]="busy() || journalLoading() || !selectedCount()"
+          (click)="performSelection()"
+        >
+          {{ selectionCopy().button }}
+        </button>
+      </div>
+    </div>
+  </app-modal>
+  <app-modal
+    [open]="confirmOpen()"
+    (openChange)="!$event && closeLaunchConfirmation()"
+    labelledBy="certificate-confirm-heading"
+  >
+    <div class="certificates__confirmation certificates__confirmation--issue">
+      <app-dialog-header
+        [title]="d.timing === 'scheduled' ? 'Запланировать выдачу?' : 'Выдать сертификаты?'"
+        titleId="certificate-confirm-heading"
+        [closeDisabled]="busy()"
+        (closed)="closeLaunchConfirmation()"
+      />
+      @if (error()) {
+        <p class="certificates__error" role="alert">{{ error() }}</p>
+      }
+      <p>{{ recipients() }} {{ recipients() | pluralize: participantForms }}</p>
+      <p>{{ d.sendEmail ? "На странице программы и по почте" : "На странице программы" }}</p>
+      @if (d.timing === "scheduled") {
+        <p>{{ d.scheduledAt | date: "dd.MM.yyyy, HH:mm" : "+0300" }} (МСК)</p>
+      }
+      <div class="certificates__actions">
+        <button
+          type="button"
+          appButton="secondary"
+          [disabled]="busy()"
+          (click)="closeLaunchConfirmation()"
+        >
+          Отмена</button
+        ><button type="button" appButton="primary" [disabled]="busy()" (click)="activate()">
+          {{ d.timing === "scheduled" ? "Запланировать" : "Выдать сейчас" }}
+        </button>
+      </div>
+    </div>
+  </app-modal>
+}

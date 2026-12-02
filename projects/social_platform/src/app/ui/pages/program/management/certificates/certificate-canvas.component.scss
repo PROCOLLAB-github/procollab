@@ -1,0 +1,417 @@
+/** @format */
+@use "styles/ui-foundation";
+@use "styles/program-management-controls";
+
+@font-face {
+  font-family: "Certificate PT Serif";
+  font-style: normal;
+  font-weight: 400;
+  src: url("/assets/font/certificates/PTSerif-Regular.woff2") format("woff2");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Certificate PT Serif";
+  font-style: normal;
+  font-weight: 700;
+  src: url("/assets/font/certificates/PTSerif-Bold.woff2") format("woff2");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Certificate Lobster";
+  font-style: normal;
+  font-weight: 400;
+  src: url("/assets/font/certificates/Lobster-Regular.woff2") format("woff2");
+  font-display: swap;
+}
+
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+:host(.canvas-editor--expanded) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ui-button.ui-button {
+  @include ui-foundation.button;
+  @include program-management-controls.compact-action;
+
+  &.ui-button--secondary:focus-visible {
+    color: var(--black);
+    background: var(--accent-light);
+    outline-offset: -2px;
+  }
+}
+
+.ui-field {
+  @include ui-foundation.control;
+
+  min-height: 32px;
+  padding: 5px 8px;
+  font-size: 12px;
+  line-height: 20px;
+  border-radius: 8px;
+}
+
+.ui-choice {
+  @include ui-foundation.choice;
+}
+
+.canvas__workspace {
+  min-width: 0;
+  padding: 16px;
+  background: var(--light-white);
+  border: 1px solid var(--gray);
+  border-radius: 16px;
+
+  &--expanded {
+    padding: 0;
+    background: transparent;
+    border: 0;
+  }
+}
+
+.canvas {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 297 / 210;
+  margin-inline: auto;
+  background: white;
+  box-shadow: var(--ui-panel-shadow);
+  container-type: inline-size;
+
+  &__viewport {
+    max-width: 100%;
+    padding: 12px;
+    overflow: clip;
+    background: var(--light-gray);
+    border-radius: 12px;
+  }
+
+  &__background {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+  }
+
+  &__element {
+    position: absolute;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--canvas-padding, 0.0891cqw);
+    line-height: 1.3;
+
+    // Цвет текста документа совпадает с PDF и не зависит от темы интерфейса.
+    color: #353535;
+    text-align: center;
+    font-synthesis: none;
+    touch-action: none;
+    cursor: grab;
+    user-select: none;
+    outline: 1px solid transparent;
+
+    &:active {
+      cursor: grabbing;
+    }
+
+    &:hover,
+    &:focus-visible,
+    &--selected {
+      outline-color: var(--accent);
+    }
+
+    &:focus-visible {
+      outline-width: 2px;
+    }
+
+    &--selected {
+      z-index: 2;
+    }
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      pointer-events: none;
+    }
+  }
+
+  &__text {
+    max-width: 100%;
+    white-space: pre;
+    pointer-events: none;
+  }
+
+  &__placeholder {
+    font-family: Mont, sans-serif;
+    font-size: 1.5cqw;
+    color: #6e6e6e;
+  }
+
+  &__resize {
+    position: absolute;
+    right: -7px;
+    bottom: -7px;
+    width: 14px;
+    height: 14px;
+    padding: 0;
+    touch-action: none;
+    cursor: nwse-resize;
+    background: white;
+    border: 1px solid var(--accent);
+
+    &:focus-visible {
+      outline: 2px solid var(--accent-dark);
+      outline-offset: 2px;
+    }
+  }
+
+  &__rotate {
+    position: absolute;
+    bottom: calc(100% + 4px);
+    left: 50%;
+    display: grid;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    place-items: center;
+    color: var(--accent-text);
+    touch-action: none;
+    cursor: grab;
+    background: var(--ui-surface);
+    border: 1px solid var(--accent);
+    border-radius: 50%;
+    transform: translateX(-50%);
+
+    &:active {
+      cursor: grabbing;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--accent-dark);
+      outline-offset: 2px;
+    }
+  }
+
+  &__guide {
+    position: absolute;
+    z-index: 1;
+    pointer-events: none;
+    opacity: 0;
+
+    &--x {
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      border-left: 1px dashed var(--accent);
+    }
+
+    &--y {
+      top: 50%;
+      right: 0;
+      left: 0;
+      border-top: 1px dashed var(--accent);
+    }
+
+    &--visible {
+      opacity: 1;
+    }
+  }
+
+  &--preview &__element {
+    cursor: default;
+    outline-color: transparent;
+  }
+
+  &--preview {
+    overflow: clip;
+  }
+
+  &__selection-tools {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+
+    > .ui-button {
+      justify-self: start;
+    }
+
+    h4 {
+      margin: 0;
+      font-size: 12px;
+      font-weight: 600;
+    }
+  }
+
+  &__type-size {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 6px;
+    align-items: center;
+
+    .ui-button {
+      width: 40px;
+      padding-inline: 0;
+    }
+  }
+
+  &__font,
+  &__angle {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(36px, 48px) auto;
+    gap: 4px;
+    align-items: center;
+    min-width: 0;
+
+    input {
+      width: 100%;
+      min-width: 0;
+      text-align: center;
+      appearance: textfield;
+
+      &::-webkit-inner-spin-button,
+      &::-webkit-outer-spin-button {
+        appearance: none;
+      }
+    }
+
+    span {
+      color: var(--grey-for-text);
+    }
+  }
+
+  &__family {
+    display: grid;
+    gap: 6px;
+    font-weight: 600;
+
+    select {
+      width: 100%;
+      min-width: 0;
+      padding-right: 28px;
+      font-weight: 400;
+      background-position: right 8px center;
+      background-size: 12px;
+    }
+  }
+
+  &__font-error {
+    margin: 0;
+    color: var(--ui-error-text);
+  }
+
+  &__alignment {
+    display: flex;
+    gap: 4px;
+  }
+
+  &__position {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  &__angle {
+    grid-template-columns: auto minmax(48px, 64px) auto;
+
+    span:first-child {
+      color: inherit;
+    }
+  }
+
+  &__bottom {
+    display: grid;
+    gap: 6px;
+    justify-items: start;
+    margin-top: 10px;
+  }
+
+  &__check {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    min-height: 32px;
+    cursor: pointer;
+
+    input {
+      margin: 0;
+    }
+  }
+}
+
+@media (width <= 999px) {
+  .canvas {
+    &__check,
+    &__font .ui-field,
+    &__angle .ui-field,
+    &__family .ui-field {
+      min-height: 44px;
+    }
+
+    &__type-size .ui-button {
+      width: 44px;
+    }
+  }
+}
+
+@media (width <= 767px) {
+  :host {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .canvas {
+    &__workspace:not(.canvas__workspace--expanded) {
+      padding: 12px;
+    }
+
+    &__viewport {
+      padding: 12px;
+    }
+
+    &__resize {
+      right: -10px;
+      bottom: -10px;
+      width: 20px;
+      height: 20px;
+    }
+
+    &__rotate {
+      width: 32px;
+      height: 32px;
+    }
+  }
+}
+
+@font-face {
+  font-family: "Certificate Mont Regular";
+  src: url("/assets/font/Mont-Regular.woff2") format("woff2");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Certificate Mont Light";
+  src: url("/assets/font/Mont-Light.woff2") format("woff2");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Certificate Mont Bold";
+  src: url("/assets/font/Mont-Bold.woff2") format("woff2");
+  font-display: swap;
+}

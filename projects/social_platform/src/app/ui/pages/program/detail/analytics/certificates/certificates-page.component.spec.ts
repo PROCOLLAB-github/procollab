@@ -1,0 +1,77 @@
+/** @format */
+import { TestBed } from "@angular/core/testing";
+import { By } from "@angular/platform-browser";
+import { ActivatedRoute, convertToParamMap, provideRouter } from "@angular/router";
+import { BehaviorSubject, NEVER } from "rxjs";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ProgramDetailMainUIInfoService } from "@api/program/facades/detail/ui/program-detail-main-ui-info.service";
+import { ProgramCertificatesUseCase } from "@api/program/use-cases/program-certificates.use-case";
+import { Program } from "@domain/program/program.model";
+import { ManagementCertificatesComponent } from "@ui/pages/program/management/certificates/certificates.component";
+import { ProgramCertificatesPageComponent } from "./certificates-page.component";
+
+async function setup(role: Partial<Program>) {
+  const settings = vi.fn(() => NEVER);
+  const routeParams = new BehaviorSubject(convertToParamMap({ programId: 12 }));
+  await TestBed.configureTestingModule({
+    imports: [ProgramCertificatesPageComponent],
+    providers: [
+      provideRouter([]),
+      ProgramDetailMainUIInfoService,
+      {
+        provide: ActivatedRoute,
+        useValue: { parent: { paramMap: routeParams } },
+      },
+    ],
+  })
+    .overrideComponent(ManagementCertificatesComponent, {
+      set: { providers: [{ provide: ProgramCertificatesUseCase, useValue: { settings } }] },
+    })
+    .compileComponents();
+  const program = TestBed.inject(ProgramDetailMainUIInfoService).program;
+  program.set({ ...Program.default(), id: 12, ...role });
+  const fixture = TestBed.createComponent(ProgramCertificatesPageComponent);
+  fixture.detectChanges();
+  return { fixture, settings, routeParams, program };
+}
+
+describe("Program certificates page", () => {
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    vi.restoreAllMocks();
+  });
+
+  it("only requests settings for the manager of the program in the URL", async () => {
+    const { fixture, settings, routeParams, program } = await setup({ isUserManager: true });
+    expect(settings).toHaveBeenCalledExactlyOnceWith(12);
+
+    routeParams.next(convertToParamMap({ programId: 24 }));
+    fixture.detectChanges();
+    expect(settings).toHaveBeenCalledTimes(1);
+    expect(fixture.debugElement.query(By.directive(ManagementCertificatesComponent))).toBeNull();
+
+    program.set({ ...Program.default(), id: 24, isUserMember: true, isUserExpert: true });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain(
+      "Сертификаты доступны организаторам программы.",
+    );
+    expect(settings).toHaveBeenCalledTimes(1);
+  });
+
+  it("blocks navigation while saving and asks before discarding the editor changes", async () => {
+    const { fixture } = await setup({ isUserManager: true });
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const editor = fixture.debugElement.query(By.directive(ManagementCertificatesComponent))
+      .componentInstance as ManagementCertificatesComponent;
+    vi.spyOn(editor, "dirty").mockReturnValue(true);
+    editor.busy.set(true);
+    expect(await fixture.componentInstance.canLeave()).toBe(false);
+    expect(confirm).not.toHaveBeenCalled();
+
+    editor.busy.set(false);
+    expect(await fixture.componentInstance.canLeave()).toBe(false);
+    expect(confirm).toHaveBeenCalledOnce();
+    confirm.mockReturnValue(true);
+    expect(await fixture.componentInstance.canLeave()).toBe(true);
+  });
+});

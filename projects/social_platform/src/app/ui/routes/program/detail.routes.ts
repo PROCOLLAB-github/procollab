@@ -80,6 +80,14 @@ export const PROGRAM_DETAIL_ROUTES: Routes = [
           ),
       },
       {
+        path: "analytics/certificates",
+        loadComponent: () =>
+          import("@ui/pages/program/detail/analytics/certificates/certificates-page.component").then(
+            c => c.ProgramCertificatesPageComponent,
+          ),
+        canDeactivate: [component => component.canLeave()],
+      },
+      {
         path: "analytics",
         component: ProgramAnalyticsComponent,
       },
