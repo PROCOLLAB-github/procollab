@@ -1,0 +1,92 @@
+<!-- @format -->
+<main class="program-create program-launch-controls">
+  <div class="program-create__heading">
+    <app-page-header title="создание программы" [backRoute]="returnPath" />
+  </div>
+  @if (error()) {
+    <div appAlert="error" role="alert">
+      {{ error() }}
+      @if (loading() === false && !allowed()) {
+        <button appButton="text" (click)="reloadCapability()">Обновить данные</button>
+      }
+    </div>
+  }
+  @if (loading()) {
+    <p role="status">Загружаем доступные действия…</p>
+  } @else if (!allowed()) {
+    <section class="program-create__card">
+      <h2>Создание программ недоступно</h2>
+      <p>Право создания отдельно выдает администратор.</p>
+      <a [routerLink]="paths.program.managed()">К моим программам</a>
+    </section>
+  } @else {
+    <form
+      class="program-create__card"
+      [formGroup]="form"
+      (ngSubmit)="submit()"
+      [attr.aria-busy]="pending()"
+    >
+      <fieldset [disabled]="pending()">
+        <label class="program-create__name-label"
+          >Название программы *<input
+            #nameInput
+            appField
+            formControlName="name"
+            maxlength="255"
+            placeholder="Введите название программы"
+            [attr.aria-invalid]="form.controls.name.touched && form.controls.name.invalid"
+            [attr.aria-describedby]="
+              form.controls.name.touched && form.controls.name.invalid ? 'program-name-error' : null
+            "
+        /></label>
+        @if (form.controls.name.touched && form.controls.name.invalid) {
+          <p id="program-name-error" class="program-create__hint" role="alert">
+            Введите название программы до 255 символов.
+          </p>
+        }
+        <fieldset
+          #formatGroup
+          class="program-create__formats"
+          [attr.aria-invalid]="form.controls.format.touched && form.controls.format.invalid"
+          [attr.aria-describedby]="
+            form.controls.format.touched && form.controls.format.invalid
+              ? 'program-format-error'
+              : null
+          "
+        >
+          <legend>Тип программы *</legend>
+          @for (format of formats; track format.id) {
+            <label
+              class="program-create__format"
+              [class.program-create__format--active]="form.controls.format.value === format.id"
+            >
+              <span
+                ><input appChoice type="radio" formControlName="format" [value]="format.id" />{{
+                  format.label
+                }}</span
+              >
+              <p>{{ format.description }}</p>
+            </label>
+          }
+        </fieldset>
+        @if (form.controls.format.touched && form.controls.format.invalid) {
+          <p id="program-format-error" role="alert">Выберите тип программы.</p>
+        }
+        <p class="program-create__hint">
+          Программа будет создана как черновик и видна только организаторам.
+        </p>
+        <div class="program-create__actions">
+          <button
+            appButton="primary"
+            type="submit"
+            [disabled]="pending()"
+            [appButtonLoading]="pending()"
+          >
+            Создать программу
+          </button>
+          <button appButton="secondary" type="button" (click)="cancel()">Отмена</button>
+        </div>
+      </fieldset>
+    </form>
+  }
+</main>

@@ -5,11 +5,14 @@
     <div class="page__bar">
       <app-back namespace="программы" path="/office/feed"></app-back>
 
-      <form class="page__search" [formGroup]="searchForm">
-        <app-search formControlName="search"></app-search>
-      </form>
+      @if (!managed()) {
+        <form class="page__search" [formGroup]="searchForm">
+          <app-search formControlName="search"></app-search>
+        </form>
+      }
     </div>
 
+    <ng-container [ngTemplateOutlet]="programNavigation"></ng-container>
     <router-outlet></router-outlet>
   </main>
 } @else {
@@ -17,11 +20,41 @@
     <div class="page__bar">
       <app-page-header title="программы" backRoute="/office/feed" />
 
-      <form appFormLayout class="page__search" [formGroup]="searchForm">
-        <app-search formControlName="search"></app-search>
-      </form>
+      @if (!managed()) {
+        <form appFormLayout class="page__search" [formGroup]="searchForm">
+          <app-search formControlName="search"></app-search>
+        </form>
+      }
     </div>
 
+    <ng-container [ngTemplateOutlet]="programNavigation"></ng-container>
     <router-outlet></router-outlet>
   </main>
 }
+
+<ng-template #programNavigation>
+  <nav class="page__program-navigation program-launch-controls" aria-label="Программы">
+    <a
+      class="ui-button ui-button--secondary"
+      [routerLink]="paths.program.list()"
+      routerLinkActive="current"
+      ariaCurrentWhenActive="page"
+      >Все программы</a
+    >
+    <a
+      class="ui-button ui-button--secondary"
+      [routerLink]="paths.program.managed()"
+      routerLinkActive="current"
+      ariaCurrentWhenActive="page"
+      >Мои программы</a
+    >
+    @if (canCreate()) {
+      <a
+        class="ui-button ui-button--primary"
+        [routerLink]="paths.program.create()"
+        [state]="{ returnUrl: currentUrl() }"
+        >Создать программу</a
+      >
+    }
+  </nav>
+</ng-template>

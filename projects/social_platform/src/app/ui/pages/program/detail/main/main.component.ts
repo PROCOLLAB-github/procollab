@@ -12,6 +12,7 @@ import {
   signal,
   viewChild,
 } from "@angular/core";
+import { NgTemplateOutlet } from "@angular/common";
 import { isFailure } from "@domain/shared/async-state";
 import { RouterModule } from "@angular/router";
 import { ButtonComponent, IconComponent } from "@ui/primitives";
@@ -39,6 +40,7 @@ import { MyCertificateComponent } from "./my-certificate.component";
   templateUrl: "./main.component.html",
   styleUrl: "./main.component.scss",
   imports: [
+    NgTemplateOutlet,
     IconComponent,
     ButtonComponent,
     ParseBreaksPipe,
@@ -80,6 +82,15 @@ export class ProgramDetailMainComponent implements OnInit, OnDestroy {
   protected readonly readFullDescription = this.expandService.readFullDescription;
 
   protected readonly program = this.programDetailMainUIInfoService.program;
+  protected readonly publicPage = computed(() => {
+    const program = this.program();
+    return (
+      program?.draft === false &&
+      !program.isUserMember &&
+      !program.isUserManager &&
+      !program.isUserExpert
+    );
+  });
   protected readonly news = this.newsInfoService.news;
 
   protected readonly newsPending = signal(false);
@@ -106,10 +117,13 @@ export class ProgramDetailMainComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    this.programDetailMainService.initializationProgramDetailMain(this.descEl());
+    if (!this.program()?.preview) {
+      this.programDetailMainService.initializationProgramDetailMain(this.descEl());
+    }
   }
 
   ngAfterViewInit() {
+    if (this.program()?.preview) return;
     const target = document.querySelector(".office__body") as HTMLElement;
 
     if (target || this.descEl) {

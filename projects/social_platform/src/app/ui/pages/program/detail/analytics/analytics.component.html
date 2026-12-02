@@ -6,6 +6,9 @@
       <h1 id="program-analytics-title" class="analytics__title text-heading-3">Аналитика</h1>
       <div class="analytics__header-actions">
         @if (programId(); as id) {
+          <a class="analytics__settings-link" [routerLink]="settingsPath(id)"
+            >Настройки программы</a
+          >
           <a class="analytics__participants-link" [routerLink]="participantsPath(id)">
             Список участников
           </a>

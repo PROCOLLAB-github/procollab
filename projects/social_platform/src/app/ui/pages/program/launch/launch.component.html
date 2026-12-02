@@ -1,0 +1,176 @@
+<!-- @format -->
+<main class="launch program-launch-controls">
+  @if (loading()) {
+    <p role="status">Проверяем настройки программы…</p>
+  }
+  @if (error()) {
+    <div appAlert="error" role="alert">
+      {{ error() }} <button appButton="secondary" (click)="reload()">Обновить данные</button>
+    </div>
+  }
+  @if (publishError()) {
+    <div appAlert="error" role="alert">
+      {{ publishError() }}
+      <button appButton="secondary" [disabled]="busy()" (click)="reload()">Обновить данные</button>
+    </div>
+  }
+  @if (state(); as state) {
+    <app-program-management-header
+      [programId]="state.program.id"
+      [name]="state.program.name"
+      [draft]="state.program.draft"
+      [active]="'overview'"
+    />
+    @if (state.program.draft) {
+      <section class="launch__card">
+        <div class="launch__card-heading">
+          <h2 id="program-launch-checklist" tabindex="-1">Подготовка к запуску</h2>
+          <p>{{ readyCount() }} из {{ state.checks.length }} готово</p>
+        </div>
+        @for (check of state.checks; track check.code) {
+          <div class="launch__check">
+            <div>
+              <h3>{{ check.title }}</h3>
+              <p [class.launch__ready]="check.ready">{{ check.ready ? "Готово" : check.detail }}</p>
+            </div>
+            <div class="launch__check-action">
+              <a
+                class="ui-button ui-button--secondary"
+                [routerLink]="paths.program.management(state.program.id)"
+                [queryParams]="{ tab: check.section, return: 'launch' }"
+                [attr.aria-label]="
+                  check.ready
+                    ? 'Изменить: ' + check.title
+                    : check.code === 'registration'
+                      ? 'Настроить регистрацию'
+                      : check.code === 'cases'
+                        ? 'Добавить кейсы'
+                        : null
+                "
+                >{{
+                  check.code === "page"
+                    ? check.ready
+                      ? "Изменить"
+                      : "Заполнить страницу"
+                    : check.code === "dates"
+                      ? check.ready
+                        ? "Изменить"
+                        : "Указать сроки"
+                      : check.ready
+                        ? "Изменить"
+                        : check.code === "cases"
+                          ? "Добавить кейсы"
+                          : "Настроить"
+                }}</a
+              >
+            </div>
+          </div>
+        }
+      </section>
+      <div class="launch__actions">
+        <button
+          appButton="primary"
+          [disabled]="!state.canPublish || busy()"
+          [appButtonLoading]="busy()"
+          (click)="confirm($event)"
+        >
+          Опубликовать программу
+        </button>
+      </div>
+    } @else {
+      <div appAlert="success" role="status">
+        <strong>Программа опубликована</strong>
+        <p>Страница появилась в каталоге.</p>
+      </div>
+      <section class="launch__card">
+        <h2>Пригласите участников</h2>
+        <label
+          >Страница программы
+          <div class="launch__link">
+            <input
+              appField
+              readonly
+              [value]="state.links.program"
+              aria-label="Ссылка на страницу программы"
+            /><button appButton="secondary" (click)="copy(state.links.program)">
+              Скопировать ссылку
+            </button>
+          </div></label
+        >
+        @if (state.links.registration) {
+          <label
+            >Ссылка на регистрацию
+            <div class="launch__link">
+              <input
+                appField
+                readonly
+                [value]="state.links.registration"
+                aria-label="Ссылка на регистрацию"
+              /><button appButton="secondary" (click)="copy(state.links.registration)">
+                Скопировать ссылку
+              </button>
+            </div></label
+          >
+        }
+        @for (warning of state.warnings; track warning) {
+          <p>{{ warning }}</p>
+        }
+        <div class="launch__actions">
+          <a
+            class="ui-button ui-button--secondary"
+            [routerLink]="paths.program.management(state.program.id)"
+            >Настройки программы</a
+          ><a
+            class="ui-button ui-button--primary"
+            [routerLink]="paths.program.detail(state.program.id)"
+            >Открыть программу</a
+          >
+        </div>
+      </section>
+      <section class="launch__card">
+        <h2>Публикация</h2>
+        <p>После возврата в черновик программа будет скрыта от участников.</p>
+        <div class="launch__actions">
+          <button appButton="secondary" [disabled]="busy()" (click)="confirm($event)">
+            Вернуть в черновик
+          </button>
+        </div>
+      </section>
+    }
+  }
+</main>
+<app-modal
+  [open]="confirmOpen()"
+  [labelledBy]="'program-publish-heading'"
+  (openChange)="!$event && closeConfirm()"
+>
+  <section class="launch__dialog program-launch-controls" [attr.aria-busy]="busy()">
+    <app-dialog-header
+      [title]="
+        state()?.program?.draft ? 'Опубликовать программу?' : 'Вернуть программу в черновик?'
+      "
+      titleId="program-publish-heading"
+      [closeDisabled]="busy()"
+      (closed)="closeConfirm()"
+    />
+    @if (state()?.program?.draft) {
+      <p>Программа появится в каталоге. Участники смогут зарегистрироваться по указанной ссылке.</p>
+    } @else {
+      <p>
+        Программа исчезнет из каталога и станет недоступна участникам. Участники, заявки, проекты и
+        оценки сохранятся.
+      </p>
+    }
+    <div class="launch__actions">
+      <button appButton="secondary" [disabled]="busy()" (click)="closeConfirm()">Отмена</button
+      ><button
+        appButton="primary"
+        [disabled]="busy()"
+        [appButtonLoading]="busy()"
+        (click)="applyPublication()"
+      >
+        {{ state()?.program?.draft ? "Опубликовать" : "Вернуть в черновик" }}
+      </button>
+    </div>
+  </section>
+</app-modal>

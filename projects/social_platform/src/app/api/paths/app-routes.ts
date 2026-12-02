@@ -45,6 +45,11 @@ export const AppRoutes = {
   program: {
     root: () => "/office/program",
     list: () => "/office/program/all",
+    create: () => "/office/program/create",
+    managed: () => "/office/program/managed",
+    launch: (id: number | string) => `/office/program/${id}/launch`,
+    preview: (id: number | string) => `/office/program/${id}/preview`,
+    management: (id: number | string) => `/office/program/${id}/management/settings`,
     detail: (programId: number | string) => `/office/program/${programId}`,
     projects: (programId: number | string) => `/office/program/${programId}/projects`,
     projectsRating: (programId: number | string) => `/office/program/${programId}/projects-rating`,

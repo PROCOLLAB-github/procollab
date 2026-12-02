@@ -1,0 +1,27 @@
+/** @format */
+
+@use "ui-foundation";
+@use "program-management-controls";
+
+.program-launch-controls .ui-button.ui-button,
+.program-launch-action.ui-button.ui-button {
+  text-decoration: none;
+
+  @include ui-foundation.button;
+  @include program-management-controls.compact-action;
+}
+
+.program-launch-controls .ui-field {
+  min-width: 0;
+  font-size: 14px;
+
+  @include ui-foundation.control;
+}
+
+.program-launch-controls .ui-choice {
+  @include ui-foundation.choice;
+}
+
+.program-launch-controls .ui-alert {
+  @include program-management-controls.status-notice;
+}

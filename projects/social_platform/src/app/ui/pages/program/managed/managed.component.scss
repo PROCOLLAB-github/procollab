@@ -1,0 +1,59 @@
+/** @format */
+
+:host {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
+.managed {
+  font-size: 12px;
+  color: var(--black);
+
+  h2 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 24px;
+    overflow-wrap: anywhere;
+  }
+
+  &__empty p {
+    margin: 8px 0 0;
+    line-height: 1.5;
+    color: var(--grey-for-text);
+  }
+
+  &__list {
+    display: grid;
+    grid-auto-rows: 1fr;
+    gap: var(--ui-space-lg) var(--ui-space-md);
+    align-items: stretch;
+  }
+
+  &__empty {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 1000px) {
+  .managed__list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.managed__toolbar {
+  max-width: 24rem;
+  margin-bottom: 16px;
+}
+
+.managed__card {
+  border: 1px solid var(--ui-border);
+  border-radius: 12px;
+  padding: 16px;
+  background: var(--white);
+}
+
+.managed__card p {
+  margin: 4px 0 12px;
+}

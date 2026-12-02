@@ -13,7 +13,7 @@ import {
   OnInit,
 } from "@angular/core";
 import { ButtonComponent } from "@ui/primitives";
-import { IconComponent, PageHeaderComponent } from "@uilib";
+import { ButtonDirective, IconComponent, PageHeaderComponent } from "@uilib";
 import { ModalComponent } from "@ui/primitives/modal/modal.component";
 import { Router, RouterModule } from "@angular/router";
 import { AvatarComponent } from "@ui/primitives/avatar/avatar.component";
@@ -24,6 +24,7 @@ import { DetailInfoService } from "./services/detail-info.service";
 import { DetailProfileInfoService } from "./services/profile/detail-profile-info.service";
 import { DetailProgramInfoService } from "./services/program/detail-program-info.service";
 import { DetailProjectInfoService } from "./services/project/detail-project-info.service";
+import { ProgramPreviewToolbarComponent } from "@ui/pages/program/launch/preview-toolbar.component";
 import { Program } from "@domain/program/program.model";
 import { ProfileDetailUIInfoService } from "@api/profile/facades/detail/ui/profile-detail-ui-info.service";
 import { ChatStateService } from "@domain/shared/chat-state.service";
@@ -38,6 +39,8 @@ import { ProfileProjectInviteModalComponent } from "@ui/widgets/project-invite/p
   styleUrl: "./detail.component.scss",
   imports: [
     PageHeaderComponent,
+    ButtonDirective,
+    ProgramPreviewToolbarComponent,
     CommonModule,
     RouterModule,
     IconComponent,
@@ -232,7 +235,7 @@ export class DeatilComponent implements OnInit, OnDestroy {
   }
 
   redirectDetailInfo(): void {
-    this.detailInfoService.redirectDetailInfo();
+    if (!this.info()?.preview) this.detailInfoService.redirectDetailInfo();
   }
 
   routingToMyProjects(): void {

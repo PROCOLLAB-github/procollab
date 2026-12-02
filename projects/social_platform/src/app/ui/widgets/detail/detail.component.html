@@ -1,4 +1,7 @@
 <!-- @format -->
+@if (listType() === "program" && info()?.preview) {
+  <app-program-preview-toolbar />
+}
 <!-- Desktop сохраняет production-разметку; адаптив ниже 1000px. -->
 @if (releaseDesktop()) {
   <div class="detail">
@@ -93,7 +96,32 @@
             }
 
             <ng-template #programTpl>
-              @if (userType() !== undefined) {
+              @if (info().preview) {
+                @if (appWidth >= 1000) {
+                  <h1 class="text-body-14">{{ info().name }}</h1>
+                }
+                @if (info().isCompetitive) {
+                  <button
+                    type="button"
+                    class="program-launch-action"
+                    appButton="secondary"
+                    disabled
+                  >
+                    Создать заявку
+                  </button>
+                }
+              } @else if (userType() !== undefined) {
+                @if (isUserManager() || info().canManageProgram) {
+                  <a
+                    class="program-launch-action ui-button ui-button--secondary"
+                    [routerLink]="
+                      info().draft
+                        ? AppRoutes.program.launch(info().id)
+                        : AppRoutes.program.management(info().id)
+                    "
+                    >{{ info().draft ? "Подготовка к запуску" : "Настройки программы" }}</a
+                  >
+                }
                 @if (
                   (isProjectsPage() ||
                     isProjectsRatingPage() ||
@@ -802,9 +830,11 @@
               class="info__cover"
               [class.info__cover--program]="listType() === 'program'"
               [src]="
-                info().coverImageAddress
-                  ? info().coverImageAddress
-                  : '/assets/images/office/profile/detail/cover.png'
+                (listType() === 'program' && appWidth < 1000
+                  ? info().mobileCoverImageAddress
+                  : null) ||
+                info().coverImageAddress ||
+                '/assets/images/office/profile/detail/cover.png'
               "
               alt="cover"
             />
@@ -884,7 +914,32 @@
             </div>
 
             <ng-template #programTpl>
-              @if (userType() !== undefined) {
+              @if (info().preview) {
+                @if (appWidth >= 1000) {
+                  <h1 class="text-body-14">{{ info().name }}</h1>
+                }
+                @if (info().isCompetitive) {
+                  <button
+                    type="button"
+                    class="program-launch-action"
+                    appButton="secondary"
+                    disabled
+                  >
+                    Создать заявку
+                  </button>
+                }
+              } @else if (userType() !== undefined) {
+                @if (isUserManager() || info().canManageProgram) {
+                  <a
+                    class="program-launch-action ui-button ui-button--secondary"
+                    [routerLink]="
+                      info().draft
+                        ? AppRoutes.program.launch(info().id)
+                        : AppRoutes.program.management(info().id)
+                    "
+                    >{{ info().draft ? "Подготовка к запуску" : "Настройки программы" }}</a
+                  >
+                }
                 @if (
                   (isProjectsPage() ||
                     isProjectsRatingPage() ||

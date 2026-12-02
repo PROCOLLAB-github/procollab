@@ -1,0 +1,335 @@
+/** @format */
+
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  HostListener,
+  inject,
+  signal,
+} from "@angular/core";
+import { HttpErrorResponse } from "@angular/common/http";
+import { FormBuilder, ReactiveFormsModule, Validators } from "@angular/forms";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { ActivatedRoute, RouterLink } from "@angular/router";
+import {
+  BehaviorSubject,
+  catchError,
+  combineLatest,
+  defer,
+  EMPTY,
+  finalize,
+  forkJoin,
+  map,
+  Observable,
+  of,
+  switchMap,
+} from "rxjs";
+import { AlertDirective, ButtonDirective, FieldDirective } from "@uilib";
+import { AppRoutes } from "@api/paths/app-routes";
+import { ProgramLaunchUseCase } from "@api/program/use-cases/program-launch.use-case";
+import {
+  ProgramLaunchBasicSettings,
+  ProgramLaunchCases,
+  ProgramLaunchDates,
+  ProgramLaunchSettings,
+} from "@domain/program/program-launch-settings.model";
+import { evaluationError } from "@utils/evaluation-workspace";
+import { ProgramManagementHeaderComponent } from "./management-header.component";
+
+const BASIC_FIELDS = [
+  { key: "name", label: "Название программы", maxLength: 255 },
+  { key: "city", label: "Город", maxLength: 255 },
+  { key: "tag", label: "Метка программы", maxLength: 255 },
+  { key: "imageAddress", label: "Ссылка на логотип", type: "url" },
+  { key: "coverImageAddress", label: "Ссылка на обложку", type: "url" },
+  { key: "mobileCoverImageAddress", label: "Ссылка на мобильную обложку", type: "url" },
+  { key: "advertisementImageAddress", label: "Ссылка на изображение для анонса", type: "url" },
+  { key: "presentationAddress", label: "Ссылка на положение о программе", type: "url" },
+  { key: "landingUrl", label: "Ссылка на сайт программы", type: "url" },
+] as const satisfies readonly {
+  key: keyof ProgramLaunchBasicSettings;
+  label: string;
+  type?: string;
+  maxLength?: number;
+}[];
+
+const DATE_FIELDS = [
+  { key: "datetimeStarted", label: "Начало программы" },
+  { key: "datetimeRegistrationEnds", label: "Окончание регистрации" },
+  { key: "datetimeProjectSubmissionEnds", label: "Окончание приёма проектов" },
+  { key: "datetimeEvaluationEnds", label: "Окончание оценивания" },
+  { key: "datetimeFinished", label: "Окончание программы" },
+] as const satisfies readonly { key: keyof ProgramLaunchDates; label: string }[];
+
+const SETTINGS_TABS = [
+  { id: "basic", label: "Страница" },
+  { id: "dates", label: "Сроки" },
+  { id: "registration", label: "Регистрация" },
+  { id: "cases", label: "Кейсы" },
+] as const;
+
+type SettingsTab = (typeof SETTINGS_TABS)[number]["id"];
+
+function settingsTab(value: string | null): SettingsTab {
+  if (value === "project-form") return "cases";
+  return SETTINGS_TABS.find(tab => tab.id === value)?.id ?? "basic";
+}
+
+function toMoscowInput(value: string | null): string {
+  if (!value) return "";
+  const time = Date.parse(value);
+  return Number.isFinite(time) ? new Date(time + 3 * 3600_000).toISOString().slice(0, 16) : "";
+}
+
+@Component({
+  selector: "app-program-launch-settings",
+  imports: [
+    RouterLink,
+    ReactiveFormsModule,
+    AlertDirective,
+    ButtonDirective,
+    FieldDirective,
+    ProgramManagementHeaderComponent,
+  ],
+  templateUrl: "./launch-settings.component.html",
+  styleUrl: "./launch-settings.component.scss",
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ProgramLaunchSettingsComponent {
+  private readonly api = inject(ProgramLaunchUseCase);
+  private readonly route = inject(ActivatedRoute);
+  private readonly destroy = inject(DestroyRef);
+  private readonly fb = inject(FormBuilder).nonNullable;
+  private readonly refresh = new BehaviorSubject(0);
+
+  readonly paths = AppRoutes;
+  readonly tabs = SETTINGS_TABS;
+  readonly basicFields: readonly {
+    key: keyof Omit<ProgramLaunchBasicSettings, "description" | "registrationLink">;
+    label: string;
+    type?: string;
+    maxLength?: number;
+  }[] = BASIC_FIELDS;
+  readonly dateFields = DATE_FIELDS;
+  readonly tab = signal<SettingsTab>("basic");
+  readonly fromLaunch = signal(false);
+  readonly program = signal<ProgramLaunchSettings | null>(null);
+  readonly cases = signal<ProgramLaunchCases | null>(null);
+  readonly loading = signal(false);
+  readonly saving = signal(false);
+  readonly loadError = signal<string | null>(null);
+  readonly casesError = signal<string | null>(null);
+  readonly saveError = signal<string | null>(null);
+  readonly saved = signal(false);
+  readonly confirmReopen = signal(false);
+  readonly basic = this.fb.group({
+    name: ["", [Validators.required, Validators.pattern(/\S/), Validators.maxLength(255)]],
+    city: [""],
+    tag: [""],
+    description: [""],
+    imageAddress: [""],
+    coverImageAddress: [""],
+    mobileCoverImageAddress: [""],
+    advertisementImageAddress: [""],
+    presentationAddress: [""],
+    landingUrl: [""],
+  });
+  readonly dates = this.fb.group({
+    datetimeStarted: [""],
+    datetimeRegistrationEnds: [""],
+    datetimeProjectSubmissionEnds: [""],
+    datetimeEvaluationEnds: [""],
+    datetimeFinished: [""],
+  });
+  readonly registration = this.fb.group({
+    registrationLink: ["", Validators.pattern(/https?:\/\/[^\s]+/i)],
+  });
+  readonly caseForm = this.fb.group({ options: [""] });
+
+  constructor() {
+    combineLatest([this.route.paramMap, this.route.queryParamMap, this.refresh])
+      .pipe(
+        switchMap(([params, query]) =>
+          defer(() => {
+            const id = Number(params.get("programId"));
+            const tab = settingsTab(query.get("tab"));
+            this.tab.set(tab);
+            this.fromLaunch.set(query.get("return") === "launch");
+            this.program.set(null);
+            this.cases.set(null);
+            this.saved.set(false);
+            this.saveError.set(null);
+            this.confirmReopen.set(false);
+            this.loadError.set(null);
+            this.casesError.set(null);
+            this.loading.set(true);
+            return forkJoin({
+              program: this.api.settings(id),
+              cases:
+                tab === "cases"
+                  ? this.api.cases(id).pipe(
+                      catchError(error => {
+                        this.casesError.set(evaluationError(error));
+                        return of(null);
+                      }),
+                    )
+                  : of(null),
+            }).pipe(
+              catchError(error => {
+                this.loadError.set(evaluationError(error));
+                return EMPTY;
+              }),
+              finalize(() => this.loading.set(false)),
+            );
+          }),
+        ),
+        takeUntilDestroyed(this.destroy),
+      )
+      .subscribe(({ program, cases }) => {
+        this.resetSettings(program);
+        if (cases) this.resetCases(cases);
+      });
+  }
+
+  private resetSettings(program: ProgramLaunchSettings) {
+    this.program.set(program);
+    const basicValues = {
+      name: program.name,
+      city: program.city ?? "",
+      tag: program.tag ?? "",
+      description: program.description ?? "",
+      imageAddress: program.imageAddress ?? "",
+      coverImageAddress: program.coverImageAddress ?? "",
+      mobileCoverImageAddress: program.mobileCoverImageAddress ?? "",
+      advertisementImageAddress: program.advertisementImageAddress ?? "",
+      presentationAddress: program.presentationAddress ?? "",
+      landingUrl: program.landingUrl ?? "",
+    };
+    this.basic.reset(basicValues);
+    this.dates.reset({
+      datetimeStarted: toMoscowInput(program.datetimeStarted),
+      datetimeRegistrationEnds: toMoscowInput(program.datetimeRegistrationEnds),
+      datetimeProjectSubmissionEnds: toMoscowInput(program.datetimeProjectSubmissionEnds),
+      datetimeEvaluationEnds: toMoscowInput(program.datetimeEvaluationEnds),
+      datetimeFinished: toMoscowInput(program.datetimeFinished),
+    });
+    this.registration.reset({ registrationLink: program.registrationLink ?? "" });
+  }
+
+  private resetCases(cases: ProgramLaunchCases) {
+    this.cases.set(cases);
+    this.caseForm.reset({ options: cases.options.join("\n") });
+  }
+
+  private dirty(): boolean {
+    return this.basic.dirty || this.dates.dirty || this.registration.dirty || this.caseForm.dirty;
+  }
+
+  canDeactivate(): boolean {
+    return (
+      !this.saving() &&
+      (!this.dirty() || window.confirm("Есть несохранённые изменения. Выйти без сохранения?"))
+    );
+  }
+
+  @HostListener("window:beforeunload", ["$event"])
+  beforeUnload(event: BeforeUnloadEvent): void {
+    if (this.dirty() || this.saving()) event.preventDefault();
+  }
+
+  reload(): void {
+    if (this.canDeactivate()) this.refresh.next(this.refresh.value + 1);
+  }
+
+  save(reopen = false): void {
+    const program = this.program();
+    if (!program || this.saving()) return;
+
+    const tab = this.tab();
+    const form =
+      tab === "cases"
+        ? this.caseForm
+        : tab === "registration"
+          ? this.registration
+          : tab === "dates"
+            ? this.dates
+            : this.basic;
+    if (!form.dirty) return;
+    if (form.invalid) {
+      form.markAllAsTouched();
+      this.saveError.set(
+        tab === "registration"
+          ? "Укажите ссылку, которая начинается с http:// или https://."
+          : "Проверьте заполненные поля.",
+      );
+      return;
+    }
+
+    this.saved.set(false);
+    this.saveError.set(null);
+    this.confirmReopen.set(false);
+    if (tab === "cases") {
+      const cases = this.cases();
+      if (!cases) return;
+      const options = this.caseForm.controls.options.value
+        .split(/\r?\n/)
+        .map(value => value.trim())
+        .filter(Boolean);
+      this.saveRequest(
+        this.api
+          .updateCases(program.id, options, cases.updatedAt)
+          .pipe(map(value => () => this.resetCases(value))),
+      );
+      return;
+    }
+    const fields = Object.fromEntries(
+      Object.entries(form.controls)
+        .filter(([, control]) => control.dirty)
+        .map(([field, control]) => {
+          const value = control.value.trim();
+          if (tab !== "dates") {
+            return [
+              field,
+              field === "name" || field === "city" || field === "tag" ? value : value || null,
+            ];
+          }
+          return [field, value ? new Date(`${value}:00+03:00`).toISOString() : null];
+        }),
+    );
+    this.saveRequest(
+      this.api
+        .updateSettings(program.id, tab === "dates" ? "dates" : "basic", {
+          ...fields,
+          expectedUpdatedAt: program.updatedAt,
+          ...(reopen ? { confirmReopen: true } : {}),
+        })
+        .pipe(map(value => () => this.resetSettings(value))),
+    );
+  }
+
+  private saveRequest(response: Observable<() => void>): void {
+    this.saving.set(true);
+    response
+      .pipe(
+        finalize(() => this.saving.set(false)),
+        takeUntilDestroyed(this.destroy),
+      )
+      .subscribe({
+        next: apply => {
+          apply();
+          this.saved.set(true);
+        },
+        error: error => {
+          if (
+            error instanceof HttpErrorResponse &&
+            error.error?.code === "reopen_confirmation_required"
+          ) {
+            this.confirmReopen.set(true);
+          } else {
+            this.saveError.set(evaluationError(error));
+          }
+        },
+      });
+  }
+}
