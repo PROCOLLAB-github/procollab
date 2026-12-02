@@ -57,6 +57,8 @@ export const AppRoutes = {
       `/office/program/${programId}/analytics/participants`,
     analyticsProjects: (programId: number | string) =>
       `/office/program/${programId}/analytics/projects`,
+    analyticsCertificates: (programId: number | string) =>
+      `/office/program/${programId}/analytics/certificates`,
     members: (programId: number | string) => `/office/program/${programId}/members`,
     register: (programId: number | string) => `/office/program/${programId}/register`,
   },

@@ -46,7 +46,8 @@
   }
 
   &__participants-link,
-  &__projects-link {
+  &__projects-link,
+  &__certificates-link {
     color: var(--ui-accent);
     text-decoration: underline;
     text-underline-offset: 0.2em;

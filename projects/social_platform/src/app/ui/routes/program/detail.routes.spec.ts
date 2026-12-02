@@ -29,6 +29,14 @@ describe("PROGRAM_DETAIL_ROUTES", () => {
     expect(children?.find(route => route.path === "projects")?.component).toBeDefined();
   });
 
+  it("регистрирует сертификаты в аналитике с проверкой выхода", () => {
+    const certificatesRoute = PROGRAM_DETAIL_ROUTES.find(
+      route => route.path === "",
+    )?.children?.find(route => route.path === "analytics/certificates");
+    expect(certificatesRoute?.loadComponent).toBeDefined();
+    expect(certificatesRoute?.canDeactivate).toHaveLength(1);
+  });
+
   it("перенаправляет legacy register URL на detail программы", () => {
     const registerRoute = PROGRAM_DETAIL_ROUTES.find(route => route.path === "register");
 

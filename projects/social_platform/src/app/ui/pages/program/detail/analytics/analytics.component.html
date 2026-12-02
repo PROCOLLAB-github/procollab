@@ -11,6 +11,9 @@
           </a>
           <a class="analytics__projects-link" [routerLink]="projectsPath(id)"> Список проектов </a>
           <a class="analytics__projects-link" [routerLink]="evaluationPath(id)"> Оценивание </a>
+          <a class="analytics__certificates-link" [routerLink]="certificatesPath(id)"
+            >Сертификаты</a
+          >
         }
         @if (data()) {
           <button

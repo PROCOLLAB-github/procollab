@@ -215,11 +215,15 @@ describe("ProgramAnalyticsComponent", () => {
     expect(host.querySelector(".analytics__projects-link")?.getAttribute("href")).toBe(
       "/office/program/12/analytics/projects",
     );
+    expect(host.querySelector(".analytics__certificates-link")?.getAttribute("href")).toBe(
+      "/office/program/12/analytics/certificates",
+    );
 
     analytics.programId.set(null);
     fixture.detectChanges();
     expect(host.querySelector(".analytics__participants-link")).toBeNull();
     expect(host.querySelector(".analytics__projects-link")).toBeNull();
+    expect(host.querySelector(".analytics__certificates-link")).toBeNull();
   });
 
   describe("cases from manager overview", () => {

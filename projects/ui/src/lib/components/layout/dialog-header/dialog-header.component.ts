@@ -10,7 +10,13 @@ import { ButtonDirective } from "../../primitives/button/button.directive";
   template: `<header class="dialog-header">
     <h2 [id]="titleId()">{{ title() }}</h2>
     @if (closable()) {
-      <button appButton="icon" type="button" aria-label="Закрыть" (click)="closed.emit()">
+      <button
+        appButton="icon"
+        type="button"
+        aria-label="Закрыть"
+        [disabled]="closeDisabled()"
+        (click)="closed.emit()"
+      >
         <i appIcon icon="cross" appSquare="16" aria-hidden="true"></i>
       </button>
     }
@@ -37,5 +43,6 @@ export class DialogHeaderComponent {
   readonly title = input.required<string>();
   readonly titleId = input<string>();
   readonly closable = input(true);
+  readonly closeDisabled = input(false);
   readonly closed = output<void>();
 }
