@@ -4,6 +4,7 @@ name: Проверка сертификатов программ для prod
 on:
   push:
     branches: [qa/prod-program-certificates-20261202]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
