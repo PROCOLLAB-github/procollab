@@ -6,20 +6,26 @@
       <!-- advertisementImageAddress поле только для тех кто не участник программы поэтому нельзя сделать toggle и давать появляться или нет полю -->
       @if (!program()!.isUserMember && !program()!.isUserManager && !program()!.isUserExpert) {
         <div class="program__advertisement">
-          <img
-            [src]="program()!.advertisementImageAddress"
-            [alt]="program()!.name"
-            loading="lazy"
-            decoding="async"
-          />
+          @if (program()!.advertisementImageAddress) {
+            <img
+              [src]="program()!.advertisementImageAddress"
+              [alt]="program()!.name"
+              loading="lazy"
+              decoding="async"
+            />
+          }
         </div>
+        @if (publicPage()) {
+          <ng-container [ngTemplateOutlet]="aboutProgram" />
+        }
       } @else {
         <div class="program__details">
           @if (appWidth !== 1000) {
             <div class="program__left">
               <aside class="program__aside">
                 @if (
-                  program()!.isUserMember || program()!.isUserManager || program()!.isUserExpert
+                  !program()!.preview &&
+                  (program()!.isUserMember || program()!.isUserManager || program()!.isUserExpert)
                 ) {
                   <app-program-role-widget></app-program-role-widget>
                 }
@@ -28,28 +34,10 @@
           }
 
           <div class="program__content">
-            @if (program()!.isUserMember) {
+            @if (program()!.isUserMember && !program()!.preview) {
               <app-my-certificate [programId]="program()!.id" />
             }
-            <div class="about program__about">
-              <div class="about__head">
-                <h3 class="text-body-12 about__title">о программе</h3>
-                <i appIcon icon="folder" appSquare="12" class="about__head--icon"></i>
-              </div>
-              @if (program()!.description) {
-                <div class="text-body-10 about__text">
-                  <p #descEl [innerHTML]="program()!.description | parseLinks | parseBreaks"></p>
-                  @if (descriptionExpandable()) {
-                    <div
-                      class="read-more"
-                      (click)="onExpandDescription(descEl, 'expanded', readFullDescription())"
-                    >
-                      {{ readFullDescription() ? "cкрыть" : "подробнее" }}
-                    </div>
-                  }
-                </div>
-              }
-            </div>
+            <ng-container [ngTemplateOutlet]="aboutProgram" />
             <div class="news">
               @if (program()!.isUserManager) {
                 <app-news-form
@@ -58,7 +46,7 @@
                   (addNews)="onAddNews($event)"
                 ></app-news-form>
               }
-              @if (program()!.isUserMember || program()!.isUserManager) {
+              @if (!program()!.preview && (program()!.isUserMember || program()!.isUserManager)) {
                 @for (n of news(); track n.id) {
                   <app-news-card
                     class="news__item"
@@ -101,6 +89,39 @@
       }
     </section>
   </main>
+
+  <ng-template #aboutProgram>
+    <div class="about program__about">
+      <div class="about__head">
+        <h3 class="text-body-12 about__title">о программе</h3>
+        <i appIcon icon="folder" appSquare="12" class="about__head--icon"></i>
+      </div>
+      @if (program()!.description) {
+        <div class="text-body-10 about__text">
+          <p
+            #descEl
+            [class.expanded]="program()!.preview || publicPage()"
+            [innerHTML]="program()!.description | parseLinks | parseBreaks"
+          ></p>
+          @if (!publicPage() && !program()!.preview && descriptionExpandable()) {
+            <div
+              class="read-more"
+              (click)="onExpandDescription(descEl, 'expanded', readFullDescription())"
+            >
+              {{ readFullDescription() ? "cкрыть" : "подробнее" }}
+            </div>
+          }
+        </div>
+      }
+      @if (program()!.landingUrl; as landingUrl) {
+        @if (program()!.preview) {
+          <p>Сайт программы: {{ landingUrl }}</p>
+        } @else {
+          <a [href]="landingUrl" target="_blank" rel="noopener noreferrer">Сайт программы</a>
+        }
+      }
+    </div>
+  </ng-template>
 
   <app-modal [open]="showProgramModal()" (openChange)="showProgramModal.set(!showProgramModal())">
     <div class="cancel">

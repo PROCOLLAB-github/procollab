@@ -209,6 +209,9 @@ describe("ProgramAnalyticsComponent", () => {
     const fixture = TestBed.createComponent(ProgramAnalyticsComponent);
     const host = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
+    expect(host.querySelector(".analytics__settings-link")?.getAttribute("href")).toBe(
+      "/office/program/12/management/settings",
+    );
     expect(host.querySelector(".analytics__participants-link")?.getAttribute("href")).toBe(
       "/office/program/12/analytics/participants",
     );
@@ -221,6 +224,7 @@ describe("ProgramAnalyticsComponent", () => {
 
     analytics.programId.set(null);
     fixture.detectChanges();
+    expect(host.querySelector(".analytics__settings-link")).toBeNull();
     expect(host.querySelector(".analytics__participants-link")).toBeNull();
     expect(host.querySelector(".analytics__projects-link")).toBeNull();
     expect(host.querySelector(".analytics__certificates-link")).toBeNull();

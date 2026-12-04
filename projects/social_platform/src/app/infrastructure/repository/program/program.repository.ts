@@ -31,6 +31,7 @@ import { ApplyToProgramDTO } from "@domain/program/dto/apply-to-program.model";
 import { ApplyToProgramResponse } from "@domain/program/results/apply-to-program";
 import { userFromRaw } from "@utils/userRaw";
 import { EventBus } from "@domain/shared/event-bus";
+import { ProgramUpdated } from "@domain/program/program-updated.event";
 import { LoggedOut } from "@domain/auth/events/logged-out.event";
 import {
   ProgramAnalyticsAttentionPage,
@@ -96,6 +97,10 @@ export class ProgramRepository implements ProgramRepositoryPort {
   }
 
   private initializeEvents(): void {
+    this.eventBus.on<ProgramUpdated>("ProgramUpdated").subscribe(event => {
+      const id = this.normalizeProgramId(event.payload.programId);
+      if (id !== null) this.entityCache.invalidate(id);
+    });
     this.eventBus.on<LoggedOut>("LoggedOut").subscribe({
       next: () => {
         this.entityCache.clear();

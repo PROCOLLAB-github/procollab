@@ -1,0 +1,73 @@
+<!-- @format -->
+<section
+  class="managed program-launch-controls"
+  aria-label="Мои программы"
+  [attr.aria-busy]="loading()"
+>
+  <div class="managed__toolbar">
+    <app-search
+      [formControl]="search"
+      [openable]="false"
+      placeholder="Поиск по названию программы"
+    />
+  </div>
+  @if (loading()) {
+    <p role="status">Загружаем программы…</p>
+  } @else if (error()) {
+    <div appAlert="error" role="alert">
+      {{ error() }} <button appButton="secondary" (click)="reload()">Повторить</button>
+    </div>
+  } @else if (data(); as data) {
+    <div class="managed__list">
+      @for (program of data.results; track program.id) {
+        <article class="managed__card">
+          <h2>{{ program.name }}</h2>
+          <p>{{ program.draft ? "Черновик" : "Опубликована" }}</p>
+          @if (program.draft) {
+            <a
+              class="ui-button ui-button--secondary"
+              [routerLink]="paths.program.launch(program.id)"
+              >К подготовке</a
+            >
+          } @else {
+            <a
+              class="ui-button ui-button--secondary"
+              [routerLink]="paths.program.management(program.id)"
+              >К настройкам</a
+            >
+            <a class="ui-button ui-button--text" [routerLink]="paths.program.detail(program.id)"
+              >Открыть программу</a
+            >
+          }
+        </article>
+      } @empty {
+        <div class="managed__empty">
+          @if (search.value) {
+            <h2>Программы не найдены</h2>
+            <p>Попробуйте изменить название в поиске.</p>
+            <button appButton="secondary" (click)="search.setValue('')">Сбросить поиск</button>
+          } @else if (offset()) {
+            <p>На этой странице программ нет.</p>
+            <button appButton="secondary" (click)="page(-1)">На предыдущую страницу</button>
+          } @else {
+            <h2>Программы пока не созданы</h2>
+            <p>
+              Здесь появятся программы, которыми вы управляете, включая незавершенные черновики.
+            </p>
+          }
+        </div>
+      }
+    </div>
+    @if (data.count > 10 || offset()) {
+      <app-pagination
+        [loading]="loading()"
+        [previousDisabled]="offset() === 0"
+        [nextDisabled]="rangeEnd() >= data.count"
+        (previous)="page(-1)"
+        (next)="page(1)"
+        >{{ data.results.length ? offset() + 1 : 0 }}–{{ rangeEnd() }} из
+        {{ data.count }}</app-pagination
+      >
+    }
+  }
+</section>

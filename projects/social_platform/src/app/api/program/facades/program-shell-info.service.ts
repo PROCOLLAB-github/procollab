@@ -12,6 +12,9 @@ import {
   loading,
   success,
 } from "@domain/shared/async-state";
+import { EventBus } from "@domain/shared/event-bus";
+import { ProgramUpdated } from "@domain/program/program-updated.event";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { Observable, finalize, shareReplay, of, tap } from "rxjs";
 import { clearCacheKey, readCache, writeCache } from "@utils/cache";
 import { plainToInstance } from "class-transformer";
@@ -49,6 +52,17 @@ export class ProgramShellInfoService {
 
   private allProgramsInflight: Observable<Result<ApiPagination<Program>, unknown>> | null = null;
   private filteredInflight: Observable<Result<ApiPagination<Program>, unknown>> | null = null;
+
+  constructor() {
+    inject(EventBus)
+      .on<ProgramUpdated>("ProgramUpdated")
+      .pipe(takeUntilDestroyed())
+      .subscribe(({ payload }) => {
+        if (this.programs().some(program => program.id === payload.programId)) {
+          this.refreshPrograms();
+        }
+      });
+  }
 
   ensureProgramsLoaded(filter?: HttpParams): Observable<Result<ApiPagination<Program>, unknown>> {
     const isFiltered = !!filter && filter.keys().length > 0;

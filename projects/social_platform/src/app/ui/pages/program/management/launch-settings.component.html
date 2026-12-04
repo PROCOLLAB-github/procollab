@@ -1,0 +1,151 @@
+<!-- @format -->
+
+<main class="settings program-launch-controls">
+  @if (loading()) {
+    <p role="status">Загружаем настройки программы…</p>
+  }
+  @if (loadError(); as error) {
+    <div appAlert="error" role="alert">
+      <p>{{ error }}</p>
+      <button appButton="secondary" type="button" (click)="reload()">Обновить данные</button>
+    </div>
+  }
+  @if (program(); as program) {
+    <app-program-management-header
+      [programId]="program.id"
+      [name]="program.name"
+      [draft]="program.draft"
+      active="settings"
+    />
+    <section class="settings__editor" aria-label="Настройки программы">
+      <nav class="settings__tabs" aria-label="Разделы настроек">
+        @for (item of tabs; track item.id) {
+          <a
+            class="ui-button ui-button--secondary"
+            [routerLink]="paths.program.management(program.id)"
+            [queryParams]="{ tab: item.id, return: fromLaunch() ? 'launch' : null }"
+            [attr.aria-current]="tab() === item.id ? 'page' : null"
+            >{{ item.label }}</a
+          >
+        }
+      </nav>
+      @switch (tab()) {
+        @case ("basic") {
+          <form id="program-basic" [formGroup]="basic" (ngSubmit)="save()">
+            <fieldset [disabled]="saving() || confirmReopen()">
+              <legend>Страница программы</legend>
+              @for (field of basicFields; track field.key) {
+                <label
+                  >{{ field.label }}
+                  <input
+                    appField
+                    [formControlName]="field.key"
+                    [type]="field.type ?? 'text'"
+                    [attr.maxlength]="field.maxLength ?? null"
+                  />
+                </label>
+              }
+              <label
+                >Описание программы
+                <textarea appField formControlName="description" rows="6"></textarea>
+              </label>
+            </fieldset>
+          </form>
+        }
+        @case ("dates") {
+          <form id="program-dates" [formGroup]="dates" (ngSubmit)="save()">
+            <fieldset [disabled]="saving() || confirmReopen()">
+              <legend>Сроки программы</legend>
+              <p>Укажите даты и время по Москве (UTC+3).</p>
+              @for (field of dateFields; track field.key) {
+                <label
+                  >{{ field.label }}
+                  <input appField [formControlName]="field.key" type="datetime-local" />
+                </label>
+              }
+            </fieldset>
+          </form>
+        }
+        @case ("registration") {
+          <form id="program-registration" [formGroup]="registration" (ngSubmit)="save()">
+            <fieldset [disabled]="saving()">
+              <legend>Регистрация участников</legend>
+              <p>Участники перейдут на эту страницу по кнопке регистрации.</p>
+              <label
+                >Ссылка на регистрацию
+                <input appField formControlName="registrationLink" type="url" />
+              </label>
+            </fieldset>
+          </form>
+        }
+        @case ("cases") {
+          @if (casesError(); as error) {
+            <div appAlert="error" role="alert">
+              <p>{{ error }}</p>
+              <button appButton="secondary" type="button" (click)="reload()">
+                Обновить данные
+              </button>
+            </div>
+          } @else if (cases()) {
+            <form id="program-cases" [formGroup]="caseForm" (ngSubmit)="save()">
+              <fieldset [disabled]="saving()">
+                <legend>Кейсы программы</legend>
+                <label
+                  >Названия кейсов
+                  <textarea
+                    appField
+                    formControlName="options"
+                    rows="6"
+                    aria-describedby="case-options-hint"
+                  ></textarea>
+                </label>
+                <p id="case-options-hint">Укажите каждый кейс с новой строки.</p>
+              </fieldset>
+            </form>
+          }
+        }
+      }
+      @if (saveError(); as error) {
+        <div appAlert="error" role="alert">
+          <p>{{ error }}</p>
+          <button appButton="secondary" type="button" (click)="reload()">Обновить данные</button>
+        </div>
+      }
+      @if (confirmReopen()) {
+        <div appAlert="warning" role="alert">
+          <p>Изменение сроков снова откроет приём проектов или оценивание.</p>
+          <button appButton="primary" type="button" (click)="save(true)">
+            Подтвердить и сохранить
+          </button>
+          <button appButton="secondary" type="button" (click)="confirmReopen.set(false)">
+            Отмена
+          </button>
+        </div>
+      }
+      @if (saved()) {
+        <p appAlert="success" role="status">Изменения сохранены.</p>
+      }
+      <div class="settings__actions">
+        @if (tab() !== "cases" || cases()) {
+          <button
+            appButton="primary"
+            type="submit"
+            [attr.form]="'program-' + tab()"
+            [disabled]="saving() || confirmReopen()"
+            [appButtonLoading]="saving()"
+          >
+            Сохранить изменения
+          </button>
+        }
+        @if (fromLaunch()) {
+          <a
+            class="ui-button ui-button--secondary"
+            [routerLink]="paths.program.launch(program.id)"
+            [state]="{ focusLaunchChecklist: true }"
+            >К подготовке программы</a
+          >
+        }
+      </div>
+    </section>
+  }
+</main>

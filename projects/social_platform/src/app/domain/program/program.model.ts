@@ -11,6 +11,8 @@ export class Program {
   id!: number;
   imageAddress!: string;
   coverImageAddress!: string;
+  mobileCoverImageAddress?: string | null;
+  landingUrl?: string | null;
   presentationAddress!: string;
   advertisementImageAddress!: string;
   name!: string;
@@ -31,6 +33,10 @@ export class Program {
   likesCount!: number;
   isUserLiked!: boolean;
   isUserManager!: boolean;
+  canManageProgram?: boolean;
+  preview?: boolean;
+  draft?: boolean;
+  isCompetitive?: boolean;
   isUserExpert?: boolean;
   isUserMember!: boolean;
   currentProjectApplication!: ProgramCurrentApplication | null;
