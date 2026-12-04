@@ -18,18 +18,31 @@
     }
     @if (invitation(); as invite) {
       <header>
-        <p class="expert-invitation__eyebrow">Приглашение эксперта</p>
+        <p class="expert-invitation__eyebrow">
+          {{ isOrganizer ? "Приглашение организатора" : "Приглашение эксперта" }}
+        </p>
         <h1>{{ invite.program.name }}</h1>
       </header>
       @if (mode() === "joined") {
         <h2>Вы присоединились к программе</h2>
-        <p>Теперь вы эксперт программы. Организатор сможет назначить вам проекты на оценку.</p>
+        @if (isOrganizer) {
+          <p>Теперь вы можете управлять этой программой и приглашать коллег.</p>
+        } @else {
+          <p>Теперь вы эксперт программы. Организатор сможет назначить вам проекты на оценку.</p>
+        }
         <a
           appButton="primary"
-          [routerLink]="paths.office.evaluation()"
-          [queryParams]="{ program: invite.program.id }"
-          >Перейти к проектам</a
-        ><a appButton="secondary" routerLink="/office/evaluation">Мои программы</a>
+          [routerLink]="destination(invite.program.id)"
+          [queryParams]="isOrganizer ? { tab: 'organizers' } : { program: invite.program.id }"
+          >{{ isOrganizer ? "Открыть управление" : "Перейти к проектам" }}</a
+        >
+        @if (isOrganizer) {
+          <a appButton="secondary" [routerLink]="organizerProgramLink(invite.program)">
+            {{ isDraft(invite.program) ? "К подготовке программы" : "На страницу программы" }}
+          </a>
+        } @else {
+          <a appButton="secondary" routerLink="/office/evaluation">Мои программы</a>
+        }
       } @else if (
         invite.status === "accepted" &&
         mode() !== "login" &&
@@ -37,13 +50,16 @@
         mode() !== "sent"
       ) {
         <h2>Приглашение уже принято</h2>
-        <p>Войдите с почтой {{ invite.email }}, чтобы открыть свои программы.</p>
+        <p>
+          Войдите с почтой {{ invite.email }}, чтобы
+          {{ isOrganizer ? "открыть управление программой." : "открыть свои программы." }}
+        </p>
         @if (invite.matchesAccount) {
           <a
             appButton="primary"
-            [routerLink]="paths.office.evaluation()"
-            [queryParams]="{ program: invite.program.id }"
-            >Перейти к проектам</a
+            [routerLink]="destination(invite.program.id)"
+            [queryParams]="isOrganizer ? { tab: 'organizers' } : { program: invite.program.id }"
+            >{{ isOrganizer ? "Открыть управление" : "Перейти к проектам" }}</a
           >
         } @else {
           <a
@@ -70,22 +86,22 @@
           Войти в другой аккаунт
         </a>
       } @else if (hasSession() && invite.matchesAccount) {
-        <h2>Стать экспертом программы</h2>
+        <h2>{{ isOrganizer ? "Стать организатором программы" : "Стать экспертом программы" }}</h2>
         <p>Приглашение для {{ invite.email }}. Ваш аккаунт и другие роли сохранятся.</p>
         <button type="button" appButton="primary" [disabled]="busy()" (click)="accept()">
           Принять приглашение</button
-        ><a appButton="secondary" routerLink="/office/evaluation">Вернуться к программам</a>
+        ><a
+          appButton="secondary"
+          [routerLink]="isOrganizer ? paths.program.list() : paths.office.evaluation()"
+          >Вернуться к программам</a
+        >
       } @else {
         @switch (mode()) {
           @case ("register") {
-            <h2>Создание аккаунта эксперта</h2>
+            <h2>{{ isOrganizer ? "Создать аккаунт" : "Создание аккаунта эксперта" }}</h2>
             <label
-              >Email из приглашения<input
-                appField
-                type="email"
-                [value]="invite.email"
-                readonly
-                autocomplete="email"
+              >{{ isOrganizer ? "Почта из приглашения" : "Email из приглашения"
+              }}<input appField type="email" [value]="invite.email" readonly autocomplete="email"
             /></label>
             <form [formGroup]="registration" (ngSubmit)="register()" novalidate>
               <div class="expert-invitation__names">
@@ -111,6 +127,17 @@
                     "
                 /></label>
               </div>
+              @if (isOrganizer) {
+                <label
+                  >Дата рождения *<input
+                    appField
+                    type="date"
+                    [formControl]="organizerBirthday"
+                    autocomplete="bday"
+                    [attr.aria-invalid]="organizerBirthday.touched && organizerBirthday.invalid"
+                    required
+                /></label>
+              }
               <label
                 >Пароль *<input
                   appField
@@ -173,7 +200,8 @@
             <p>Войдите с почтой из приглашения. Затем вы сможете присоединиться к программе.</p>
             <form (submit)="$event.preventDefault(); signIn()" novalidate>
               <label
-                >Email из приглашения<input
+                >{{ isOrganizer ? "Почта из приглашения" : "Email из приглашения"
+                }}<input
                   appField
                   [value]="invite.email"
                   readonly
@@ -220,18 +248,23 @@
             </button>
           }
           @default {
-            <h2>Вас пригласили стать экспертом</h2>
-            <p>
-              Приглашение для {{ invite.email }}. После принятия организатор сможет назначить вам
-              проекты на оценку.
-            </p>
+            @if (isOrganizer) {
+              <h2>Присоединиться к программе</h2>
+              <p>Приглашение отправлено на {{ invite.email }}.</p>
+            } @else {
+              <h2>Вас пригласили стать экспертом</h2>
+              <p>
+                Приглашение для {{ invite.email }}. После принятия организатор сможет назначить вам
+                проекты на оценку.
+              </p>
+            }
             @if (invite.accountExists) {
               <button type="button" appButton="primary" (click)="changeMode('login')">
                 Войти и принять приглашение
               </button>
             } @else {
               <button type="button" appButton="primary" (click)="changeMode('register')">
-                Создать аккаунт эксперта</button
+                {{ isOrganizer ? "Создать аккаунт" : "Создать аккаунт эксперта" }}</button
               ><button type="button" appButton="secondary" (click)="changeMode('login')">
                 У меня уже есть аккаунт
               </button>

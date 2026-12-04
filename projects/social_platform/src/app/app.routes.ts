@@ -31,6 +31,27 @@ export const APP_ROUTES: Routes = [
       ),
   },
   {
+    path: "organizer-invitation/:token",
+    data: { invitationRole: "organizer" },
+    loadComponent: () =>
+      import("./ui/pages/evaluation/invitation/expert-invitation.component").then(
+        c => c.ExpertInvitationComponent,
+      ),
+  },
+  {
+    path: "organizer-password-reset",
+    loadComponent: () => import("./ui/pages/auth/auth.component").then(c => c.AuthComponent),
+    children: [
+      {
+        path: "",
+        loadComponent: () =>
+          import("./ui/pages/auth/set-password/set-password.component").then(
+            c => c.SetPasswordComponent,
+          ),
+      },
+    ],
+  },
+  {
     path: "error",
     loadChildren: () => import("./ui/routes/error/error.routes").then(c => c.ERROR_ROUTES),
   },

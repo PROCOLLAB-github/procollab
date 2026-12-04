@@ -1,0 +1,267 @@
+/** @format */
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.ui-field {
+  width: 100%;
+}
+
+.organizers__dialog,
+.organizers__dialog form {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.organizers__card {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.organizers h2,
+.organizers__dialog h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.organizers p,
+.organizers__dialog p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--grey-for-text);
+}
+
+.organizers__heading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--accent);
+}
+
+.organizers__heading > button {
+  flex-shrink: 0;
+}
+
+.organizers__filters {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(180px, 1fr);
+  gap: 16px;
+}
+
+.organizers label,
+.organizers__dialog label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.organizers__table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.organizers__table th {
+  font-weight: 400;
+  color: var(--grey-for-text);
+  text-align: left;
+  background: var(--background-grey);
+}
+
+.organizers__table td,
+.organizers__table th {
+  padding: 12px;
+  overflow-wrap: anywhere;
+  vertical-align: middle;
+}
+
+.organizers__table th:first-child {
+  width: 40%;
+}
+
+.organizers__table th:nth-child(2) {
+  width: 36%;
+}
+
+.organizers__table tbody tr {
+  height: 64px;
+  border-bottom: 1px solid var(--medium-grey-for-outline);
+}
+
+.organizers__person {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
+  font-size: 14px;
+}
+
+.organizers__person app-avatar {
+  flex-shrink: 0;
+}
+
+.organizers__avatar {
+  display: grid;
+  flex: 0 0 32px;
+  place-items: center;
+  height: 32px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--accent-light);
+  border-radius: 50%;
+}
+
+.organizers__person > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.organizers__email,
+.organizers__muted {
+  color: var(--grey-for-text);
+}
+
+.organizers__pagination {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: flex-end;
+  color: var(--grey-for-text);
+}
+
+.organizers__actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.organizers__dialog {
+  width: 100%;
+  max-width: 512px;
+}
+
+@media (max-width: 999px) {
+  .organizers__filters {
+    grid-template-columns: 1fr;
+  }
+
+  .organizers__heading {
+    gap: 8px;
+  }
+
+  .organizers__heading > button {
+    margin-block: 6px;
+  }
+
+  .organizers__table,
+  .organizers__table tbody,
+  .organizers__table tr,
+  .organizers__table td {
+    box-sizing: border-box;
+    display: block;
+    width: 100%;
+  }
+
+  .organizers__table thead {
+    display: none;
+  }
+
+  .organizers__table tbody tr {
+    height: auto;
+    padding: 12px 0;
+  }
+
+  .organizers__table td {
+    padding: 3px 0;
+  }
+
+  .organizers__table td[data-label] {
+    display: grid;
+    grid-template-columns: minmax(60px, 1fr) minmax(0, 2fr);
+    gap: 8px;
+    align-items: baseline;
+
+    &::before {
+      font-size: 12px;
+      color: var(--grey-for-text);
+      content: attr(data-label);
+    }
+  }
+
+  .organizers__person {
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 24px;
+  }
+
+  .organizers__dialog .organizers__actions {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .organizers__dialog .organizers__actions > button {
+    margin-block: 6px;
+  }
+
+  .organizers__dialog .organizers__actions > button:last-child {
+    flex: 1;
+  }
+}
+
+.organizers__badge {
+  color: var(--grey-for-text);
+
+  &--ready { color: var(--green-dark); }
+  &--error { color: var(--red-dark); }
+}
+
+.organizers__table th:last-child {
+  width: 44px;
+}
+
+.organizers__row-actions {
+  padding: 4px !important;
+  text-align: right;
+}
+
+.organizers__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 999px) {
+  .organizers__table tr {
+    position: relative;
+  }
+
+  .organizers__table td:first-child {
+    padding-right: 44px;
+  }
+
+  .organizers__table td.organizers__row-actions {
+    position: absolute;
+    top: 8px;
+    right: 0;
+    width: 44px;
+  }
+}

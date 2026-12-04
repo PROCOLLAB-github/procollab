@@ -87,6 +87,18 @@ export class AuthPasswordService {
       .pipe(
         tap(result => {
           if (result.ok) {
+            const invitation = this.route.snapshot.queryParamMap.get("organizer_invitation");
+            if (
+              this.route.parent?.snapshot.routeConfig?.path === "organizer-password-reset" &&
+              invitation &&
+              /^[A-Za-z0-9_-]{20,100}$/.test(invitation)
+            ) {
+              void this.router.navigate([AppRoutes.program.organizerInvitation(invitation)], {
+                queryParams: { mode: "login" },
+                replaceUrl: true,
+              });
+              return;
+            }
             this.router
               .navigateByUrl(AppRoutes.auth.login())
               .then(() => this.logger.debug("SetPasswordComponent"));

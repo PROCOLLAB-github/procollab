@@ -12,7 +12,7 @@ import {
 import { HttpErrorResponse } from "@angular/common/http";
 import { FormBuilder, ReactiveFormsModule, Validators } from "@angular/forms";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { ActivatedRoute, RouterLink } from "@angular/router";
+import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import {
   BehaviorSubject,
   catchError,
@@ -38,6 +38,7 @@ import {
 import { evaluationError } from "@utils/evaluation-workspace";
 import { ProgramManagementHeaderComponent } from "./management-header.component";
 import { ProgramMaterialsComponent } from "./program-materials.component";
+import { ManagementOrganizersComponent } from "./organizers/organizers.component";
 
 const BASIC_FIELDS = [
   { key: "name", label: "Название программы", maxLength: 255 },
@@ -70,6 +71,7 @@ const SETTINGS_TABS = [
   { id: "registration", label: "Регистрация" },
   { id: "cases", label: "Кейсы" },
   { id: "materials", label: "Материалы" },
+  { id: "organizers", label: "Организаторы" },
 ] as const;
 
 type SettingsTab = (typeof SETTINGS_TABS)[number]["id"];
@@ -95,6 +97,7 @@ function toMoscowInput(value: string | null): string {
     FieldDirective,
     ProgramManagementHeaderComponent,
     ProgramMaterialsComponent,
+    ManagementOrganizersComponent,
   ],
   templateUrl: "./launch-settings.component.html",
   styleUrl: "./launch-settings.component.scss",
@@ -103,9 +106,11 @@ function toMoscowInput(value: string | null): string {
 export class ProgramLaunchSettingsComponent {
   private readonly api = inject(ProgramLaunchUseCase);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly destroy = inject(DestroyRef);
   private readonly fb = inject(FormBuilder).nonNullable;
   private readonly materialsEditor = viewChild(ProgramMaterialsComponent);
+  private readonly organizersEditor = viewChild(ManagementOrganizersComponent);
   private readonly refresh = new BehaviorSubject(0);
 
   readonly paths = AppRoutes;
@@ -233,7 +238,8 @@ export class ProgramLaunchSettingsComponent {
       this.dates.dirty ||
       this.registration.dirty ||
       this.caseForm.dirty ||
-      !!this.materialsEditor()?.hasUnsavedChanges()
+      !!this.materialsEditor()?.hasUnsavedChanges() ||
+      !!this.organizersEditor()?.dirty()
     );
   }
 
@@ -241,13 +247,33 @@ export class ProgramLaunchSettingsComponent {
     return (
       !this.saving() &&
       !this.materialsEditor()?.busy() &&
+      !this.organizersEditor()?.busy() &&
       (!this.dirty() || window.confirm("Есть несохранённые изменения. Выйти без сохранения?"))
     );
   }
 
   @HostListener("window:beforeunload", ["$event"])
   beforeUnload(event: BeforeUnloadEvent): void {
-    if (this.dirty() || this.saving() || this.materialsEditor()?.busy()) event.preventDefault();
+    if (
+      this.dirty() ||
+      this.saving() ||
+      this.materialsEditor()?.busy() ||
+      this.organizersEditor()?.busy()
+    )
+      event.preventDefault();
+  }
+
+  readonly confirmDiscardInvitation = async () =>
+    window.confirm("Закрыть приглашение без отправки?");
+
+  leaveOrganizers(): void {
+    const program = this.program();
+    this.program.set(null);
+    this.cases.set(null);
+    void this.router.navigateByUrl(
+      program && !program.draft ? this.paths.program.detail(program.id) : this.paths.program.list(),
+      { replaceUrl: true },
+    );
   }
 
   reload(): void {
@@ -259,6 +285,7 @@ export class ProgramLaunchSettingsComponent {
     if (!program || this.saving()) return;
 
     const tab = this.tab();
+    if (tab === "materials" || tab === "organizers") return;
     const form =
       tab === "cases"
         ? this.caseForm
