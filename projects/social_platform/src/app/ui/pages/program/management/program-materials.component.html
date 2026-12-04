@@ -1,0 +1,205 @@
+<!-- @format -->
+
+<section class="materials" aria-labelledby="program-materials-title" [attr.aria-busy]="loading()">
+  <header class="materials__header">
+    <div>
+      <h2 id="program-materials-title">Материалы программы</h2>
+      <p>Документы и полезные ссылки для участников.</p>
+    </div>
+    <button
+      appButton="primary"
+      type="button"
+      [disabled]="loading() || !!loadError()"
+      (click)="openEditor('new')"
+    >
+      Добавить материал
+    </button>
+  </header>
+
+  @if (loading()) {
+    <p role="status">Загружаем материалы…</p>
+  }
+  @if (loadError(); as error) {
+    <div appAlert="error" role="alert">
+      <p>{{ error }}</p>
+      <button appButton="secondary" type="button" (click)="reload()">Обновить список</button>
+    </div>
+  }
+  @if (savedMessage(); as message) {
+    <p appAlert="success" role="status">{{ message }}</p>
+  }
+  @if (materials(); as items) {
+    @if (items.length) {
+      <ul class="materials__list">
+        @for (material of items; track material.id) {
+          <li class="materials__row">
+            <div class="materials__info">
+              <h3>
+                @if (material.file?.link || material.url; as link) {
+                  <a [href]="link" target="_blank" rel="noopener noreferrer">{{
+                    material.title
+                  }}</a>
+                } @else {
+                  {{ material.title }}
+                }
+              </h3>
+              <p>{{ material.file ? "Файл · " : "" }}{{ sourceLabel(material) }}</p>
+            </div>
+            <div class="materials__actions">
+              <button
+                appButton="secondary"
+                type="button"
+                [attr.aria-label]="'Изменить материал «' + material.title + '»'"
+                [disabled]="loading() || !!loadError()"
+                (click)="openEditor(material)"
+              >
+                Изменить
+              </button>
+              <button
+                appButton="danger"
+                type="button"
+                [attr.aria-label]="'Удалить материал «' + material.title + '»'"
+                [disabled]="loading() || !!loadError()"
+                (click)="openDelete(material)"
+              >
+                Удалить
+              </button>
+            </div>
+          </li>
+        }
+      </ul>
+    } @else if (!loading() && !loadError()) {
+      <p class="materials__empty">В программе пока нет материалов.</p>
+    }
+  }
+</section>
+
+<ng-template #feedback>
+  @if (actionError(); as error) {
+    <p appAlert="error" role="alert">{{ error }}</p>
+  }
+  @if (stale()) {
+    @if (loading()) {
+      <p role="status">Проверяем актуальную версию материала…</p>
+    } @else if (loadError(); as error) {
+      <p appAlert="error" role="alert">{{ error }}</p>
+      <button appButton="secondary" type="button" (click)="reload()">Обновить данные</button>
+    } @else if (currentMaterial(); as current) {
+      <div appAlert="warning">
+        <p>В программе сейчас сохранён материал «{{ current.title }}».</p>
+        <p>{{ sourceLabel(current) }}</p>
+        <button appButton="secondary" type="button" (click)="acceptCurrentVersion(current)">
+          {{ editing() ? "Продолжить редактирование" : "Выбрать актуальную версию" }}
+        </button>
+      </div>
+    } @else {
+      <p role="status">Материал уже удалён.</p>
+    }
+  }
+</ng-template>
+
+<app-modal
+  [open]="editing() !== null"
+  labelledBy="program-material-editor-title"
+  (openChange)="!$event && closeEditor()"
+>
+  @if (editing()) {
+    <form class="materials__dialog program-launch-controls" [formGroup]="form" (ngSubmit)="save()">
+      <app-dialog-header
+        [title]="editing() === 'new' ? 'Добавить материал' : 'Изменить материал'"
+        titleId="program-material-editor-title"
+        [closeDisabled]="busy()"
+        (closed)="closeEditor()"
+      />
+      <fieldset [disabled]="busy()">
+        <label for="program-material-title">Название</label>
+        <input appField id="program-material-title" formControlName="title" maxlength="255" />
+        <fieldset class="materials__mode">
+          <legend>Вид материала</legend>
+          <label><input type="radio" formControlName="mode" value="link" /> Ссылка</label>
+          <label><input type="radio" formControlName="mode" value="file" /> Файл</label>
+        </fieldset>
+        @if (form.controls.mode.value === "link") {
+          <label for="program-material-link">Ссылка</label>
+          <input
+            appField
+            id="program-material-link"
+            type="url"
+            formControlName="url"
+            placeholder="https://"
+          />
+        } @else {
+          <div class="materials__upload" (dragover)="allowDrop($event)" (drop)="dropFile($event)">
+            @if (uploading(); as name) {
+              <p role="status">Загружаем «{{ name }}»…</p>
+            } @else {
+              <p>{{ fileName() || "Перетащите файл сюда или выберите его." }}</p>
+            }
+            <input #fileInput type="file" hidden (change)="selectFile(fileInput)" />
+            <button
+              appButton="secondary"
+              type="button"
+              [disabled]="busy()"
+              (click)="fileInput.click()"
+            >
+              {{ fileName() ? "Заменить файл" : "Выбрать файл" }}
+            </button>
+          </div>
+        }
+      </fieldset>
+      <ng-container [ngTemplateOutlet]="feedback" />
+      <div class="materials__actions">
+        <button appButton="secondary" type="button" [disabled]="busy()" (click)="closeEditor()">
+          Отмена
+        </button>
+        <button
+          appButton="primary"
+          type="submit"
+          [disabled]="busy() || stale()"
+          [appButtonLoading]="saving()"
+        >
+          Сохранить материал
+        </button>
+      </div>
+    </form>
+  }
+</app-modal>
+
+<app-modal
+  [open]="deleting() !== null"
+  labelledBy="program-material-delete-title"
+  describedBy="program-material-delete-description"
+  (openChange)="!$event && closeDelete()"
+>
+  @if (deleting(); as material) {
+    <section class="materials__dialog program-launch-controls">
+      <app-dialog-header
+        title="Удалить материал?"
+        titleId="program-material-delete-title"
+        [closeDisabled]="saving()"
+        (closed)="closeDelete()"
+      />
+      <p id="program-material-delete-description">
+        «{{ material.title }}» исчезнет со страницы программы.
+        @if (material.file) {
+          Исходный файл сохранится.
+        }
+      </p>
+      <ng-container [ngTemplateOutlet]="feedback" />
+      <div class="materials__actions">
+        <button appButton="secondary" type="button" [disabled]="saving()" (click)="closeDelete()">
+          Отмена
+        </button>
+        <button
+          appButton="danger"
+          type="button"
+          [disabled]="saving() || stale()"
+          [appButtonLoading]="saving()"
+          (click)="delete()"
+        >
+          Удалить материал
+        </button>
+      </div>
+    </section>
+  }
+</app-modal>

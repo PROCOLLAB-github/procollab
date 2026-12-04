@@ -78,6 +78,9 @@
             </fieldset>
           </form>
         }
+        @case ("materials") {
+          <app-program-materials [programId]="program.id" />
+        }
         @case ("cases") {
           @if (casesError(); as error) {
             <div appAlert="error" role="alert">
@@ -126,7 +129,7 @@
         <p appAlert="success" role="status">Изменения сохранены.</p>
       }
       <div class="settings__actions">
-        @if (tab() !== "cases" || cases()) {
+        @if (tab() !== "materials" && (tab() !== "cases" || cases())) {
           <button
             appButton="primary"
             type="submit"
