@@ -7,6 +7,7 @@ import {
   HostListener,
   inject,
   signal,
+  viewChild,
 } from "@angular/core";
 import { HttpErrorResponse } from "@angular/common/http";
 import { FormBuilder, ReactiveFormsModule, Validators } from "@angular/forms";
@@ -36,6 +37,7 @@ import {
 } from "@domain/program/program-launch-settings.model";
 import { evaluationError } from "@utils/evaluation-workspace";
 import { ProgramManagementHeaderComponent } from "./management-header.component";
+import { ProgramMaterialsComponent } from "./program-materials.component";
 
 const BASIC_FIELDS = [
   { key: "name", label: "Название программы", maxLength: 255 },
@@ -67,6 +69,7 @@ const SETTINGS_TABS = [
   { id: "dates", label: "Сроки" },
   { id: "registration", label: "Регистрация" },
   { id: "cases", label: "Кейсы" },
+  { id: "materials", label: "Материалы" },
 ] as const;
 
 type SettingsTab = (typeof SETTINGS_TABS)[number]["id"];
@@ -91,6 +94,7 @@ function toMoscowInput(value: string | null): string {
     ButtonDirective,
     FieldDirective,
     ProgramManagementHeaderComponent,
+    ProgramMaterialsComponent,
   ],
   templateUrl: "./launch-settings.component.html",
   styleUrl: "./launch-settings.component.scss",
@@ -101,6 +105,7 @@ export class ProgramLaunchSettingsComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly destroy = inject(DestroyRef);
   private readonly fb = inject(FormBuilder).nonNullable;
+  private readonly materialsEditor = viewChild(ProgramMaterialsComponent);
   private readonly refresh = new BehaviorSubject(0);
 
   readonly paths = AppRoutes;
@@ -223,19 +228,26 @@ export class ProgramLaunchSettingsComponent {
   }
 
   private dirty(): boolean {
-    return this.basic.dirty || this.dates.dirty || this.registration.dirty || this.caseForm.dirty;
+    return (
+      this.basic.dirty ||
+      this.dates.dirty ||
+      this.registration.dirty ||
+      this.caseForm.dirty ||
+      !!this.materialsEditor()?.hasUnsavedChanges()
+    );
   }
 
   canDeactivate(): boolean {
     return (
       !this.saving() &&
+      !this.materialsEditor()?.busy() &&
       (!this.dirty() || window.confirm("Есть несохранённые изменения. Выйти без сохранения?"))
     );
   }
 
   @HostListener("window:beforeunload", ["$event"])
   beforeUnload(event: BeforeUnloadEvent): void {
-    if (this.dirty() || this.saving()) event.preventDefault();
+    if (this.dirty() || this.saving() || this.materialsEditor()?.busy()) event.preventDefault();
   }
 
   reload(): void {

@@ -4,6 +4,8 @@ import { TestBed } from "@angular/core/testing";
 import { ActivatedRoute, convertToParamMap, provideRouter } from "@angular/router";
 import { HttpErrorResponse } from "@angular/common/http";
 import { of, throwError } from "rxjs";
+import { FileService } from "@corelib";
+import { ProgramManagementMaterialsService } from "@api/program/program-management-materials.service";
 import { ProgramLaunchUseCase } from "@api/program/use-cases/program-launch.use-case";
 import { ProgramLaunchSettingsComponent } from "./launch-settings.component";
 
@@ -24,10 +26,13 @@ describe("Program release settings", () => {
       cases: vi.fn(() => of({ options: ["Текущий кейс"], updatedAt: "case-version" })),
       updateCases: vi.fn(() => of({ options: ["Новый кейс"], updatedAt: "next-case-version" })),
     };
+    const materials = { list: vi.fn(() => of([])) };
     TestBed.configureTestingModule({
       imports: [ProgramLaunchSettingsComponent],
       providers: [
         provideRouter([]),
+        { provide: ProgramManagementMaterialsService, useValue: materials },
+        { provide: FileService, useValue: {} },
         { provide: ProgramLaunchUseCase, useValue: api },
         {
           provide: ActivatedRoute,
@@ -40,8 +45,19 @@ describe("Program release settings", () => {
     });
     const fixture = TestBed.createComponent(ProgramLaunchSettingsComponent);
     fixture.detectChanges();
-    return { fixture, component: fixture.componentInstance, api };
+    return { fixture, component: fixture.componentInstance, api, materials };
   }
+
+  it("opens the materials tab through settings and hides the generic submit button", () => {
+    const { fixture, materials } = setup("materials");
+    const host = fixture.nativeElement as HTMLElement;
+    expect(
+      host.querySelector('nav[aria-label="Разделы настроек"] [aria-current]')?.textContent?.trim(),
+    ).toBe("Материалы");
+    expect(host.textContent).toContain("В программе пока нет материалов.");
+    expect(host.querySelector('.settings__actions button[type="submit"]')).toBeNull();
+    expect(materials.list).toHaveBeenCalledWith(8);
+  });
 
   it("saves only edited dates, interpreting entered times in Moscow and preserving other dates", () => {
     const { component, api } = setup("dates");

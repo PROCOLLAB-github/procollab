@@ -1,0 +1,153 @@
+/** @format */
+
+import { HttpErrorResponse } from "@angular/common/http";
+import { TestBed } from "@angular/core/testing";
+import { FileService } from "@corelib";
+import { ProgramManagementMaterialsService } from "@api/program/program-management-materials.service";
+import { of, throwError } from "rxjs";
+import { ProgramMaterialsComponent } from "./program-materials.component";
+
+describe("Материалы программы", () => {
+  const link = {
+    id: 1,
+    title: "Расписание",
+    url: "https://example.test/plan",
+    file: null,
+    updatedAt: "first",
+  };
+  const doc = {
+    id: 2,
+    title: "Положение",
+    url: null,
+    file: {
+      id: "https://files.test/rules.pdf",
+      link: "https://files.test/rules.pdf",
+      name: "rules",
+      extension: "pdf",
+      size: 1024,
+    },
+    updatedAt: "second",
+  };
+
+  function setup() {
+    const api = {
+      list: vi.fn(() => of([link, doc])),
+      create: vi.fn(() => of(link)),
+      update: vi.fn(() => of(doc)),
+      delete: vi.fn(() => of(undefined)),
+    };
+    const uploadFile = vi.fn(() => of({ url: "https://files.test/new.pdf" }));
+    TestBed.configureTestingModule({
+      imports: [ProgramMaterialsComponent],
+      providers: [
+        { provide: ProgramManagementMaterialsService, useValue: api },
+        { provide: FileService, useValue: { uploadFile } },
+      ],
+    });
+    const fixture = TestBed.createComponent(ProgramMaterialsComponent);
+    fixture.componentRef.setInput("programId", 42);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const findButton = (root: ParentNode, label: string) =>
+      Array.from(root.querySelectorAll("button")).find(
+        button => button.textContent?.trim() === label,
+      )!;
+    async function dialog() {
+      fixture.detectChanges();
+      await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeTruthy());
+      fixture.detectChanges();
+      return document.querySelector<HTMLElement>('[role="dialog"]')!;
+    }
+    function fill(input: HTMLInputElement, value: string) {
+      input.value = value;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      fixture.detectChanges();
+    }
+    return { api, uploadFile, fixture, host, findButton, dialog, fill };
+  }
+
+  it("shows links and files and creates a link after validating its protocol", async () => {
+    const { api, fixture, host, findButton, dialog, fill } = setup();
+    expect(api.list).toHaveBeenCalledWith(42);
+    expect([...host.querySelectorAll("h3 a")].map(anchor => anchor.getAttribute("href"))).toEqual([
+      link.url,
+      doc.file.link,
+    ]);
+    findButton(host, "Добавить материал").click();
+    const editor = await dialog();
+    fill(editor.querySelector("#program-material-title")!, " Новое расписание ");
+    const url = editor.querySelector<HTMLInputElement>("#program-material-link")!;
+    fill(url, "ftp://example.test/plan");
+    findButton(editor, "Сохранить материал").click();
+    fixture.detectChanges();
+    expect(api.create).not.toHaveBeenCalled();
+    expect(editor.querySelector('[role="alert"]')?.textContent).toContain("http:// или https://");
+
+    fill(url, "https://example.test/new");
+    findButton(editor, "Сохранить материал").click();
+    fixture.detectChanges();
+    expect(api.create).toHaveBeenCalledWith(42, {
+      title: "Новое расписание",
+      url: "https://example.test/new",
+      file: null,
+    });
+    expect(api.list).toHaveBeenCalledTimes(2);
+    expect(host.textContent).toContain("Материал сохранён");
+  });
+
+  it("keeps the edited title and replacement file after a conflict and retries with the current revision", async () => {
+    const { api, uploadFile, fixture, host, findButton, dialog, fill } = setup();
+    const fresh = { ...doc, title: "Изменено в админке", updatedAt: "third" };
+    api.update.mockReturnValueOnce(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 409,
+            error: { code: "stale_material", detail: "Материал уже изменён." },
+          }),
+      ),
+    );
+    api.list.mockReturnValue(of([link, fresh]));
+    host.querySelector<HTMLButtonElement>('[aria-label="Изменить материал «Положение»"]')!.click();
+    const editor = await dialog();
+    expect(editor.textContent).toContain("rules.pdf");
+    fill(editor.querySelector("#program-material-title")!, "Моё название");
+    const file = new File(["test"], "new.pdf", { type: "application/pdf" });
+    const input = editor.querySelector<HTMLInputElement>('input[type="file"]')!;
+    Object.defineProperty(input, "files", { configurable: true, value: [file] });
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    fixture.detectChanges();
+    expect(uploadFile).toHaveBeenCalledWith(file);
+
+    findButton(editor, "Сохранить материал").click();
+    fixture.detectChanges();
+    const write = { title: "Моё название", url: null, file: "https://files.test/new.pdf" };
+    expect(api.update).toHaveBeenNthCalledWith(1, 42, doc, write);
+    expect(editor.querySelector<HTMLInputElement>("#program-material-title")?.value).toBe(
+      "Моё название",
+    );
+    expect(editor.textContent).toContain("new.pdf");
+    expect(editor.textContent).toContain(fresh.title);
+    expect(findButton(editor, "Сохранить материал").disabled).toBe(true);
+    findButton(editor, "Продолжить редактирование").click();
+    fixture.detectChanges();
+    findButton(editor, "Сохранить материал").click();
+    expect(api.update).toHaveBeenNthCalledWith(2, 42, fresh, write);
+    expect(api.list).toHaveBeenCalledTimes(3);
+  });
+
+  it("requires a confirmation to delete, then refreshes the list without the deleted material", async () => {
+    const { api, host, fixture, findButton, dialog } = setup();
+    host.querySelector<HTMLButtonElement>('[aria-label="Удалить материал «Положение»"]')!.click();
+    const confirmation = await dialog();
+    expect(confirmation.textContent).toContain("Исходный файл сохранится");
+    expect(api.delete).not.toHaveBeenCalled();
+    api.list.mockReturnValue(of([link]));
+    findButton(confirmation, "Удалить материал").click();
+    fixture.detectChanges();
+    expect(api.delete).toHaveBeenCalledWith(42, doc);
+    expect(api.list).toHaveBeenCalledTimes(2);
+    expect(host.textContent).toContain("Материал удалён");
+    expect(host.querySelectorAll("h3 a")).toHaveLength(1);
+  });
+});
