@@ -30,6 +30,7 @@ import { ButtonComponent, IconComponent } from "@ui/primitives";
 import { TooltipComponent } from "@ui/primitives/tooltip/tooltip.component";
 import { exportRegions, RegionExportKind } from "@utils/export-regions";
 import { programDeadlines } from "@utils/program-deadlines";
+import { ProgramManagementHelpComponent } from "../../management/program-management-help.component";
 import { AnalyticsDrilldownComponent } from "./drilldown/analytics-drilldown.component";
 import { AnalyticsRegionChartComponent } from "./region-chart/region-chart.component";
 import { AnalyticsActivityChartComponent } from "./activity-chart/activity-chart.component";
@@ -75,6 +76,7 @@ interface AnalyticsCaseRow extends ProgramAnalyticsCaseMetrics {
     IconComponent,
     MatProgressBarModule,
     TooltipComponent,
+    ProgramManagementHelpComponent,
     AnalyticsDrilldownComponent,
     AnalyticsRegionChartComponent,
     AnalyticsActivityChartComponent,

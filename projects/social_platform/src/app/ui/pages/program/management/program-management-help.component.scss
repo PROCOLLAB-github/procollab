@@ -1,0 +1,60 @@
+/** @format */
+
+.guide-dialog {
+  display: grid;
+  gap: var(--ui-space-md, 16px);
+  width: 34rem;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+
+  h2,
+  h3,
+  h4,
+  p {
+    margin: 0;
+  }
+
+  &__header,
+  &__footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ui-space-sm, 8px);
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  &__topic {
+    display: grid;
+    gap: var(--ui-space-sm, 8px);
+
+    .ui-field {
+      width: 100%;
+    }
+  }
+
+  &__instructions {
+    display: grid;
+    gap: var(--ui-space-sm, 8px);
+
+    ol {
+      display: grid;
+      gap: var(--ui-space-md, 16px);
+      padding-inline-start: 1.5em;
+      margin: 0;
+    }
+
+    li p {
+      margin-top: 4px;
+    }
+  }
+
+  &__footer {
+    justify-content: flex-end;
+
+    button[aria-disabled="true"] {
+      cursor: default;
+      opacity: 0.65;
+    }
+  }
+}

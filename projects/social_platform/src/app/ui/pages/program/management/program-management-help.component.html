@@ -1,0 +1,70 @@
+<!-- @format -->
+
+<button type="button" appButton="secondary" aria-haspopup="dialog" (click)="show()">
+  Инструкции
+</button>
+
+<app-modal
+  [open]="open()"
+  (openChange)="!$event && close()"
+  labelledBy="program-management-help-title"
+>
+  <div class="guide-dialog program-launch-controls">
+    <header class="guide-dialog__header">
+      <h2 id="program-management-help-title" class="text-heading-3">Инструкции организатора</h2>
+      <button #closeButton type="button" appButton="secondary" (click)="close()">Закрыть</button>
+    </header>
+
+    @if (loading()) {
+      <p role="status">Загружаем инструкции…</p>
+    } @else if (loadFailed()) {
+      <p appAlert="error" role="alert">Не удалось загрузить инструкции.</p>
+      <button type="button" appButton="secondary" (click)="closeButton.focus(); load()">
+        Повторить загрузку
+      </button>
+    } @else if (state(); as help) {
+      @if (guide(); as current) {
+        <label class="guide-dialog__topic">
+          Тема
+          <select #topic class="ui-field" [disabled]="saving()" (change)="select(topic.value)">
+            @for (item of help.guides; track item.id) {
+              <option [value]="item.id" [selected]="item.id === current.id">
+                {{ item.title }}{{ help.seen.includes(item.id) ? " · прочитано" : "" }}
+              </option>
+            }
+          </select>
+        </label>
+
+        <section class="guide-dialog__instructions" [attr.aria-label]="current.title">
+          <h3 class="text-body-14">{{ current.title }}</h3>
+          <ol>
+            @for (step of current.steps; track $index) {
+              <li>
+                <h4 class="text-body-12">{{ step.title }}</h4>
+                <p>{{ step.body }}</p>
+              </li>
+            }
+          </ol>
+        </section>
+
+        @if (saveFailed()) {
+          <p appAlert="error" role="alert">Не удалось сохранить отметку. Повторите попытку.</p>
+        }
+        <footer class="guide-dialog__footer">
+          <button
+            type="button"
+            appButton="secondary"
+            [attr.aria-disabled]="read() || saving()"
+            (click)="markRead()"
+          >
+            {{
+              read() ? "Прочитано" : saving() ? "Сохраняем отметку…" : "Отметить как прочитанное"
+            }}
+          </button>
+        </footer>
+      } @else {
+        <p>Инструкции пока недоступны.</p>
+      }
+    }
+  </div>
+</app-modal>
