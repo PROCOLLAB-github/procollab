@@ -35,6 +35,7 @@ import { INVITE_PROVIDERS } from "./infrastructure/di/invite.providers";
 import { MEMBER_PROVIDERS } from "./infrastructure/di/member.providers";
 import { PROFILE_NEWS_PROVIDERS } from "./infrastructure/di/profile-news.providers";
 import { PROGRAM_PROVIDERS } from "./infrastructure/di/program/program.providers";
+import { PROGRAM_ORGANIZERS_PROVIDERS } from "./infrastructure/di/program/program-organizers.providers";
 import { PROGRAM_NEWS_PROVIDERS } from "./infrastructure/di/program/program-news.providers";
 import { PROJECT_PROVIDERS } from "./infrastructure/di/project/project.providers";
 import { PROJECT_GOALS_PROVIDERS } from "./infrastructure/di/project/project-goals.providers";
@@ -109,6 +110,7 @@ export const APP_CONFIG: ApplicationConfig = {
     ...MEMBER_PROVIDERS,
     ...PROFILE_NEWS_PROVIDERS,
     ...PROGRAM_PROVIDERS,
+    ...PROGRAM_ORGANIZERS_PROVIDERS,
     ...PROGRAM_NEWS_PROVIDERS,
     ...PROJECT_PROVIDERS,
     ...PROJECT_GOALS_PROVIDERS,

@@ -1,0 +1,209 @@
+<!-- @format -->
+<div class="organizers">
+  @if (error()) {
+    <div appAlert="error" role="alert">
+      {{ error() }} <button type="button" appButton="text" (click)="load()">Обновить список</button>
+    </div>
+  }
+  <section
+    class="organizers__card"
+    aria-labelledby="organizers-heading"
+    [attr.aria-busy]="loading()"
+  >
+    <header class="organizers__heading">
+      <h2 id="organizers-heading">{{ sectionTitle() }}</h2>
+      <button
+        type="button"
+        appButton="primary"
+        [disabled]="busy() || !snapshot()"
+        (click)="open('invite', $event)"
+      >
+        Пригласить
+      </button>
+    </header>
+    <div class="organizers__filters">
+      <label
+        >Поиск по имени или почте<input
+          type="search"
+          appField
+          [formControl]="search"
+          placeholder="Найти организатора"
+          maxlength="200"
+      /></label>
+      <label
+        >Статус<select appField [formControl]="status">
+          <option value="all">Все статусы</option>
+          <option value="joined">Организаторы</option>
+          <option value="pending">Приглашенные</option>
+          <option value="expired">Приглашение истекло</option>
+        </select></label
+      >
+    </div>
+    @if (deliveryRefreshPaused()) {
+      <p appAlert="warning">
+        Письмо еще ожидает отправки.
+        <button type="button" appButton="text" (click)="load()">Обновить статус</button>
+      </p>
+    }
+    @if (loading()) {
+      <p role="status">Загружаем организаторов…</p>
+    }
+    @if (visible().length) {
+      <table class="organizers__table">
+        <thead>
+          <tr>
+            <th>Организатор</th>
+            <th>Почта</th>
+            <th>Статус</th>
+            <th><span class="organizers__sr">Действия</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of visible(); track row.id) {
+            <tr [attr.data-organizer-id]="row.id">
+              <td>
+                <div class="organizers__person">
+                  @if (href(row.avatar); as avatar) {
+                    <app-avatar [url]="avatar" [size]="32" />
+                  } @else {
+                    <span class="organizers__avatar" aria-hidden="true">{{ initials(row) }}</span>
+                  }
+                  <span
+                    >{{ row.name || "—" }}
+                    @if (row.isSelf) {
+                      <span class="organizers__muted"> · вы</span>
+                    }
+                  </span>
+                </div>
+              </td>
+              <td class="organizers__email" data-label="Почта">{{ row.email }}</td>
+              <td data-label="Статус">
+                <span
+                  class="organizers__badge"
+                  [class.organizers__badge--ready]="row.status === 'joined' && row.active !== false"
+                  [class.organizers__badge--error]="
+                    row.deliveryStatus === 'failed' || row.active === false
+                  "
+                  >{{ label(row) }}</span
+                >
+              </td>
+              <td class="organizers__row-actions">
+                <app-row-actions
+                  [label]="'Действия организатора: ' + (row.name || row.email)"
+                  [actions]="rowActions(row)"
+                  [disabled]="busy()"
+                  (action)="rowAction(row, $event)"
+                />
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      <footer class="organizers__pagination">
+        <button
+          type="button"
+          appButton="text"
+          [disabled]="page() === 0"
+          (click)="page.set(page() - 1); clearSelection()"
+        >
+          Назад
+        </button>
+        <span
+          >{{ page() * pageSize + 1 }}–{{ page() * pageSize + visible().length }} из
+          {{ filtered().length }}</span
+        >
+        <button
+          type="button"
+          appButton="text"
+          [disabled]="(page() + 1) * pageSize >= filtered().length"
+          (click)="page.set(page() + 1); clearSelection()"
+        >
+          Далее
+        </button>
+      </footer>
+    } @else if (!loading() && !error() && snapshot()) {
+      <app-state
+        [icon]="hasFilters() ? 'search' : 'empty-chat'"
+        [title]="hasFilters() ? 'Организаторы не найдены' : 'В программе пока нет организаторов'"
+      />
+    }
+  </section>
+</div>
+<app-modal
+  [open]="!!modal()"
+  (openChange)="!$event && close()"
+  size="small"
+  labelledBy="organizer-dialog-title"
+>
+  <section class="organizers__dialog program-launch-controls">
+    <app-dialog-header
+      [title]="dialogTitle()"
+      titleId="organizer-dialog-title"
+      [closeDisabled]="busy()"
+      (closed)="close()"
+    />
+    @if (dialogError()) {
+      <p appAlert="error" role="alert">{{ dialogError() }}</p>
+    }
+    @if (modal() === "invite") {
+      <p>
+        После принятия приглашения человек сможет управлять этой программой и приглашать коллег.
+      </p>
+      <form (submit)="$event.preventDefault(); invite()" novalidate>
+        <label
+          >Почта<input
+            type="email"
+            appField
+            [formControl]="email"
+            placeholder="colleague@company.ru"
+            autocomplete="email"
+            maxlength="254"
+            [attr.aria-invalid]="email.touched && email.invalid"
+        /></label>
+        @if (email.touched && email.invalid) {
+          <p appAlert="error">Введите корректный адрес почты.</p>
+        }
+        <p>Если аккаунта еще нет, предложим зарегистрироваться.</p>
+        <footer class="organizers__actions">
+          <button type="button" appButton="secondary" [disabled]="busy()" (click)="close()">
+            Отмена</button
+          ><button type="submit" appButton="primary" [disabled]="busy()">
+            {{ busy() ? "Создаем приглашение…" : "Отправить приглашение" }}
+          </button>
+        </footer>
+      </form>
+    } @else if (selected(); as row) {
+      <div>
+        <strong>{{ row.name || row.email }}</strong>
+        <p>{{ row.email }}</p>
+      </div>
+      <p>
+        {{
+          modal() === "revoke"
+            ? "Ссылка из письма перестанет действовать. При необходимости можно отправить новое приглашение."
+            : row.isSelf
+              ? "Вы потеряете доступ к управлению программой. Вернуть его сможет другой организатор."
+              : "Доступ к управлению программой закроется сразу. Ранее внесенные изменения сохранятся."
+        }}
+      </p>
+      @if (modal() === "remove" && !row.canRemove) {
+        <p appAlert="warning">
+          В программе должен остаться хотя бы один организатор. Пригласите коллегу и дождитесь
+          принятия.
+        </p>
+      }
+      <footer class="organizers__actions">
+        <button type="button" appButton="secondary" [disabled]="busy()" (click)="close()">
+          Отмена</button
+        ><button
+          type="button"
+          appButton="danger"
+          [disabled]="busy() || (modal() === 'remove' && !row.canRemove)"
+          (click)="modal() === 'revoke' ? invitationAction('revoke') : remove()"
+        >
+          {{ modal() === "revoke" ? "Отозвать" : row.isSelf ? "Выйти" : "Убрать доступ" }}
+        </button>
+      </footer>
+    }
+  </section>
+</app-modal>

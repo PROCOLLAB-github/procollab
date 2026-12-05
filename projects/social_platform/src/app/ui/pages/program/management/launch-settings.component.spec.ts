@@ -1,12 +1,15 @@
 /** @format */
 
 import { TestBed } from "@angular/core/testing";
-import { ActivatedRoute, convertToParamMap, provideRouter } from "@angular/router";
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from "@angular/router";
 import { HttpErrorResponse } from "@angular/common/http";
 import { of, throwError } from "rxjs";
 import { FileService } from "@corelib";
 import { ProgramManagementMaterialsService } from "@api/program/program-management-materials.service";
 import { ProgramLaunchUseCase } from "@api/program/use-cases/program-launch.use-case";
+import { ProgramOrganizersUseCase } from "@api/program/use-cases/program-organizers.use-case";
+import { ManagementOrganizersComponent } from "./organizers/organizers.component";
+import { By } from "@angular/platform-browser";
 import { ProgramLaunchSettingsComponent } from "./launch-settings.component";
 
 describe("Program release settings", () => {
@@ -19,14 +22,34 @@ describe("Program release settings", () => {
     datetimeFinished: null,
   };
 
-  function setup(tab: string) {
+  function setup(tab: string, draft = true) {
     const api = {
-      settings: vi.fn(() => of(program)),
+      settings: vi.fn(() => of({ ...program, draft })),
       updateSettings: vi.fn(() => of({ ...program, updatedAt: "next-version" })),
       cases: vi.fn(() => of({ options: ["Текущий кейс"], updatedAt: "case-version" })),
       updateCases: vi.fn(() => of({ options: ["Новый кейс"], updatedAt: "next-case-version" })),
     };
     const materials = { list: vi.fn(() => of([])) };
+    const organizers = {
+      list: vi.fn(() =>
+        of({
+          organizers: [
+            {
+              id: "member:1",
+              userId: 1,
+              name: "Организатор",
+              email: "private@example.test",
+              status: "joined",
+              isSelf: true,
+              canRemove: true,
+            },
+          ],
+          revision: "organizers-version",
+          organizerCount: 1,
+        }),
+      ),
+      remove: vi.fn(() => of({ accessRemoved: true, programId: 8 })),
+    };
     TestBed.configureTestingModule({
       imports: [ProgramLaunchSettingsComponent],
       providers: [
@@ -34,6 +57,7 @@ describe("Program release settings", () => {
         { provide: ProgramManagementMaterialsService, useValue: materials },
         { provide: FileService, useValue: {} },
         { provide: ProgramLaunchUseCase, useValue: api },
+        { provide: ProgramOrganizersUseCase, useValue: organizers },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -45,7 +69,7 @@ describe("Program release settings", () => {
     });
     const fixture = TestBed.createComponent(ProgramLaunchSettingsComponent);
     fixture.detectChanges();
-    return { fixture, component: fixture.componentInstance, api, materials };
+    return { fixture, component: fixture.componentInstance, api, materials, organizers };
   }
 
   it("opens the materials tab through settings and hides the generic submit button", () => {
@@ -57,6 +81,47 @@ describe("Program release settings", () => {
     expect(host.textContent).toContain("В программе пока нет материалов.");
     expect(host.querySelector('.settings__actions button[type="submit"]')).toBeNull();
     expect(materials.list).toHaveBeenCalledWith(8);
+  });
+
+  it("открывает список организаторов в настройках без общей кнопки сохранения", () => {
+    const { fixture, component, organizers } = setup("organizers");
+    const host = fixture.nativeElement as HTMLElement;
+    expect(
+      host.querySelector('nav[aria-label="Разделы настроек"] [aria-current]')?.textContent?.trim(),
+    ).toBe("Организаторы");
+    expect(host.querySelector('.settings__actions button[type="submit"]')).toBeNull();
+    expect(host.textContent).toContain("private@example.test");
+    expect(organizers.list).toHaveBeenCalledWith(8);
+    const child = fixture.debugElement.query(By.directive(ManagementOrganizersComponent))
+      .componentInstance as ManagementOrganizersComponent;
+    child.open("invite");
+    child.email.markAsDirty();
+    child.email.setValue("new@example.test");
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    try {
+      expect(component.canDeactivate()).toBe(false);
+      expect(confirm).toHaveBeenCalledOnce();
+    } finally {
+      confirm.mockRestore();
+    }
+  });
+
+  it.each([
+    [true, "/office/program/all"],
+    [false, "/office/program/8"],
+  ])("после самовыхода из программы (черновик: %s) очищает список и открывает %s", (draft, url) => {
+    const { fixture, component, organizers } = setup("organizers", draft);
+    const navigate = vi.spyOn(TestBed.inject(Router), "navigateByUrl").mockResolvedValue(true);
+    const child = fixture.debugElement.query(By.directive(ManagementOrganizersComponent))
+      .componentInstance as ManagementOrganizersComponent;
+    child.selectedId.set("member:1");
+    child.remove();
+    fixture.detectChanges();
+    expect(organizers.remove).toHaveBeenCalledWith(8, 1, "organizers-version");
+    expect(child.snapshot()).toBeNull();
+    expect(component.program()).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain("private@example.test");
+    expect(navigate).toHaveBeenCalledWith(url, { replaceUrl: true });
   });
 
   it("saves only edited dates, interpreting entered times in Moscow and preserving other dates", () => {

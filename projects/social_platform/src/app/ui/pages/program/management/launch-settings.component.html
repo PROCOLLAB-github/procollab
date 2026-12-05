@@ -81,6 +81,13 @@
         @case ("materials") {
           <app-program-materials [programId]="program.id" />
         }
+        @case ("organizers") {
+          <app-management-organizers
+            [programId]="program.id"
+            [confirmDiscard]="confirmDiscardInvitation"
+            (accessRemoved)="leaveOrganizers()"
+          />
+        }
         @case ("cases") {
           @if (casesError(); as error) {
             <div appAlert="error" role="alert">
@@ -129,7 +136,7 @@
         <p appAlert="success" role="status">Изменения сохранены.</p>
       }
       <div class="settings__actions">
-        @if (tab() !== "materials" && (tab() !== "cases" || cases())) {
+        @if (tab() !== "materials" && tab() !== "organizers" && (tab() !== "cases" || cases())) {
           <button
             appButton="primary"
             type="submit"

@@ -1,0 +1,32 @@
+<!-- @format -->
+<button
+  #trigger
+  type="button"
+  appButton="icon"
+  class="row-actions__trigger"
+  [attr.aria-label]="label()"
+  [disabled]="disabled()"
+  [cdkMenuTriggerFor]="menu"
+  [cdkMenuPosition]="positions"
+>
+  <i appIcon icon="dots" appSquare="16" aria-hidden="true"></i>
+</button>
+<ng-template #menu>
+  <div cdkMenu class="row-actions__menu" [attr.aria-label]="label()">
+    @for (item of actions(); track item.id) {
+      <button
+        cdkMenuItem
+        type="button"
+        class="row-actions__item"
+        [class.row-actions__item--destructive]="item.destructive"
+        [cdkMenuItemDisabled]="!!item.disabled"
+        (cdkMenuItemTriggered)="choose(item)"
+      >
+        <span>{{ item.label }}</span>
+        @if (item.disabled && item.reason) {
+          <small class="row-actions__reason">{{ item.reason }}</small>
+        }
+      </button>
+    }
+  </div>
+</ng-template>

@@ -43,6 +43,7 @@ export const AppRoutes = {
   },
 
   program: {
+    organizerInvitation: (token: string) => `/organizer-invitation/${encodeURIComponent(token)}`,
     root: () => "/office/program",
     list: () => "/office/program/all",
     create: () => "/office/program/create",

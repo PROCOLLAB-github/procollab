@@ -7,14 +7,19 @@ import { ReactiveFormsModule } from "@angular/forms";
 import { AuthRepository } from "@infrastructure/repository/auth/auth.repository";
 import { of } from "rxjs";
 import { provideNgxMask } from "ngx-mask";
-import { provideRouter } from "@angular/router";
+import { Router, provideRouter, convertToParamMap, ActivatedRoute } from "@angular/router";
 import { AuthRepositoryPort } from "@domain/auth/ports/auth.repository.port";
+import { AuthUIInfoService } from "@api/auth/facades/ui/auth-ui-info.service";
 
 describe("SetPasswordComponent", () => {
   let component: SetPasswordComponent;
   let fixture: ComponentFixture<SetPasswordComponent>;
+  const token = "organizer-invitation-token-0123456789";
+  const query = { organizer_invitation: token, token: "password-reset-token" };
+  let route: { query: Record<string, string>; parentPath: string };
 
   beforeEach(async () => {
+    route = { query, parentPath: "organizer-password-reset" };
     const authSpy = { setPassword: vi.fn().mockReturnValue(of({})) };
     const authPortSpy = {
       login: of({} as any),
@@ -24,7 +29,7 @@ describe("SetPasswordComponent", () => {
       fetchChangeableRoles: of([]),
       fetchLeaderProjects: of({} as any),
       resetPassword: of(undefined),
-      setPassword: of(undefined),
+      setPassword: vi.fn(() => of(undefined)),
     };
 
     await TestBed.configureTestingModule({
@@ -33,6 +38,20 @@ describe("SetPasswordComponent", () => {
         { provide: AuthRepository, useValue: authSpy },
         { provide: AuthRepositoryPort, useValue: authPortSpy },
         provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            get snapshot() {
+              return { queryParamMap: convertToParamMap(route.query) };
+            },
+            parent: {
+              get snapshot() {
+                return { routeConfig: { path: route.parentPath } };
+              },
+            },
+            queryParams: of(query),
+          },
+        },
         provideNgxMask(),
       ],
     }).compileComponents();
@@ -46,6 +65,36 @@ describe("SetPasswordComponent", () => {
 
   it("should create", () => {
     expect(component).toBeTruthy();
+  });
+
+  it("после смены пароля возвращает к приглашению без токена сброса пароля", () => {
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, "navigate").mockResolvedValue(true);
+    const auth = TestBed.inject(AuthRepositoryPort);
+    const password = "Da7!mQ3vPex4";
+    fixture.debugElement.injector.get(AuthUIInfoService).passwordForm.setValue({
+      password,
+      passwordRepeated: password,
+    });
+    component.onSubmit();
+    expect(auth.setPassword).toHaveBeenCalledWith(password, "password-reset-token");
+    expect(navigate).toHaveBeenCalledWith([`/organizer-invitation/${token}`], {
+      queryParams: { mode: "login" },
+      replaceUrl: true,
+    });
+  });
+
+  it("обычный сброс пароля сохраняет переход на стандартный вход", () => {
+    route.parentPath = "";
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, "navigateByUrl").mockResolvedValue(true);
+    const password = "Da7!mQ3vPex4";
+    fixture.debugElement.injector.get(AuthUIInfoService).passwordForm.setValue({
+      password,
+      passwordRepeated: password,
+    });
+    component.onSubmit();
+    expect(navigate).toHaveBeenCalledWith("/auth/login");
   });
 
   it("uses independent accessible new-password controls for both fields", () => {
