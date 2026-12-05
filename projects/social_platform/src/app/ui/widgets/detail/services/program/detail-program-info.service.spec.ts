@@ -241,6 +241,23 @@ describe("DetailProgramInfoService", () => {
     expect(target).toBe("https://case-champ.ru/corporate#rec1176757836");
   });
 
+  it.each([
+    "https://event.test/register?campaign=mir#form",
+    "https://procollab.ru/program-registration/12",
+  ])("открывает активную ссылку программы MIR без преобразования (%s)", registrationLink => {
+    const replace = vi.fn();
+    vi.mocked(window.open).mockReturnValue({
+      opener: window,
+      location: { replace },
+    } as unknown as Window);
+    service.checkPrograRegistrationEnded(
+      clickEvent(),
+      program({ name: "Кейс-чемпионат MIR", registrationLink }),
+    );
+
+    expect(replace).toHaveBeenCalledExactlyOnceWith(registrationLink);
+  });
+
   it("открывает регистрацию в новой вкладке без PROCOLLAB в history", () => {
     const event = clickEvent();
     const future = new Date(Date.now() + 60_000).toISOString();

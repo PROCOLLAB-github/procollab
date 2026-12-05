@@ -24,6 +24,13 @@ export const APP_ROUTES: Routes = [
     loadChildren: () => import("./ui/routes/auth/auth.routes").then(c => c.AUTH_ROUTES),
   },
   {
+    path: "program-registration/:id",
+    loadComponent: () =>
+      import("./ui/pages/program/registration/public-registration.component").then(
+        c => c.PublicRegistrationComponent,
+      ),
+  },
+  {
     path: "expert-invitation/:token",
     loadComponent: () =>
       import("./ui/pages/evaluation/invitation/expert-invitation.component").then(
