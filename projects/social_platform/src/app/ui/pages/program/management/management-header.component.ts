@@ -4,10 +4,11 @@ import { ChangeDetectionStrategy, Component, input } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import { PageHeaderComponent } from "@uilib";
 import { AppRoutes } from "@api/paths/app-routes";
+import { ProgramManagementHelpComponent } from "./program-management-help.component";
 
 @Component({
   selector: "app-program-management-header",
-  imports: [RouterLink, PageHeaderComponent],
+  imports: [RouterLink, PageHeaderComponent, ProgramManagementHelpComponent],
   template: `
     <header class="program-launch-controls">
       <app-page-header [title]="name()" [backRoute]="paths.program.managed()" />
@@ -47,6 +48,10 @@ import { AppRoutes } from "@api/paths/app-routes";
             Страница программы
           </a>
         }
+        <app-program-management-help
+          [programId]="programId()"
+          [preferredGuide]="active() === 'overview' ? 'launch-v1' : 'settings-v1'"
+        />
       </nav>
     </header>
   `,

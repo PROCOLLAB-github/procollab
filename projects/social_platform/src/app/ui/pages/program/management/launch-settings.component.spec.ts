@@ -5,6 +5,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter, Router } from "@angul
 import { HttpErrorResponse } from "@angular/common/http";
 import { of, throwError } from "rxjs";
 import { FileService } from "@corelib";
+import { ProgramManagementHelpService } from "@api/program/program-management-help.service";
 import { ProgramManagementMaterialsService } from "@api/program/program-management-materials.service";
 import { ProgramLaunchUseCase } from "@api/program/use-cases/program-launch.use-case";
 import { ProgramRegistrationUseCase } from "@api/program/use-cases/program-registration.use-case";
@@ -66,6 +67,7 @@ describe("Program release settings", () => {
       imports: [ProgramLaunchSettingsComponent],
       providers: [
         provideRouter([]),
+        { provide: ProgramManagementHelpService, useValue: {} },
         { provide: ProgramManagementMaterialsService, useValue: materials },
         { provide: FileService, useValue: {} },
         { provide: ProgramLaunchUseCase, useValue: api },
@@ -101,6 +103,9 @@ describe("Program release settings", () => {
       host.querySelector('nav[aria-label="Разделы настроек"] [aria-current]')?.textContent?.trim(),
     ).toBe("Материалы");
     expect(host.textContent).toContain("В программе пока нет материалов.");
+    expect(host.querySelector("app-program-management-help button")?.textContent?.trim()).toBe(
+      "Инструкции",
+    );
     expect(host.querySelector('.settings__actions button[type="submit"]')).toBeNull();
     expect(materials.list).toHaveBeenCalledWith(8);
   });

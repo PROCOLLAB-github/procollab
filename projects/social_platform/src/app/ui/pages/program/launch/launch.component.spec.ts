@@ -64,6 +64,9 @@ describe("Подготовка программы к запуску", () => {
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     expect(host.textContent).toContain("1 из 3 готово");
+    expect(host.querySelector("app-program-management-help button")?.textContent?.trim()).toBe(
+      "Инструкции",
+    );
     expect(host.textContent).toContain("Укажите начало и окончание программы.");
     expect(host.textContent).toContain("Укажите ссылку на регистрацию.");
     const actions = host.querySelectorAll<HTMLAnchorElement>(".launch__check-action a");
