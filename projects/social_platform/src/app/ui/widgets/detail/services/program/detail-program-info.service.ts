@@ -128,9 +128,10 @@ export class DetailProgramInfoService {
   }
 
   /**
-   * Возвращает подтверждённую внешнюю ссылку регистрации, включая legacy-сценарий MIR.
+   * Использует ссылку из настроек программы и резервную ссылку MIR.
    */
   getRegistrationLink(program: Program): string | null {
+    if (program.registrationLink) return program.registrationLink;
     const normalizedName = program.name.replace(/\s+/g, " ").trim();
     if (normalizedName.includes(DetailProgramInfoService.MIR_PROGRAM_NAME)) {
       return DetailProgramInfoService.MIR_REGISTRATION_LINK;

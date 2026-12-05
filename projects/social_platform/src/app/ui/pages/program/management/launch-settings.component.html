@@ -68,15 +68,30 @@
         }
         @case ("registration") {
           <form id="program-registration" [formGroup]="registration" (ngSubmit)="save()">
-            <fieldset [disabled]="saving()">
-              <legend>Регистрация участников</legend>
-              <p>Участники перейдут на эту страницу по кнопке регистрации.</p>
+            <fieldset [disabled]="saving() || !!registrationEditor()?.busy()">
+              <legend>Внешняя ссылка</legend>
+              <p>
+                Кнопка регистрации ведёт по этой ссылке, пока активна регистрация через внешний
+                сайт.
+              </p>
               <label
-                >Ссылка на регистрацию
+                >Ссылка на внешнюю регистрацию
                 <input appField formControlName="registrationLink" type="url" />
               </label>
+              <div class="settings__actions">
+                <button appButton="secondary" type="submit" [appButtonLoading]="saving()">
+                  Сохранить ссылку
+                </button>
+              </div>
             </fieldset>
           </form>
+          <app-management-registration
+            [programId]="program.id"
+            [savingExternalLink]="saving()"
+            [externalLink]="program.registrationLink ?? null"
+            [externalLinkDirty]="registration.dirty"
+            [confirmDiscard]="confirmDiscardRegistrationField"
+          />
         }
         @case ("materials") {
           <app-program-materials [programId]="program.id" />
@@ -136,7 +151,12 @@
         <p appAlert="success" role="status">Изменения сохранены.</p>
       }
       <div class="settings__actions">
-        @if (tab() !== "materials" && tab() !== "organizers" && (tab() !== "cases" || cases())) {
+        @if (
+          tab() !== "materials" &&
+          tab() !== "organizers" &&
+          tab() !== "registration" &&
+          (tab() !== "cases" || cases())
+        ) {
           <button
             appButton="primary"
             type="submit"

@@ -39,6 +39,7 @@ import { evaluationError } from "@utils/evaluation-workspace";
 import { ProgramManagementHeaderComponent } from "./management-header.component";
 import { ProgramMaterialsComponent } from "./program-materials.component";
 import { ManagementOrganizersComponent } from "./organizers/organizers.component";
+import { ManagementRegistrationComponent } from "./registration/registration.component";
 
 const BASIC_FIELDS = [
   { key: "name", label: "Название программы", maxLength: 255 },
@@ -98,6 +99,7 @@ function toMoscowInput(value: string | null): string {
     ProgramManagementHeaderComponent,
     ProgramMaterialsComponent,
     ManagementOrganizersComponent,
+    ManagementRegistrationComponent,
   ],
   templateUrl: "./launch-settings.component.html",
   styleUrl: "./launch-settings.component.scss",
@@ -111,6 +113,7 @@ export class ProgramLaunchSettingsComponent {
   private readonly fb = inject(FormBuilder).nonNullable;
   private readonly materialsEditor = viewChild(ProgramMaterialsComponent);
   private readonly organizersEditor = viewChild(ManagementOrganizersComponent);
+  readonly registrationEditor = viewChild(ManagementRegistrationComponent);
   private readonly refresh = new BehaviorSubject(0);
 
   readonly paths = AppRoutes;
@@ -239,7 +242,8 @@ export class ProgramLaunchSettingsComponent {
       this.registration.dirty ||
       this.caseForm.dirty ||
       !!this.materialsEditor()?.hasUnsavedChanges() ||
-      !!this.organizersEditor()?.dirty()
+      !!this.organizersEditor()?.dirty() ||
+      !!this.registrationEditor()?.hasUnsavedChanges()
     );
   }
 
@@ -248,6 +252,7 @@ export class ProgramLaunchSettingsComponent {
       !this.saving() &&
       !this.materialsEditor()?.busy() &&
       !this.organizersEditor()?.busy() &&
+      !this.registrationEditor()?.busy() &&
       (!this.dirty() || window.confirm("Есть несохранённые изменения. Выйти без сохранения?"))
     );
   }
@@ -258,13 +263,17 @@ export class ProgramLaunchSettingsComponent {
       this.dirty() ||
       this.saving() ||
       this.materialsEditor()?.busy() ||
-      this.organizersEditor()?.busy()
+      this.organizersEditor()?.busy() ||
+      this.registrationEditor()?.busy()
     )
       event.preventDefault();
   }
 
   readonly confirmDiscardInvitation = async () =>
     window.confirm("Закрыть приглашение без отправки?");
+
+  readonly confirmDiscardRegistrationField = async () =>
+    window.confirm("Закрыть редактор поля без сохранения?");
 
   leaveOrganizers(): void {
     const program = this.program();
@@ -282,7 +291,7 @@ export class ProgramLaunchSettingsComponent {
 
   save(reopen = false): void {
     const program = this.program();
-    if (!program || this.saving()) return;
+    if (!program || this.saving() || this.registrationEditor()?.busy()) return;
 
     const tab = this.tab();
     if (tab === "materials" || tab === "organizers") return;

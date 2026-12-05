@@ -7,10 +7,12 @@ import { of, throwError } from "rxjs";
 import { FileService } from "@corelib";
 import { ProgramManagementMaterialsService } from "@api/program/program-management-materials.service";
 import { ProgramLaunchUseCase } from "@api/program/use-cases/program-launch.use-case";
+import { ProgramRegistrationUseCase } from "@api/program/use-cases/program-registration.use-case";
 import { ProgramOrganizersUseCase } from "@api/program/use-cases/program-organizers.use-case";
 import { ManagementOrganizersComponent } from "./organizers/organizers.component";
 import { By } from "@angular/platform-browser";
 import { ProgramLaunchSettingsComponent } from "./launch-settings.component";
+import { ManagementRegistrationComponent } from "./registration/registration.component";
 
 describe("Program release settings", () => {
   const program = {
@@ -30,6 +32,16 @@ describe("Program release settings", () => {
       updateCases: vi.fn(() => of({ options: ["Новый кейс"], updatedAt: "next-case-version" })),
     };
     const materials = { list: vi.fn(() => of([])) };
+    const registration = {
+      settings: vi.fn(() =>
+        of({
+          draft: { mode: "external", fields: [] },
+          revision: 2,
+          published: null,
+          answeredFieldIds: [],
+        }),
+      ),
+    };
     const organizers = {
       list: vi.fn(() =>
         of({
@@ -67,9 +79,19 @@ describe("Program release settings", () => {
         },
       ],
     });
+    TestBed.overrideComponent(ManagementRegistrationComponent, {
+      set: { providers: [{ provide: ProgramRegistrationUseCase, useValue: registration }] },
+    });
     const fixture = TestBed.createComponent(ProgramLaunchSettingsComponent);
     fixture.detectChanges();
-    return { fixture, component: fixture.componentInstance, api, materials, organizers };
+    return {
+      fixture,
+      component: fixture.componentInstance,
+      api,
+      materials,
+      organizers,
+      registration,
+    };
   }
 
   it("opens the materials tab through settings and hides the generic submit button", () => {
@@ -156,6 +178,27 @@ describe("Program release settings", () => {
     expect(component.saveError()).toBeTruthy();
     expect(link.value).toBe("https://event.example/register");
     expect(link.dirty).toBe(true);
+  });
+
+  it("открывает редактор анкеты в существующей вкладке и сохраняет ссылку отдельно", () => {
+    const { fixture, registration, api } = setup("registration");
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.textContent).toContain("Способ регистрации");
+    expect(host.textContent).toContain("Сохранить ссылку");
+    expect(host.textContent).toContain("Опубликовать внешний способ");
+    expect(registration.settings).toHaveBeenCalledExactlyOnceWith(8);
+    expect(api.updateSettings).not.toHaveBeenCalled();
+
+    const editor = fixture.debugElement.query(By.directive(ManagementRegistrationComponent))
+      .componentInstance as ManagementRegistrationComponent;
+    editor.setMode("native");
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    try {
+      expect(fixture.componentInstance.canDeactivate()).toBe(false);
+      expect(confirm).toHaveBeenCalledOnce();
+    } finally {
+      confirm.mockRestore();
+    }
   });
 
   it("opens legacy cases from the checklist tab and sends their independent revision", () => {
