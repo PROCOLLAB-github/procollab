@@ -7,6 +7,7 @@ import { TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 import { TooltipComponent } from "@ui/primitives/tooltip/tooltip.component";
 import { ExportFileInfoService } from "@api/export-file/facades/export-file-info.service";
+import { ProgramManagementHelpService } from "@api/program/program-management-help.service";
 import { ProgramAnalyticsInfoService } from "@api/program/facades/detail/program-analytics-info.service";
 import { ProgramAnalyticsOverview } from "@domain/program/program-analytics.model";
 import { initial } from "@domain/shared/async-state";
@@ -171,6 +172,7 @@ describe("ProgramAnalyticsComponent", () => {
           useValue: { getCaseProjects: () => of({}), exportCaseProjects: vi.fn() },
         },
         provideRouter([]),
+        { provide: ProgramManagementHelpService, useValue: {} },
         { provide: GetProgramManagerProjectsNotSubmittedUseCase, useValue: { execute: vi.fn() } },
         {
           provide: GetProgramManagerParticipantsWithoutTeamUseCase,
@@ -222,8 +224,13 @@ describe("ProgramAnalyticsComponent", () => {
       "/office/program/12/analytics/certificates",
     );
 
+    expect(host.querySelector("app-program-management-help button")?.textContent?.trim()).toBe(
+      "Инструкции",
+    );
+
     analytics.programId.set(null);
     fixture.detectChanges();
+    expect(host.querySelector("app-program-management-help")).toBeNull();
     expect(host.querySelector(".analytics__settings-link")).toBeNull();
     expect(host.querySelector(".analytics__participants-link")).toBeNull();
     expect(host.querySelector(".analytics__projects-link")).toBeNull();

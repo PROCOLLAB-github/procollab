@@ -17,6 +17,7 @@
           <a class="analytics__certificates-link" [routerLink]="certificatesPath(id)"
             >Сертификаты</a
           >
+          <app-program-management-help [programId]="id" preferredGuide="analytics-v1" />
         }
         @if (data()) {
           <button
