@@ -67,6 +67,42 @@ describe("Контракт регистрации программы", () => {
     expect(request.request.body).toEqual({ revision: 3, draft, confirm_archive: true });
     request.flush({ published_version: 3 });
   });
+  it("отправляет заявку отдельно от черновика и сохранённой внешней ссылки", () => {
+    const body = {
+      url: "https://event.test/site",
+      comment: "Нужна интеграция с формой.",
+      contact: "organizer@example.test",
+    };
+    adapter.requestConnection(4, body).subscribe(result => {
+      expect(result.connection).toEqual({
+        id: 8,
+        status: "requested",
+        websiteUrl: body.url,
+        comment: body.comment,
+        contact: body.contact,
+        createdAt: "2026-12-07T10:00:00Z",
+        reviewedAt: null,
+      });
+      expect(result.externalUrl).toBe("https://event.test/register");
+    });
+    const request = http.expectOne({
+      method: "POST",
+      url: "https://local.test/programs/4/management/registration/connection/",
+    });
+    expect(request.request.body).toEqual(body);
+    request.flush({
+      external_url: "https://event.test/register",
+      connection: {
+        id: 8,
+        status: "requested",
+        website_url: body.url,
+        comment: body.comment,
+        contact: body.contact,
+        created_at: "2026-12-07T10:00:00Z",
+        reviewed_at: null,
+      },
+    });
+  });
   it("отправляет ответы вошедшего участника в публичный endpoint формы", () => {
     const answers = { f0123456789abcdef0123456789abcdef: "Ответ" };
     adapter.submit(4, { version: 7, answers }, false).subscribe();

@@ -88,7 +88,14 @@ export class ManagementRegistrationComponent {
       JSON.stringify(this.draft()) !== JSON.stringify(this.snapshot()?.published),
   );
   readonly dialog = signal<
-    "field" | "preview" | "import" | "importPreview" | "archive" | "confirmArchive" | null
+    | "field"
+    | "preview"
+    | "import"
+    | "importPreview"
+    | "archive"
+    | "confirmArchive"
+    | "connection"
+    | null
   >(null);
   readonly activeLink = computed(() => {
     const snapshot = this.snapshot();
@@ -112,6 +119,11 @@ export class ManagementRegistrationComponent {
     allowOther: [false],
     position: [1, Validators.min(1)],
   });
+  readonly connectionForm = this.fb.group({
+    url: ["", [Validators.required, Validators.maxLength(200)]],
+    comment: ["", Validators.maxLength(2000)],
+    contact: ["", Validators.maxLength(500)],
+  });
   readonly fieldTypes = [
     { id: "text", label: "Короткий текст" },
     { id: "textarea", label: "Развернутый ответ" },
@@ -132,6 +144,7 @@ export class ManagementRegistrationComponent {
   }
 
   hasUnsavedChanges(): boolean {
+    if (this.dialog() === "connection") return this.dirty() || this.connectionForm.dirty;
     return this.dirty() || (!!this.dialog() && this.editorDirty());
   }
 
@@ -187,10 +200,73 @@ export class ManagementRegistrationComponent {
   async close() {
     if (this.busy()) return;
     if (this.dialog() === "field" && this.editor.dirty && !(await this.confirmDiscard()())) return;
+    if (
+      this.dialog() === "connection" &&
+      this.connectionForm.dirty &&
+      !window.confirm("Закрыть заявку без отправки?")
+    )
+      return;
     this.dialog.set(null);
     this.editor.markAsPristine();
     this.editorDirty.set(false);
     queueMicrotask(() => this.trigger?.focus());
+  }
+  openConnection(event: Event) {
+    if (this.controlsLocked() || this.snapshot()?.connection === undefined) return;
+    const connection = this.snapshot()?.connection;
+    this.connectionForm.reset({
+      url: connection?.websiteUrl ?? "",
+      comment: connection?.comment ?? "",
+      contact: connection?.contact ?? "",
+    });
+    this.open("connection", event);
+  }
+  requestConnection() {
+    if (
+      this.dialog() !== "connection" ||
+      this.controlsLocked() ||
+      (this.snapshot()?.connection && this.connectionForm.pristine)
+    )
+      return;
+    this.dialogError.set(null);
+    this.connectionForm.markAllAsTouched();
+    const value = this.connectionForm.getRawValue();
+    const url = value.url.trim();
+    if (!/^https?:\/\/\S+$/i.test(url) || !URL.canParse(url)) {
+      this.dialogError.set("Укажите полный адрес сайта, начиная с https:// или http://.");
+      return;
+    }
+    if (this.connectionForm.invalid) {
+      this.dialogError.set("Проверьте длину адреса сайта, комментария и контакта.");
+      return;
+    }
+    this.busy.set(true);
+    this.api
+      .requestConnection(this.programId(), {
+        url,
+        comment: value.comment.trim(),
+        contact: value.contact.trim(),
+      })
+      .pipe(
+        finalize(() => this.busy.set(false)),
+        takeUntilDestroyed(this.destroy),
+      )
+      .subscribe({
+        next: ({ connection }) => {
+          if (!connection) {
+            this.dialogError.set("Не удалось подтвердить отправку заявки. Попробуйте ещё раз.");
+            return;
+          }
+          this.snapshot.update(settings => settings && { ...settings, connection });
+          this.connectionForm.markAsPristine();
+          this.dialog.set(null);
+          queueMicrotask(() => this.trigger?.focus());
+          this.snackbar.success(
+            connection.status === "connected" ? "Форма подключена." : "Заявка отправлена.",
+          );
+        },
+        error: error => this.dialogError.set(evaluationError(error)),
+      });
   }
   edit(field: RegistrationField | null, event?: Event) {
     this.editing.set(field);

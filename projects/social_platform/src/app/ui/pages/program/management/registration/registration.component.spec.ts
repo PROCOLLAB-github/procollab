@@ -4,6 +4,7 @@ import { of, throwError } from "rxjs";
 import { HttpErrorResponse } from "@angular/common/http";
 import { ProgramRegistrationUseCase } from "@api/program/use-cases/program-registration.use-case";
 import {
+  RegistrationConnection,
   RegistrationField,
   RegistrationSettings,
 } from "@domain/program/program-registration.model";
@@ -26,15 +27,17 @@ const snapshot: RegistrationSettings = {
   publishedAt: null,
   externalStatus: "not_connected",
   externalUrl: "",
+  connection: null,
   answeredFieldIds: [],
   link: null,
 };
-function setup(answered = false) {
-  const data = structuredClone(snapshot);
+function setup(answered = false, settings = snapshot) {
+  const data = structuredClone(settings);
   if (answered) data.answeredFieldIds = [field.id];
   const api = {
     settings: vi.fn(() => of(data)),
     save: vi.fn(() => of(data)),
+    requestConnection: vi.fn(() => of(data)),
     importOptions: vi.fn(),
   };
   TestBed.configureTestingModule({ imports: [ManagementRegistrationComponent] });
@@ -47,6 +50,15 @@ function setup(answered = false) {
   fixture.detectChanges();
   return { fixture, component: fixture.componentInstance, api };
 }
+const pendingConnection: RegistrationConnection = {
+  id: 8,
+  status: "requested",
+  websiteUrl: "https://event.test/site",
+  comment: "Нужна интеграция с формой.",
+  contact: "organizer@example.test",
+  createdAt: "2026-12-07T10:00:00Z",
+  reviewedAt: null,
+};
 describe("Редактор анкеты регистрации", () => {
   it("крестик убирает поле без ответов только из черновика", () => {
     const { component } = setup();
@@ -142,6 +154,97 @@ describe("Редактор анкеты регистрации", () => {
       false,
     );
     expect(component.activeLink()).toBe(externalLink);
+  });
+  it("отправляет заявку с экрана регистрации и сохраняет действующую ссылку и правки анкеты", async () => {
+    const published = { mode: "external" as const, fields: [field] };
+    const { component, api, fixture } = setup(false, { ...snapshot, published });
+    const externalLink = "https://event.test/register";
+    fixture.componentRef.setInput("externalLink", externalLink);
+    fixture.detectChanges();
+    component.remove(field);
+    api.requestConnection.mockReturnValueOnce(of({ ...snapshot, connection: pendingConnection }));
+    const requestButton = Array.from(
+      fixture.nativeElement.querySelectorAll("button") as NodeListOf<HTMLButtonElement>,
+    ).find(button => button.textContent?.trim() === "Запросить подключение")!;
+    requestButton.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    fixture.detectChanges();
+    component.connectionForm.setValue({
+      url: pendingConnection.websiteUrl,
+      comment: pendingConnection.comment,
+      contact: pendingConnection.contact,
+    });
+    const submit = document.querySelector<HTMLButtonElement>(
+      'button[form="registration-connection-form"]',
+    )!;
+    submit.click();
+    fixture.detectChanges();
+    expect(api.requestConnection).toHaveBeenCalledExactlyOnceWith(42, {
+      url: pendingConnection.websiteUrl,
+      comment: pendingConnection.comment,
+      contact: pendingConnection.contact,
+    });
+    expect(api.save).not.toHaveBeenCalled();
+    expect(component.activeLink()).toBe(externalLink);
+    expect(component.snapshot()?.published).toEqual(published);
+    expect(component.draft()).toEqual({ mode: "native", fields: [] });
+    expect(component.dirty()).toBe(true);
+    expect(component.dialog()).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain("Заявка на рассмотрении");
+  });
+  it("сохраняет данные заявки при ошибке и даёт повторить отправку", () => {
+    const { component, api, fixture } = setup(false, {
+      ...snapshot,
+      connection: pendingConnection,
+    });
+    expect(fixture.nativeElement.textContent).toContain("Заявка на рассмотрении");
+    const requestButton = Array.from(
+      fixture.nativeElement.querySelectorAll("button") as NodeListOf<HTMLButtonElement>,
+    ).find(button => button.textContent?.trim() === "Открыть заявку")!;
+    requestButton.click();
+    const { url, comment, contact } = component.connectionForm.controls;
+    expect(url.value).toBe(pendingConnection.websiteUrl);
+    expect(comment.value).toBe(pendingConnection.comment);
+    expect(contact.value).toBe(pendingConnection.contact);
+    component.requestConnection();
+    expect(api.requestConnection).not.toHaveBeenCalled();
+
+    url.setValue("ftp://event.test");
+    url.markAsDirty();
+    component.requestConnection();
+    expect(component.dialogError()).toContain("Укажите полный адрес");
+    expect(api.requestConnection).not.toHaveBeenCalled();
+
+    url.setValue("https://event.test/new");
+    api.requestConnection.mockReturnValueOnce(
+      throwError(
+        () => new HttpErrorResponse({ status: 400, error: { url: ["Проверьте адрес."] } }),
+      ),
+    );
+    component.requestConnection();
+    expect(component.dialogError()).toBe("Проверьте адрес.");
+    expect(url.value).toBe("https://event.test/new");
+    expect(component.dialog()).toBe("connection");
+
+    api.requestConnection.mockReturnValueOnce(
+      of({
+        ...snapshot,
+        connection: { ...pendingConnection, id: 9, websiteUrl: url.value },
+      }),
+    );
+    component.requestConnection();
+    expect(api.requestConnection).toHaveBeenCalledTimes(2);
+    expect(component.snapshot()?.connection?.id).toBe(9);
+    expect(component.dialog()).toBeNull();
+  });
+  it("сохраняет настройки ссылки на старом API без поля заявки", () => {
+    const { component, fixture } = setup(false, { ...snapshot, connection: undefined });
+    fixture.componentRef.setInput("externalLink", "https://event.test/register");
+    fixture.detectChanges();
+    expect(component.activeLink()).toBe("https://event.test/register");
+    expect(fixture.nativeElement.textContent).not.toContain("Запросить подключение");
   });
   it("отдельно сохраняет черновик и публикует анкету черновой программы", () => {
     const { component, api } = setup();

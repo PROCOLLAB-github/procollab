@@ -8,6 +8,7 @@ import {
   RegistrationPublic,
   RegistrationImport,
   RegistrationResult,
+  RegistrationConnectionRequest,
 } from "@domain/program/program-registration.model";
 @Injectable()
 export class ProgramRegistrationHttpAdapter implements ProgramRegistrationRepositoryPort {
@@ -30,6 +31,12 @@ export class ProgramRegistrationHttpAdapter implements ProgramRegistrationReposi
     return publish
       ? this.api.post<RegistrationSettings>(`${path}publish/`, body)
       : this.api.put<RegistrationSettings>(path, body);
+  }
+  requestConnection(id: number, request: RegistrationConnectionRequest) {
+    return this.api.post<RegistrationSettings>(
+      `${this.root(id)}/management/registration/connection/`,
+      request,
+    );
   }
   importOptions(id: number, file: File) {
     const data = new FormData();

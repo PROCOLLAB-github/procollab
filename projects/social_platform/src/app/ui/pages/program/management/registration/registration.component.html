@@ -13,6 +13,35 @@
     </div>
   }
   @if (snapshot(); as data) {
+    @if (data.connection !== undefined) {
+      <section class="registration__card" aria-labelledby="registration-connection-title">
+        <app-section-header
+          title="Подключение внешней формы"
+          titleId="registration-connection-title"
+        />
+        <p>Подключите форму на вашем сайте, чтобы передавать её ответы в PROCOLLAB.</p>
+        @if (data.connection; as connection) {
+          <div [appAlert]="connection.status === 'connected' ? 'success' : 'info'" role="status">
+            <strong>
+              {{
+                connection.status === "connected" ? "Форма подключена" : "Заявка на рассмотрении"
+              }}
+            </strong>
+            <p>Адрес сайта в заявке — {{ connection.websiteUrl }}</p>
+          </div>
+        }
+        <div class="registration__actions">
+          <button
+            appButton="secondary"
+            type="button"
+            [disabled]="controlsLocked()"
+            (click)="openConnection($event)"
+          >
+            {{ data.connection ? "Открыть заявку" : "Запросить подключение" }}
+          </button>
+        </div>
+      </section>
+    }
     <section class="registration__card">
       <app-section-header title="Способ регистрации" titleId="registration-mode-title" />
       <div class="registration__modes" role="radiogroup" aria-labelledby="registration-mode-title">
@@ -190,9 +219,11 @@
               ? 'Архивировать поле?'
               : dialog() === 'confirmArchive'
                 ? 'Архивировать поля с ответами?'
-                : dialog() === 'importPreview'
-                  ? 'Проверка списка'
-                  : 'Загрузить список'
+                : dialog() === 'connection'
+                  ? 'Заявка на подключение внешней формы'
+                  : dialog() === 'importPreview'
+                    ? 'Проверка списка'
+                    : 'Загрузить список'
       "
       titleId="registration-dialog-heading"
       [closeDisabled]="busy()"
@@ -276,6 +307,47 @@
               [max]="draft().fields.length + 1"
           /></label>
         </form>
+      } @else if (dialog() === "connection") {
+        <form
+          id="registration-connection-form"
+          class="registration__form"
+          [formGroup]="connectionForm"
+          (ngSubmit)="requestConnection()"
+        >
+          <p>Администратор PROCOLLAB рассмотрит заявку.</p>
+          <label>
+            Адрес сайта с формой
+            <input
+              appField
+              type="url"
+              formControlName="url"
+              required
+              maxlength="200"
+              placeholder="https://"
+              [readOnly]="busy()"
+            />
+          </label>
+          <label>
+            Контакт для связи (необязательно)
+            <input
+              appField
+              formControlName="contact"
+              maxlength="500"
+              placeholder="Email, телефон или Telegram"
+              [readOnly]="busy()"
+            />
+          </label>
+          <label>
+            Комментарий (необязательно)
+            <textarea
+              appField
+              formControlName="comment"
+              maxlength="2000"
+              rows="3"
+              [readOnly]="busy()"
+            ></textarea>
+          </label>
+        </form>
       } @else if (dialog() === "archive") {
         <p appAlert="warning">
           На поле «{{ editing()?.label }}» уже есть ответы. Оно исчезнет из новой версии анкеты, а
@@ -317,6 +389,19 @@
         @if (dialog() === "field") {
           <button appButton="secondary" type="button" (click)="close()">Отмена</button
           ><button appButton="primary" type="button" (click)="saveField()">Сохранить поле</button>
+        } @else if (dialog() === "connection") {
+          <button appButton="secondary" type="button" [disabled]="busy()" (click)="close()">
+            Отмена
+          </button>
+          <button
+            appButton="primary"
+            type="submit"
+            form="registration-connection-form"
+            [disabled]="controlsLocked() || (!!snapshot()?.connection && connectionForm.pristine)"
+            [appButtonLoading]="busy()"
+          >
+            {{ snapshot()?.connection ? "Отправить изменения" : "Отправить заявку" }}
+          </button>
         } @else if (dialog() === "archive") {
           <button appButton="secondary" type="button" (click)="close()">Отмена</button
           ><button appButton="danger" type="button" (click)="removeNow()">Архивировать</button>
