@@ -6,6 +6,7 @@ import {
   RegistrationPublic,
   RegistrationImport,
   RegistrationResult,
+  RegistrationConnectionRequest,
 } from "../program-registration.model";
 export abstract class ProgramRegistrationRepositoryPort {
   abstract settings(id: number): Observable<RegistrationSettings>;
@@ -15,6 +16,10 @@ export abstract class ProgramRegistrationRepositoryPort {
     draft: RegistrationSchema,
     publish: boolean,
     confirmArchive?: boolean,
+  ): Observable<RegistrationSettings>;
+  abstract requestConnection(
+    id: number,
+    request: RegistrationConnectionRequest,
   ): Observable<RegistrationSettings>;
   abstract importOptions(id: number, file: File): Observable<RegistrationImport>;
   abstract publicForm(id: number): Observable<RegistrationPublic>;

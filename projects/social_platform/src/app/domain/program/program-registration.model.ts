@@ -14,6 +14,20 @@ export interface RegistrationSchema {
   mode: "native" | "external";
   fields: RegistrationField[];
 }
+export interface RegistrationConnectionRequest {
+  url: string;
+  comment?: string;
+  contact?: string;
+}
+export interface RegistrationConnection {
+  id: number;
+  status: "requested" | "connected";
+  websiteUrl: string;
+  comment: string;
+  contact: string;
+  createdAt: string;
+  reviewedAt: string | null;
+}
 export interface RegistrationSettings {
   programDraft?: boolean;
   draft: RegistrationSchema;
@@ -24,6 +38,7 @@ export interface RegistrationSettings {
   link: string | null;
   externalStatus: "not_connected" | "requested" | "connected";
   externalUrl: string;
+  connection?: RegistrationConnection | null;
   answeredFieldIds: string[];
 }
 export interface RegistrationPublic {
