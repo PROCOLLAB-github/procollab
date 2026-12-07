@@ -1,5 +1,6 @@
 /** @format */
 
+import { DOCUMENT } from "@angular/common";
 import { computed, DestroyRef, inject, Injectable, Injector, signal } from "@angular/core";
 import { takeUntilDestroyed, toObservable } from "@angular/core/rxjs-interop";
 import { Router } from "@angular/router";
@@ -7,6 +8,7 @@ import { GetNotificationUnreadCountUseCase } from "@api/notification/use-cases/g
 import { GetNotificationsUseCase } from "@api/notification/use-cases/get-notifications.use-case";
 import { MarkAllNotificationsReadUseCase } from "@api/notification/use-cases/mark-all-notifications-read.use-case";
 import { MarkNotificationReadUseCase } from "@api/notification/use-cases/mark-notification-read.use-case";
+import { API_URL } from "@corelib";
 import { normalizeNotificationActionUrl } from "@domain/notification/notification-action-url";
 import { Notification } from "@domain/notification/notification.model";
 import { SnackbarService } from "@domain/shared/snackbar.service";
@@ -230,7 +232,15 @@ export class NotificationService {
   }
 
   private navigateToAction(actionUrl: string | null): void {
-    if (actionUrl) void this.router.navigateByUrl(actionUrl);
+    if (!actionUrl) return;
+
+    if (actionUrl.startsWith("/admin/")) {
+      const url = new URL(actionUrl, this.injector.get(API_URL));
+      this.injector.get(DOCUMENT).location.assign(url.href);
+      return;
+    }
+
+    void this.router.navigateByUrl(actionUrl);
   }
 
   private uniqueById(notifications: Notification[]): Notification[] {

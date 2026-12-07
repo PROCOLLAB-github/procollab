@@ -10,6 +10,7 @@ export const KNOWN_NOTIFICATION_TYPES = [
   "vacancy_response_declined",
   "program_news_published",
   "program_material_published",
+  "registration_connection_requested",
   "course_access_opened",
 ] as const;
 
