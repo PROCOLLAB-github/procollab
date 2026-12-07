@@ -42,6 +42,33 @@ describe("normalizeNotificationActionUrl", () => {
     expect(normalizeNotificationActionUrl(notification(actionUrl))).toBeNull();
   });
 
+  const registrationType = "registration_connection_requested";
+  const registrationAction = "/admin/partner_programs/partnerprogram/12/registration/connection/";
+
+  it("разрешает точный путь в админку только для запроса на подключение", () => {
+    expect(normalizeNotificationActionUrl(notification(registrationAction, registrationType))).toBe(
+      registrationAction,
+    );
+    expect(normalizeNotificationActionUrl(notification(registrationAction))).toBeNull();
+  });
+
+  it.each([
+    "/office/program/12",
+    "/admin/",
+    "/admin/partner_programs/partnerprogram/0/registration/connection/",
+    "/admin/partner_programs/partnerprogram/-12/registration/connection/",
+    "/admin/partner_programs/partnerprogram/01/registration/connection/",
+    "/admin/partner_programs/partnerprogram/12/registration/connection",
+    "/admin/partner_programs/partnerprogram/12/registration%2Fconnection/",
+    registrationAction + "?source=bell",
+    registrationAction + "#form",
+    registrationAction + "\n",
+    "https://api.procollab.ru" + registrationAction,
+    "//api.procollab.ru" + registrationAction,
+  ])("отклоняет неподходящий путь запроса на подключение %j", actionUrl => {
+    expect(normalizeNotificationActionUrl(notification(actionUrl, registrationType))).toBeNull();
+  });
+
   it("нормализует только документированный legacy vacancy response URL", () => {
     const legacy = notification(
       "/office/projects/42/vacancies/77/responses/",

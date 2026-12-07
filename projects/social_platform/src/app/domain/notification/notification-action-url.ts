@@ -3,6 +3,8 @@
 import { Notification } from "./notification.model";
 
 const LEGACY_VACANCY_RESPONSE_URL = /^\/office\/projects\/\d+\/vacancies\/(\d+)\/responses\/?$/;
+const REGISTRATION_CONNECTION_URL =
+  /^\/admin\/partner_programs\/partnerprogram\/[1-9]\d*\/registration\/connection\/$/;
 const ENCODED_PATH_SEPARATOR = /%(?:2f|5c)/i;
 
 function hasControlCharacters(value: string): boolean {
@@ -13,12 +15,18 @@ function hasControlCharacters(value: string): boolean {
 }
 
 /**
- * Возвращает только безопасный внутренний Office URL.
- * Единственное legacy-исключение чинит сохранённые vacancy response ссылки.
+ * Разрешает ссылки Office и точный путь к заявке на подключение формы в админке.
+ * Исправляет сохранённые ссылки на отклики.
  */
 export function normalizeNotificationActionUrl(notification: Notification): string | null {
   const actionUrl = notification.actionUrl;
   if (!actionUrl) return null;
+
+  if (notification.type === "registration_connection_requested") {
+    return REGISTRATION_CONNECTION_URL.test(actionUrl) && !hasControlCharacters(actionUrl)
+      ? actionUrl
+      : null;
+  }
 
   if (notification.type === "vacancy_response_created") {
     const legacyMatch = actionUrl.match(LEGACY_VACANCY_RESPONSE_URL);

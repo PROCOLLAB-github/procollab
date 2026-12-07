@@ -1,11 +1,13 @@
 /** @format */
 
+import { DOCUMENT } from "@angular/common";
 import { TestBed } from "@angular/core/testing";
 import { Router } from "@angular/router";
 import { GetNotificationUnreadCountUseCase } from "@api/notification/use-cases/get-notification-unread-count.use-case";
 import { GetNotificationsUseCase } from "@api/notification/use-cases/get-notifications.use-case";
 import { MarkAllNotificationsReadUseCase } from "@api/notification/use-cases/mark-all-notifications-read.use-case";
 import { MarkNotificationReadUseCase } from "@api/notification/use-cases/mark-notification-read.use-case";
+import { API_URL } from "@corelib";
 import { Notification, NotificationPage } from "@domain/notification/notification.model";
 import { SnackbarService } from "@domain/shared/snackbar.service";
 import { fail, ok, Result } from "@domain/shared/result.type";
@@ -20,6 +22,7 @@ describe("NotificationService", () => {
   let markAllRead: { execute: ReturnType<typeof vi.fn> };
   let router: { navigateByUrl: ReturnType<typeof vi.fn> };
   let snackbar: { error: ReturnType<typeof vi.fn> };
+  let assignLocation: ReturnType<typeof vi.fn>;
 
   const first: Notification = {
     id: 1,
@@ -67,6 +70,7 @@ describe("NotificationService", () => {
     };
     router = { navigateByUrl: vi.fn().mockResolvedValue(true) };
     snackbar = { error: vi.fn() };
+    assignLocation = vi.fn();
 
     TestBed.configureTestingModule({
       providers: [
@@ -76,6 +80,8 @@ describe("NotificationService", () => {
         { provide: MarkNotificationReadUseCase, useValue: markRead },
         { provide: MarkAllNotificationsReadUseCase, useValue: markAllRead },
         { provide: Router, useValue: router },
+        { provide: API_URL, useValue: "https://api.example.test/v1/api/" },
+        { provide: DOCUMENT, useValue: { location: { assign: assignLocation } } },
         { provide: SnackbarService, useValue: snackbar },
       ],
     });
@@ -159,6 +165,40 @@ describe("NotificationService", () => {
     expect(service.unreadCount()).toBe(0);
     expect(service.notifications()[0].readAt).toBe("2026-09-12T10:00:00Z");
     expect(router.navigateByUrl).toHaveBeenCalledTimes(2);
+  });
+
+  it("открывает заявку на подключение по адресу админки после сохранения прочтения", () => {
+    const request: Notification = {
+      ...first,
+      type: "registration_connection_requested",
+      actionUrl: "/admin/partner_programs/partnerprogram/5/registration/connection/",
+    };
+    const pending = new Subject<
+      Result<Notification, { kind: "mark_notification_read_error"; cause: unknown }>
+    >();
+    const read = { ...request, readAt: "2026-09-12T10:00:00Z" };
+    const adminUrl =
+      "https://api.example.test/admin/partner_programs/partnerprogram/5/registration/connection/";
+    getNotifications.execute.mockReturnValue(of(ok(page([request]))));
+    markRead.execute.mockReturnValue(pending);
+    service.initialize();
+
+    service.openNotification(request);
+
+    expect(markRead.execute).toHaveBeenCalledExactlyOnceWith(request.id);
+    expect(assignLocation).not.toHaveBeenCalled();
+    pending.next(ok(read));
+    pending.complete();
+
+    expect(service.notifications()).toEqual([read]);
+    expect(service.unreadCount()).toBe(0);
+    expect(assignLocation).toHaveBeenCalledExactlyOnceWith(adminUrl);
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+
+    service.openNotification(read);
+
+    expect(markRead.execute).toHaveBeenCalledTimes(1);
+    expect(assignLocation).toHaveBeenCalledTimes(2);
   });
 
   it("не отправляет параллельные mark read для одного notification id", () => {
