@@ -9,6 +9,7 @@ import {
   inject,
   linkedSignal,
   signal,
+  untracked,
 } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, RouterLink } from "@angular/router";
@@ -28,10 +29,16 @@ import {
 import { PROGRAM_CASE_FIELD_NAME } from "@domain/program/program-case-field.const";
 import { ProgramLinkField } from "@domain/project/program-link-fields.model";
 import { AsyncState, failure, initial, loading, success } from "@domain/shared/async-state";
+import { SnackbarService } from "@domain/shared/snackbar.service";
 import { ButtonDirective, FieldDirective, PaginationComponent, StateComponent } from "@uilib";
 import { analyticsRequestError } from "@utils/program-analytics-assignment";
 import { presentationHref } from "@utils/program-case-analytics";
 import { map } from "rxjs";
+import { ProgramProjectCaseTarget } from "@api/program/program-management-project-case.service";
+import {
+  ProjectCaseDialogComponent,
+  ProjectCaseDialogRequest,
+} from "./project-case-dialog.component";
 
 interface ProjectsQuery {
   selection: ProgramCaseSelection;
@@ -48,6 +55,7 @@ interface ProjectsQuery {
     DatePipe,
     FieldDirective,
     PaginationComponent,
+    ProjectCaseDialogComponent,
     RouterLink,
     StateComponent,
   ],
@@ -61,6 +69,7 @@ export class ProgramManagementProjectsComponent {
   private readonly getProjects = inject(GetProgramCaseProjectsUseCase);
   private readonly getFilters = inject(GetProgramFiltersUseCase);
   private readonly getLinkFields = inject(GetProgramLinkFieldsUseCase);
+  private readonly snackbar = inject(SnackbarService);
   private readonly routeProgramId = toSignal(
     this.route.parent!.paramMap.pipe(
       map(params => {
@@ -106,6 +115,11 @@ export class ProgramManagementProjectsComponent {
     programId: this.managerProgramId(),
     query: this.query(),
   }));
+  private readonly pageRefresh = signal(0);
+  protected readonly caseAction = linkedSignal({
+    source: this.managerProgramId,
+    computation: (): ProjectCaseDialogRequest | null => null,
+  });
   protected readonly pageState = linkedSignal({
     source: this.pageRequest,
     computation: (): AsyncState<ProgramCasePage> => initial(),
@@ -162,16 +176,25 @@ export class ProgramManagementProjectsComponent {
   constructor() {
     effect(onCleanup => {
       const context = this.pageRequest();
+      const refresh = this.pageRefresh();
       if (context.programId === null) return;
 
-      this.pageState.set(loading());
+      if (untracked(this.pageState).status !== "success") this.pageState.set(loading());
       const request = this.getProjects
         .execute(context.programId, context.query)
         .subscribe(result => {
-          if (this.pageRequest() !== context) return;
+          if (this.pageRequest() !== context || this.pageRefresh() !== refresh) return;
           if (result.ok) {
             this.submissionApplicable.set(result.value.submissionApplicable);
             this.pageState.set(success(result.value));
+            const selected = untracked(this.selectedProject);
+            if (selected) {
+              this.selectedProject.set(
+                result.value.results.find(
+                  row => row.programProjectId === selected.programProjectId,
+                ) ?? null,
+              );
+            }
           } else {
             this.pageState.set(failure(this.pageError(result.error)));
           }
@@ -260,6 +283,23 @@ export class ProgramManagementProjectsComponent {
     this.selectedProject.update(selected =>
       selected?.programProjectId === project.programProjectId ? null : project,
     );
+  }
+
+  protected openCaseChange(project: ProgramCaseProject): void {
+    const programId = this.managerProgramId();
+    if (programId === null) return;
+    this.caseAction.set({
+      programId,
+      programProjectId: project.programProjectId,
+      projectName: project.project.name.trim() || "Проект без названия",
+    });
+  }
+
+  protected caseChanged(result: { target: ProgramProjectCaseTarget; caseName: string }): void {
+    if (this.managerProgramId() !== result.target.programId) return;
+    this.caseAction.set(null);
+    this.snackbar.success(`Кейс проекта изменён на «${result.caseName}».`);
+    this.pageRefresh.update(value => value + 1);
   }
 
   protected retryPage(): void {

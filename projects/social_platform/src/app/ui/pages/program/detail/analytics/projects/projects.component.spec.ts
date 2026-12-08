@@ -251,6 +251,109 @@ describe("Список проектов программы", () => {
     expect(host().querySelector(".program-projects__submission")?.textContent).toContain("Сдано");
   });
 
+  it("проверяет смену кейса по идентификатору связи и обновляет список и раскрытые детали", async () => {
+    const caseUrl = "/api/programs/12/management/projects/901/case/";
+    const newCase = "Новый кейс";
+    const previewData = {
+      current_case: caseName,
+      case_name: newCase,
+      score_count: 7,
+      kept_assignments_count: 4,
+      removed_assignments_count: 1,
+      removed_experts: ["Алексей Петров"],
+      preview_token: "first-preview",
+    };
+    const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]')!;
+    const dialogButton = (label: string) =>
+      Array.from(dialog().querySelectorAll("button")).find(
+        item => item.textContent?.trim() === label,
+      )!;
+
+    setProgram(12);
+    await open();
+    expectFilters().flush(filters);
+    expectProjects().flush(allProjects);
+    harness.detectChanges();
+    button("Детали проекта").click();
+    harness.detectChanges();
+    http.expectOne(fieldsUrl(901)).flush(snapshot);
+    harness.detectChanges();
+
+    async function openDialog() {
+      button("Сменить кейс").click();
+      harness.detectChanges();
+      http.expectOne({ method: "GET", url: caseUrl }).flush({
+        current_case: caseName,
+        case_options: [caseName, newCase],
+      });
+      await new Promise(resolve => setTimeout(resolve, 0));
+      harness.detectChanges();
+      expect(dialog().textContent).toContain(caseName);
+      const select = dialog().querySelector("select")!;
+      expect(Array.from(select.options, option => option.value)).toEqual(["", newCase]);
+      select.value = newCase;
+      select.dispatchEvent(new Event("change"));
+      harness.detectChanges();
+    }
+
+    function preview(token: string): void {
+      dialogButton("Проверить последствия").click();
+      harness.detectChanges();
+      const request = http.expectOne({ method: "POST", url: caseUrl + "preview/" });
+      expect(request.request.body).toEqual({ case_name: newCase });
+      request.flush({ ...previewData, preview_token: token });
+      harness.detectChanges();
+    }
+
+    await openDialog();
+    preview("cancelled-preview");
+    const text = dialog().textContent;
+    expect(text).toContain("Сохранятся оценки — 7");
+    expect(text).toContain("Сохранятся назначения экспертов — 4");
+    expect(text).toContain("Будут сняты назначения экспертов — 1");
+    expect(text).toContain("Алексей Петров");
+    dialogButton("Отмена").click();
+    harness.detectChanges();
+    expect(dialog()).toBeNull();
+    http.expectNone({ method: "POST", url: caseUrl + "apply/" });
+
+    await openDialog();
+    preview("stale-preview");
+    dialogButton("Сменить кейс").click();
+    harness.detectChanges();
+    const stale = http.expectOne({ method: "POST", url: caseUrl + "apply/" });
+    expect(stale.request.body).toEqual({ case_name: newCase, preview_token: "stale-preview" });
+    stale.flush({}, { status: 409, statusText: "Conflict" });
+    harness.detectChanges();
+    expect(dialog().querySelector('[role="alert"]')?.textContent).toContain(
+      "Проверьте последствия ещё раз",
+    );
+    expect(dialogButton("Сменить кейс")).toBeUndefined();
+
+    preview("fresh-preview");
+    dialogButton("Сменить кейс").click();
+    harness.detectChanges();
+    const apply = http.expectOne({ method: "POST", url: caseUrl + "apply/" });
+    expect(apply.request.body).toEqual({ case_name: newCase, preview_token: "fresh-preview" });
+    apply.flush({ case_name: newCase });
+    harness.detectChanges();
+    expect(dialog()).toBeNull();
+    expectProjects().flush({
+      ...allProjects,
+      results: [{ ...row, case: { kind: "selected", name: newCase } }],
+    });
+    harness.detectChanges();
+    http.expectOne(fieldsUrl(901)).flush({
+      ...snapshot,
+      fields: [{ ...snapshot.fields[0], value: "Актуальные данные" }],
+    });
+    harness.detectChanges();
+    expect(host().querySelector(".program-projects__identity")?.textContent).toContain(newCase);
+    expect(host().querySelector("#program-project-901")?.textContent).toContain(
+      "Актуальные данные",
+    );
+  });
+
   it.each(["program_id", "project_id", "program_link_id"] as const)(
     "отклоняет ответ с несовпадающим %s",
     async key => {
