@@ -321,6 +321,32 @@ describe("Program release settings", () => {
     });
   });
 
+  it("скрывает недоступные типы для новых полей и сохраняет старые поля", () => {
+    const { fixture, api } = setup("project-fields", true, [
+      { ...emptyField, label: "Презентация", fieldType: "file", isRequired: false, options: [] },
+    ]);
+    const host = fixture.nativeElement as HTMLElement;
+    click(host, "Добавить поле");
+    fixture.detectChanges();
+    const available = () =>
+      Array.from(
+        host.querySelectorAll<HTMLOptionElement>('select[formcontrolname="fieldType"] option'),
+      ).map(option => option.value);
+    expect(available()).toEqual(["text", "textarea", "checkbox", "select"]);
+    click(host, "Отмена");
+    fixture.detectChanges();
+
+    click(host, "Изменить поле «Презентация»");
+    fixture.detectChanges();
+    expect(available()).toContain("file");
+    expect(host.querySelector('[formcontrolname="isRequired"]')).toBeNull();
+    input(host, "label", "Имя презентации");
+    click(host, "Сохранить поле");
+    expect(api.updateProjectField).toHaveBeenLastCalledWith(8, emptyField.id, {
+      label: "Имя презентации",
+    });
+  });
+
   it("удаляет поле без ответов после подтверждения", () => {
     const { fixture, api } = setup("project-fields", true, [emptyField]);
     const host = fixture.nativeElement as HTMLElement;

@@ -35,6 +35,8 @@ const FIELD_TYPE_LABELS = {
   file: "Файл",
 } satisfies Record<ProgramProjectField["fieldType"], string>;
 
+const CREATABLE_FIELD_TYPES = ["text", "textarea", "checkbox", "select"] as const;
+
 @Component({
   selector: "app-management-project-fields",
   imports: [ReactiveFormsModule, AlertDirective, ButtonDirective, ChoiceDirective, FieldDirective],
@@ -53,7 +55,7 @@ export class ManagementProjectFieldsComponent {
   private readonly addButton = viewChild<ElementRef<HTMLButtonElement>>("addButton");
   private trigger: HTMLButtonElement | null = null;
 
-  readonly fieldTypes = Object.keys(FIELD_TYPE_LABELS) as ProgramProjectField["fieldType"][];
+  readonly fieldTypes = CREATABLE_FIELD_TYPES;
   readonly typeLabels = FIELD_TYPE_LABELS;
   readonly fields = signal<ProgramProjectField[] | null>(null);
   readonly edit = signal<ProgramProjectField | "new" | null>(null);
@@ -127,8 +129,12 @@ export class ManagementProjectFieldsComponent {
     this.closeEditor();
   }
 
+  isLegacyType(type: ProgramProjectField["fieldType"]): boolean {
+    return type === "file" || type === "radio";
+  }
+
   usesOptions(type: ProgramProjectField["fieldType"]): boolean {
-    return type === "checkbox" || type === "select" || type === "radio";
+    return type === "checkbox" || type === "select";
   }
 
   save(): void {
@@ -147,6 +153,16 @@ export class ManagementProjectFieldsComponent {
 
     const values = this.form.getRawValue();
     const changesType = field === "new" || field.fieldType !== values.fieldType;
+    if (this.isLegacyType(values.fieldType)) {
+      if (changesType) {
+        this.actionError.set("Этот тип пока недоступен для заполнения в кабинете участника.");
+        return;
+      }
+      if (values.isRequired && !field.isRequired) {
+        this.actionError.set("Этот тип поля пока нельзя сделать обязательным.");
+        return;
+      }
+    }
     const changesOptions =
       changesType ||
       (this.form.controls.options.dirty && field.options.join("\n") !== values.options);
@@ -201,8 +217,7 @@ export class ManagementProjectFieldsComponent {
   }
 
   private optionsError({ fieldType, options }: ProgramProjectFieldWrite): string | null {
-    if ((fieldType === "select" || fieldType === "radio") && !options.length)
-      return "Укажите хотя бы один вариант ответа.";
+    if (fieldType === "select" && !options.length) return "Укажите хотя бы один вариант ответа.";
     if (options.length > 200) return "Укажите не больше 200 вариантов ответа.";
     if (options.some(option => option.length > 1000 || option.includes("|")))
       return "Вариант ответа должен содержать не больше 1000 символов. Символ «|» недопустим.";

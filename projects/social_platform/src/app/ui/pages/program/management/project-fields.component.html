@@ -84,6 +84,9 @@
                 editing !== 'new' && editing.answersCount ? 'project-field-answers-hint' : null
               "
             >
+              @if (editing !== "new" && isLegacyType(editing.fieldType)) {
+                <option [value]="editing.fieldType">{{ typeLabels[editing.fieldType] }}</option>
+              }
               @for (type of fieldTypes; track type) {
                 <option [value]="type">{{ typeLabels[type] }}</option>
               }
@@ -98,10 +101,18 @@
             Подсказка к полю
             <textarea appField formControlName="helpText" rows="2" maxlength="4000"></textarea>
           </label>
-          <label class="project-fields__choice">
-            <input appChoice type="checkbox" formControlName="isRequired" />
-            Обязательное поле
-          </label>
+          @if (
+            editing !== "new" && isLegacyType(form.controls.fieldType.value) && !editing.isRequired
+          ) {
+            <p>
+              Этот тип пока недоступен для заполнения в кабинете участника. Поле необязательное.
+            </p>
+          } @else {
+            <label class="project-fields__choice">
+              <input appChoice type="checkbox" formControlName="isRequired" />
+              Обязательное поле
+            </label>
+          }
           @if (usesOptions(form.controls.fieldType.value)) {
             <label>
               Варианты ответа
