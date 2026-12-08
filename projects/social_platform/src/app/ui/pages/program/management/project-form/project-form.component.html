@@ -28,8 +28,6 @@
         <dl class="project-form__basics">
           <dt>Название проекта</dt>
           <dd>Обязательно для любого проекта</dd>
-          <dt>Команда и новостная лента</dt>
-          <dd>Сохраняются у каждого проекта</dd>
         </dl>
         <div class="project-form__team">
           <label
@@ -89,8 +87,6 @@
         @if (snapshot()?.caseRequired || cases().length) {
           <div class="project-form__field-row">
             <strong>{{ snapshot()?.caseLabel || "Кейс" }}</strong>
-            <span class="project-form__muted">Всегда в форме</span>
-            <span class="project-form__muted">Обязательно</span>
           </div>
         }
         @for (field of fields(); track field.id) {
@@ -98,36 +94,13 @@
             <div class="project-form__field-row">
               <div>
                 <strong>{{ field.label }}</strong>
+                @if (field.isVisible === false) {
+                  <p class="project-form__muted">Убрано из формы</p>
+                }
                 @if (field.answersCount) {
                   <p class="project-form__muted">Есть ответы</p>
                 }
               </div>
-              <label class="project-form__boolean">
-                <input
-                  type="checkbox"
-                  appChoice
-                  [disabled]="saving()"
-                  [attr.aria-label]="'Показывать поле «' + field.label + '»'"
-                  [checked]="field.isVisible !== false"
-                  (change)="toggleField(field, 'isVisible')"
-                />
-                <span>В форме</span>
-              </label>
-              @if (field.isVisible !== false) {
-                <label class="project-form__boolean">
-                  <input
-                    type="checkbox"
-                    appChoice
-                    [disabled]="saving()"
-                    [checked]="field.isRequired"
-                    [attr.aria-label]="'Обязательное поле «' + field.label + '»'"
-                    (change)="toggleField(field, 'isRequired')"
-                  />
-                  <span>Обязательно</span>
-                </label>
-              } @else {
-                <span class="project-form__muted" aria-label="Поле скрыто">—</span>
-              }
               <button
                 type="button"
                 appButton="icon"
@@ -145,6 +118,15 @@
                   @if (!field.standard && !field.answersCount) {
                     <button type="button" cdkMenuItem (cdkMenuItemTriggered)="deleteField(field)">
                       Удалить поле
+                    </button>
+                  }
+                  @if (field.standard || field.answersCount || field.isVisible === false) {
+                    <button
+                      type="button"
+                      cdkMenuItem
+                      (cdkMenuItemTriggered)="toggleFieldVisibility(field)"
+                    >
+                      {{ field.isVisible === false ? "Вернуть в форму" : "Убрать из формы" }}
                     </button>
                   }
                 </div>
@@ -182,7 +164,7 @@
         <section class="project-form__card" aria-labelledby="cases-heading">
           <div class="project-form__section-heading">
             <div>
-              <h3 id="cases-heading">Кейсы программы</h3>
+              <h3 id="cases-heading" #casesHeading tabindex="-1">Кейсы программы</h3>
               <p>
                 У кейса только название. Задания и описание разместите в
                 <a
@@ -280,7 +262,7 @@
             type="button"
             appButton="primary"
             [appButtonLoading]="saving()"
-            [disabled]="!dirty() || conflict() || caseIndex() !== null"
+            [disabled]="!canSave()"
             (click)="save()"
           >
             Сохранить изменения</button
@@ -348,10 +330,6 @@
         placeholder="Объясните, что нужно указать"
       ></textarea>
     </label>
-    <label class="project-form__checkbox"
-      ><input appChoice type="checkbox" formControlName="isRequired" />Обязательно перед сдачей
-      решения</label
-    >
     @if (choiceEditor) {
       <fieldset class="project-form__options">
         <legend>Варианты ответа *</legend>

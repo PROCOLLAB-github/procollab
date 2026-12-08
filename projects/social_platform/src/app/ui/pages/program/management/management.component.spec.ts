@@ -138,6 +138,30 @@ describe("Сохранение настроек организатора", () =>
     expect(await result).toBe(true);
     expect(component.dirty()).toBe(false);
   });
+  it("переходит из заявки только после успешного сохранения", async () => {
+    const { component } = setup();
+    const projectForm = {
+      dirty: () => true,
+      canSave: () => true,
+      save: vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true),
+      discard: vi.fn(),
+    };
+    vi.spyOn(component, "projectForm").mockReturnValue(
+      projectForm as unknown as ReturnType<typeof component.projectForm>,
+    );
+    component.projectFormStatus.set({ dirty: true, busy: false });
+
+    const first = component.canLeave();
+    expect(component.confirmation()?.canSave).toBe(true);
+    component.resolveConfirmation("save");
+    expect(await first).toBe(false);
+    expect(projectForm.discard).not.toHaveBeenCalled();
+
+    const second = component.canLeave();
+    component.resolveConfirmation("save");
+    expect(await second).toBe(true);
+    expect(component.dirty()).toBe(false);
+  });
   it("сохраняет только изменённые поля и исходную версию", () => {
     const { component, save } = setup();
     component.settingsTab.set("basic");

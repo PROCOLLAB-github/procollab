@@ -59,7 +59,6 @@ describe("Organizer cases and common fields", () => {
     expect(component.cases().map(c => c.name)).toEqual(["Кейс А", "Кейс Б"]);
     component.editField("new");
     component.editor.controls.label.setValue("Прототип");
-    component.editor.controls.isRequired.setValue(true);
     component.saveField();
     expect(component.dirty()).toBe(true);
     expect(api.saveProjectForm).not.toHaveBeenCalled();
@@ -72,7 +71,7 @@ describe("Organizer cases and common fields", () => {
     };
     api.saveProjectForm.mockReturnValue(of(saved));
     const success = vi.spyOn(TestBed.inject(SnackbarService), "success");
-    component.save();
+    expect(await component.save()).toBe(true);
     expect(api.saveProjectForm).toHaveBeenCalledWith(
       8,
       expect.objectContaining({
@@ -92,7 +91,7 @@ describe("Organizer cases and common fields", () => {
     component.caseName.setValue("Новый");
     component.saveCase();
     api.saveProjectForm.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
-    component.save();
+    expect(await component.save()).toBe(false);
     expect(component.conflict()).toBe(true);
     expect(component.cases().length).toBe(2);
     fixture.componentRef.setInput("confirmDiscard", () => Promise.resolve(false));
@@ -120,6 +119,54 @@ describe("Organizer cases and common fields", () => {
     component.previewSubmit();
     expect(component.previewInvalid()).toBe(false);
   });
+  it("uses the same required status in preview and when saving older visible fields", async () => {
+    const { fixture, component, pending } = await setup();
+    const data = initial();
+    const field = {
+      id: 11,
+      name: "prototype",
+      label: "Прототип",
+      fieldType: "url" as const,
+      isRequired: false,
+      helpText: "",
+      options: [],
+      answersCount: 2,
+      editableType: true,
+    };
+    data.fields = [field, { ...field, id: 12, name: "old_link", isVisible: false }];
+    pending.next(data);
+    await fixture.whenStable();
+    component.openPreview();
+    expect(component.previewForm.get("prototype")?.hasError("required")).toBe(true);
+    expect(component.previewForm.get("old_link")).toBeNull();
+    expect(component.dirty()).toBe(false);
+    api.saveProjectForm.mockReturnValue(
+      of({ ...data, fields: [{ ...field, isRequired: true }, data.fields[1]] }),
+    );
+    expect(await component.save()).toBe(true);
+    expect(api.saveProjectForm).toHaveBeenCalledWith(
+      8,
+      expect.objectContaining({
+        fields: [
+          expect.objectContaining({ id: 11, isRequired: true }),
+          expect.objectContaining({ id: 12, isRequired: false }),
+        ],
+      }),
+    );
+  });
+  it("keeps the minimum and maximum in the form when the range is reversed", async () => {
+    const { fixture, component, pending } = await setup();
+    pending.next({
+      ...initial(),
+      sections: { partners: true, achievements: true, vacancies: true, programData: true },
+    });
+    await fixture.whenStable();
+    component.team.set({ min: 67, max: 5 });
+    expect(await component.save()).toBe(false);
+    expect(component.error()).toBe("Максимум участников не может быть меньше минимума.");
+    expect(component.team()).toEqual({ min: 67, max: 5 });
+    expect(api.saveProjectForm).not.toHaveBeenCalled();
+  });
   it("rejects duplicate case names and preserves special legacy settings", async () => {
     const { fixture, component, pending } = await setup();
     const data = initial();
@@ -144,7 +191,6 @@ describe("Organizer cases and common fields", () => {
     expect(component.caseError()).toBeTruthy();
     component.editField(data.fields[0]);
     expect(component.editor.controls.fieldType.disabled).toBe(true);
-    expect(component.editor.controls.isRequired.disabled).toBe(true);
     component.editor.controls.label.setValue("Новая подпись");
     component.saveField();
     expect(component.fields()[0]).toMatchObject({

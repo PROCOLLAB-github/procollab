@@ -89,7 +89,7 @@ describe("Подготовка программы к запуску", () => {
     const ready = fixture.componentInstance.state()!;
     const caseCheck = {
       code: "cases",
-      title: "Кейсы программы",
+      title: "Настройка сдачи решений",
       ready: false,
       detail: "Добавьте и сохраните хотя бы один кейс.",
       section: "project-form",
@@ -104,10 +104,11 @@ describe("Подготовка программы к запуску", () => {
     readiness.next(blocked);
     fixture.detectChanges();
     const caseLink = host.querySelector<HTMLAnchorElement>(
-      '[aria-label="Добавить кейсы в заявке проекта"]',
+      '[aria-label="Добавить кейсы программы"]',
     )!;
     const queryParams = new URL(caseLink.href).searchParams;
     expect(queryParams.get("tab")).toBe("project-form");
+    expect(queryParams.get("focus")).toBe("cases");
     expect(queryParams.get("return")).toBe("launch");
     expect(host.textContent).toContain(caseCheck.detail);
     expect(host.textContent).toContain("3 из 4 готово");

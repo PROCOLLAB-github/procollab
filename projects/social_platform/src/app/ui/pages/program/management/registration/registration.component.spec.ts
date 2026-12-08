@@ -85,7 +85,7 @@ describe("Редактор анкеты регистрации", () => {
     await fixture.whenStable();
     await new Promise(resolve => setTimeout(resolve, 0));
     fixture.detectChanges();
-    expect(component.previewGroup.disabled).toBe(true);
+    expect(component.previewGroup.disabled).toBe(false);
     const dialog = document.querySelector("#registration-dialog-heading")?.closest("section");
     expect(dialog).toBeTruthy();
     expect(dialog?.querySelector("app-dialog-header")).toBeTruthy();

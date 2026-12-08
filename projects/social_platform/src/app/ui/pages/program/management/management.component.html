@@ -693,10 +693,11 @@
         } @else {
           <app-management-project-form
             [programId]="program.id"
+            [focusCases]="focusCases()"
             [confirmDiscard]="confirmProjectFormDiscard"
             (statusChange)="projectFormStatus.set($event)"
             (savedAt)="projectFormSaved($event)"
-            (materials)="changeQuery({ tab: 'materials' })"
+            (materials)="changeQuery({ tab: 'materials', focus: null })"
           />
         }
       } @else if (settingsTab() === "criteria") {
@@ -808,16 +809,17 @@
               @if (basicForm.controls[image.key].value) {
                 <div class="management__inline">
                   @if (href(basicForm.controls[image.key].value); as src) {
-                    <img
-                      [src]="src"
-                      [alt]="image.label"
-                      [class.management__image-avatar]="image.key === 'imageAddress'"
-                      [appImageFraming]="
-                        image.key === 'imageAddress'
-                          ? basicForm.controls.imageFraming.value.logo
-                          : undefined
-                      "
-                    />
+                    @if (image.key === "imageAddress") {
+                      <span class="management__image-avatar">
+                        <img
+                          [src]="src"
+                          [alt]="image.label"
+                          [appImageFraming]="basicForm.controls.imageFraming.value.logo"
+                        />
+                      </span>
+                    } @else {
+                      <img [src]="src" [alt]="image.label" />
+                    }
                   }
                   <ng-container
                     *ngTemplateOutlet="editImageAction; context: { $implicit: image }"
@@ -1483,10 +1485,15 @@
         <p appAlert="warning">{{ confirm.text }}</p>
       }
       <div class="management__inline">
+        @if (confirm.canSave) {
+          <button type="button" appButton="primary" (click)="resolveConfirmation('save')">
+            Сохранить и перейти
+          </button>
+        }
         <button
           type="button"
           id="management-confirmation-cancel"
-          [appButton]="confirm.safeCancel ? 'primary' : 'secondary'"
+          [appButton]="confirm.safeCancel && !confirm.canSave ? 'primary' : 'secondary'"
           cdkFocusInitial
           (click)="resolveConfirmation(false)"
         >

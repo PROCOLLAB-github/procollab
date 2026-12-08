@@ -275,7 +275,6 @@ export class ManagementRegistrationComponent {
   }
   preview(event?: Event) {
     this.previewGroup = registrationControls(this.draft().fields);
-    this.previewGroup.disable();
     this.open("preview", event);
   }
   async copy() {

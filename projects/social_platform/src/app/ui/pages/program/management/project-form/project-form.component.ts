@@ -4,6 +4,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   computed,
   effect,
   inject,
@@ -11,6 +12,7 @@ import {
   output,
   signal,
   untracked,
+  viewChild,
 } from "@angular/core";
 import {
   FormBuilder,
@@ -23,7 +25,7 @@ import { HttpErrorResponse } from "@angular/common/http";
 import { CdkMenuModule } from "@angular/cdk/menu";
 import { userErrorMessage } from "@core/lib/models/error/user-error-message";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { finalize } from "rxjs";
+import { firstValueFrom } from "rxjs";
 import {
   AlertDirective,
   ButtonDirective,
@@ -69,6 +71,7 @@ import { SnackbarService } from "@domain/shared/snackbar.service";
 })
 export class ManagementProjectFormComponent {
   readonly programId = input.required<number>();
+  readonly focusCases = input(false);
   readonly confirmDiscard = input.required<() => Promise<boolean>>();
   readonly statusChange = output<{ dirty: boolean; busy: boolean }>();
   readonly savedAt = output<string>();
@@ -103,6 +106,7 @@ export class ManagementProjectFormComponent {
   });
   readonly team = signal<{ min: number | null; max: number | null }>({ min: null, max: null });
   readonly casesOpen = signal(false);
+  readonly casesHeading = viewChild<ElementRef<HTMLElement>>("casesHeading");
   readonly removed = signal<{ field: ManagementFormField; index: number } | null>(null);
   readonly loading = signal(false);
   readonly saving = signal(false);
@@ -122,7 +126,6 @@ export class ManagementProjectFormComponent {
     label: ["", [Validators.required, Validators.pattern(/\S/), Validators.maxLength(256)]],
     fieldType: this.fb.control<PartnerProgramFields["fieldType"]>("text"),
     helpText: ["", Validators.maxLength(4000)],
-    isRequired: [false],
     options: this.fb.array<FormControl<string>>([]),
   });
   readonly typeLabels = PROGRAM_FIELD_TYPE_LABELS;
@@ -141,6 +144,17 @@ export class ManagementProjectFormComponent {
         this.caseIndex() !== null)
     );
   });
+  readonly canSave = computed(
+    () =>
+      !!this.snapshot() &&
+      (this.dirty() ||
+        this.fields().some(field => !field.isRequired && this.requiredInForm(field))) &&
+      !this.loading() &&
+      !this.saving() &&
+      !this.conflict() &&
+      this.caseIndex() === null &&
+      !this.editing(),
+  );
   private newId = -10;
   private request = 0;
 
@@ -152,11 +166,20 @@ export class ManagementProjectFormComponent {
     effect(() =>
       this.statusChange.emit({ dirty: this.dirty(), busy: this.saving() || this.loading() }),
     );
+    effect(() => {
+      if (this.focusCases()) this.casesOpen.set(true);
+    });
+    effect(() => {
+      if (this.focusCases()) this.casesHeading()?.nativeElement.focus();
+    });
     this.editor.valueChanges
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.editorDirty.set(this.editor.dirty));
   }
-  private writeBody(source?: ManagementProjectForm): ManagementProjectFormWrite {
+  private writeBody(
+    source?: ManagementProjectForm,
+    applyRequired = false,
+  ): ManagementProjectFormWrite {
     const snapshot = source ?? this.snapshot();
     return {
       expectedUpdatedAt: snapshot?.updatedAt ?? "",
@@ -169,7 +192,7 @@ export class ManagementProjectFormComponent {
         id: f.id > 0 ? f.id : null,
         label: f.label,
         fieldType: f.fieldType,
-        isRequired: f.isRequired,
+        isRequired: applyRequired ? this.requiredInForm(f) : f.isRequired,
         isVisible: snapshot?.sections ? f.isVisible !== false : undefined,
         helpText: f.helpText,
         options: f.options,
@@ -256,7 +279,7 @@ export class ManagementProjectFormComponent {
     this.editor.controls.options.clear();
     const data =
       field === "new"
-        ? { label: "", fieldType: "text" as const, helpText: "", isRequired: false, options: [] }
+        ? { label: "", fieldType: "text" as const, helpText: "", options: [] }
         : field;
     for (const option of data.options)
       this.editor.controls.options.push(this.fb.control(option, Validators.required));
@@ -264,16 +287,13 @@ export class ManagementProjectFormComponent {
       label: data.label,
       fieldType: data.fieldType,
       helpText: data.helpText,
-      isRequired: data.isRequired,
       options: data.options,
     });
     this.editor.controls.fieldType.enable({ emitEvent: false });
-    this.editor.controls.isRequired.enable({ emitEvent: false });
     this.editor.controls.options.enable({ emitEvent: false });
     if (field !== "new" && (field.answersCount > 0 || !field.editableType))
       this.editor.controls.fieldType.disable({ emitEvent: false });
     if (field !== "new" && !field.editableType) {
-      this.editor.controls.isRequired.disable({ emitEvent: false });
       this.editor.controls.options.disable({ emitEvent: false });
     }
     this.editorDirty.set(false);
@@ -324,7 +344,14 @@ export class ManagementProjectFormComponent {
     const id = editing === "new" ? this.newId-- : editing.id;
     const field: ManagementFormField = {
       ...(editing === "new"
-        ? { id, name: `local_${-id}`, answersCount: 0, editableType: true }
+        ? {
+            id,
+            name: `local_${-id}`,
+            answersCount: 0,
+            editableType: true,
+            isRequired: true,
+            isVisible: true,
+          }
         : editing),
       ...data,
       label: data.label.trim(),
@@ -359,41 +386,54 @@ export class ManagementProjectFormComponent {
     const value = (event.target as HTMLInputElement).valueAsNumber;
     this.team.update(team => ({ ...team, [key]: Number.isFinite(value) ? value : null }));
   }
-  toggleField(field: ManagementFormField, key: "isVisible" | "isRequired"): void {
-    const value = key === "isVisible" ? field.isVisible === false : !field.isRequired;
+  toggleFieldVisibility(field: ManagementFormField): void {
     this.fields.update(fields =>
-      fields.map(row => (row.id === field.id ? { ...row, [key]: value } : row)),
+      fields.map(row =>
+        row.id === field.id ? { ...row, isVisible: row.isVisible === false } : row,
+      ),
     );
   }
-  save(): void {
-    if (
-      !this.snapshot() ||
-      !this.dirty() ||
-      this.saving() ||
-      this.caseIndex() !== null ||
-      this.editing()
-    )
-      return;
+  async save(): Promise<boolean> {
+    if (!this.canSave()) return false;
+    const { min, max } = this.team();
+    if ([min, max].some(value => value !== null && (!Number.isSafeInteger(value) || value < 1))) {
+      this.error.set("Укажите целое число участников от 1.");
+      return false;
+    }
+    if (min !== null && max !== null && max < min) {
+      this.error.set("Максимум участников не может быть меньше минимума.");
+      return false;
+    }
     this.saving.set(true);
     this.error.set(null);
-    this.api
-      .saveProjectForm(this.programId(), this.writeBody())
-      .pipe(
-        finalize(() => this.saving.set(false)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        next: data => {
-          this.snapshot.set(data);
-          this.discard();
-          this.snackbar.success("Кейсы и поля сохранены.");
-          this.savedAt.emit(data.updatedAt);
-        },
-        error: (error: HttpErrorResponse) => {
-          this.conflict.set(error.status === 409);
-          this.error.set(this.errorText(error));
-        },
-      });
+    try {
+      const data = await firstValueFrom(
+        this.api
+          .saveProjectForm(this.programId(), this.writeBody(undefined, true))
+          .pipe(takeUntilDestroyed(this.destroyRef)),
+      );
+      this.snapshot.set(data);
+      this.discard();
+      this.snackbar.success("Кейсы и поля сохранены.");
+      this.savedAt.emit(data.updatedAt);
+      return true;
+    } catch (error) {
+      if (!this.destroyRef.destroyed && error instanceof HttpErrorResponse) {
+        this.conflict.set(error.status === 409);
+        this.error.set(this.errorText(error));
+      }
+      return false;
+    } finally {
+      this.saving.set(false);
+    }
+  }
+  private requiredInForm(field: ManagementFormField): boolean {
+    return (
+      field.isRequired ||
+      (field.editableType &&
+        field.isVisible !== false &&
+        (this.sections().programData || field.name === "project_description"))
+    );
   }
   openPreview(): void {
     const fields: PartnerProgramFields[] = [
@@ -410,11 +450,13 @@ export class ManagementProjectFormComponent {
             },
           ]
         : []),
-      ...this.fields().filter(
-        field =>
-          field.isVisible !== false &&
-          (this.sections().programData || field.name === "project_description"),
-      ),
+      ...this.fields()
+        .filter(
+          field =>
+            field.isVisible !== false &&
+            (this.sections().programData || field.name === "project_description"),
+        )
+        .map(field => ({ ...field, isRequired: this.requiredInForm(field) })),
     ];
     for (const name of Object.keys(this.previewForm.controls)) this.previewForm.removeControl(name);
     for (const field of fields) this.previewForm.addControl(field.name, programFieldControl(field));
@@ -447,7 +489,12 @@ export class ManagementProjectFormComponent {
     if (error.status === 409)
       return "Настройки уже изменены. Обновите данные и внесите изменения еще раз.";
     if (error.status === 400) {
-      const detail = error.error?.fields ?? error.error?.cases ?? error.error?.detail;
+      const detail =
+        error.error?.team_min_size ??
+        error.error?.team_max_size ??
+        error.error?.fields ??
+        error.error?.cases ??
+        error.error?.detail;
       return (
         userErrorMessage(detail, "Проверьте название, тип и варианты ответа.") +
         " Изменения остались в форме."
