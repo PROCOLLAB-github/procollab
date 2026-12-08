@@ -103,6 +103,9 @@
             (accessRemoved)="leaveOrganizers()"
           />
         }
+        @case ("project-fields") {
+          <app-management-project-fields [programId]="program.id" />
+        }
         @case ("cases") {
           @if (casesError(); as error) {
             <div appAlert="error" role="alert">
@@ -154,6 +157,7 @@
         @if (
           tab() !== "materials" &&
           tab() !== "organizers" &&
+          tab() !== "project-fields" &&
           tab() !== "registration" &&
           (tab() !== "cases" || cases())
         ) {

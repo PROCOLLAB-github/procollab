@@ -3,7 +3,10 @@ import { inject, Injectable } from "@angular/core";
 import { ProgramLaunchRepositoryPort } from "@domain/program/ports/program-launch.repository.port";
 import { EventBus } from "@domain/shared/event-bus";
 import { ProgramUpdated } from "@domain/program/program-updated.event";
-import { ProgramLaunchSettingsWrite } from "@domain/program/program-launch-settings.model";
+import {
+  ProgramLaunchSettingsWrite,
+  ProgramProjectFieldWrite,
+} from "@domain/program/program-launch-settings.model";
 import { tap } from "rxjs";
 @Injectable()
 export class ProgramLaunchUseCase {
@@ -36,6 +39,20 @@ export class ProgramLaunchUseCase {
     return this.repository
       .updateCases(id, options, expectedUpdatedAt)
       .pipe(tap(() => this.invalidate(id)));
+  }
+  projectFields(id: number) {
+    return this.repository.projectFields(id);
+  }
+  createProjectField(id: number, body: ProgramProjectFieldWrite) {
+    return this.repository.createProjectField(id, body).pipe(tap(() => this.invalidate(id)));
+  }
+  updateProjectField(id: number, fieldId: number, body: Partial<ProgramProjectFieldWrite>) {
+    return this.repository
+      .updateProjectField(id, fieldId, body)
+      .pipe(tap(() => this.invalidate(id)));
+  }
+  deleteProjectField(id: number, fieldId: number) {
+    return this.repository.deleteProjectField(id, fieldId).pipe(tap(() => this.invalidate(id)));
   }
   returnToDraft(id: number, expectedUpdatedAt: string) {
     return this.repository

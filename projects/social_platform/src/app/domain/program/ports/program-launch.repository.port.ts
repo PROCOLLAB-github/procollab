@@ -13,6 +13,8 @@ import {
   ProgramLaunchCases,
   ProgramLaunchSettings,
   ProgramLaunchSettingsWrite,
+  ProgramProjectFields,
+  ProgramProjectFieldWrite,
 } from "../program-launch-settings.model";
 
 export abstract class ProgramLaunchRepositoryPort {
@@ -34,5 +36,16 @@ export abstract class ProgramLaunchRepositoryPort {
     options: string[],
     expectedUpdatedAt: string,
   ): Observable<ProgramLaunchCases>;
+  abstract projectFields(id: number): Observable<ProgramProjectFields>;
+  abstract createProjectField(
+    id: number,
+    body: ProgramProjectFieldWrite,
+  ): Observable<ProgramProjectFields>;
+  abstract updateProjectField(
+    id: number,
+    fieldId: number,
+    body: Partial<ProgramProjectFieldWrite>,
+  ): Observable<ProgramProjectFields>;
+  abstract deleteProjectField(id: number, fieldId: number): Observable<ProgramProjectFields>;
   abstract returnToDraft(id: number, expectedUpdatedAt: string): Observable<ProgramLaunchSettings>;
 }

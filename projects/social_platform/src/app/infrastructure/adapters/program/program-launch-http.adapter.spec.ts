@@ -81,6 +81,50 @@ describe("Создание и первая публикация программ
     });
     request.flush({ id: 7, draft: true });
   });
+  it("читает и изменяет дополнительные поля только в настройках выбранной программы", () => {
+    const url = "https://local.test/programs/7/management/settings/project-fields/";
+    const body = {
+      label: "Категория",
+      fieldType: "radio" as const,
+      isRequired: true,
+      helpText: "",
+      options: ["Наука", "Технологии"],
+    };
+    const field = {
+      id: 42,
+      name: "category",
+      label: body.label,
+      field_type: "radio",
+      is_required: true,
+      help_text: "",
+      options: body.options,
+      answers_count: 2,
+    };
+
+    adapter
+      .projectFields(7)
+      .subscribe(({ fields }) =>
+        expect(fields).toEqual([{ ...body, id: 42, name: "category", answersCount: 2 }]),
+      );
+    http.expectOne({ url, method: "GET" }).flush({ fields: [field] });
+    adapter.createProjectField(7, body).subscribe();
+    const create = http.expectOne({ url, method: "POST" });
+    expect(create.request.body).toEqual({
+      label: "Категория",
+      field_type: "radio",
+      is_required: true,
+      help_text: "",
+      options: ["Наука", "Технологии"],
+    });
+    create.flush({ fields: [field] });
+    adapter.updateProjectField(7, 42, { isRequired: false }).subscribe();
+    const update = http.expectOne({ url: url + "42/", method: "PATCH" });
+    expect(update.request.body).toEqual({ is_required: false });
+    update.flush({ fields: [{ ...field, is_required: false }] });
+    adapter.deleteProjectField(7, 42).subscribe(result => expect(result).toEqual({ fields: [] }));
+    http.expectOne({ url: url + "42/", method: "DELETE" }).flush({ fields: [] });
+  });
+
   it("saves legacy case names and returns a program to draft with their saved revisions", () => {
     adapter.updateCases(7, ["Новый кейс"], "case-version").subscribe();
     const cases = http.expectOne("https://local.test/programs/7/management/settings/cases/");

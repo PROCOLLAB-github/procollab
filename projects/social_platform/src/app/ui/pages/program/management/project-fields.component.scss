@@ -1,0 +1,82 @@
+/** @format */
+
+.project-fields,
+fieldset {
+  display: grid;
+  gap: 12px;
+  min-inline-size: 0;
+}
+
+h2,
+p {
+  margin: 0;
+}
+
+h2,
+legend {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.project-fields__list {
+  display: grid;
+  gap: 12px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.project-fields__row,
+fieldset {
+  padding: 12px;
+  border: 1px solid var(--background-grey);
+  border-radius: 12px;
+}
+
+.project-fields__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.project-fields__summary {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.project-fields__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+fieldset {
+  margin: 0;
+}
+
+legend {
+  padding-inline: 4px;
+}
+
+label {
+  display: grid;
+  gap: 6px;
+}
+
+input:not([type="checkbox"]),
+select,
+textarea {
+  width: 100%;
+  min-width: 0;
+}
+
+textarea {
+  resize: vertical;
+}
+
+.project-fields__choice {
+  display: flex;
+  align-items: center;
+}
