@@ -3,13 +3,14 @@
 import { TestBed } from "@angular/core/testing";
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from "@angular/router";
 import { HttpErrorResponse } from "@angular/common/http";
-import { of, throwError } from "rxjs";
+import { Observable, of, Subject, throwError } from "rxjs";
 import { FileService } from "@corelib";
 import { ProgramManagementHelpService } from "@api/program/program-management-help.service";
 import { ProgramManagementMaterialsService } from "@api/program/program-management-materials.service";
 import { ProgramLaunchUseCase } from "@api/program/use-cases/program-launch.use-case";
 import { ProgramRegistrationUseCase } from "@api/program/use-cases/program-registration.use-case";
 import { ProgramOrganizersUseCase } from "@api/program/use-cases/program-organizers.use-case";
+import { ProgramProjectField } from "@domain/program/program-launch-settings.model";
 import { ManagementOrganizersComponent } from "./organizers/organizers.component";
 import { By } from "@angular/platform-browser";
 import { ProgramLaunchSettingsComponent } from "./launch-settings.component";
@@ -25,12 +26,28 @@ describe("Program release settings", () => {
     datetimeFinished: null,
   };
 
-  function setup(tab: string, draft = true) {
+  const answeredField = {
+    id: 21,
+    label: "Направление проекта",
+    name: "project_direction",
+    fieldType: "select",
+    isRequired: true,
+    helpText: "",
+    options: ["Наука", "Технологии"],
+    answersCount: 1,
+  } satisfies ProgramProjectField;
+  const emptyField: ProgramProjectField = { ...answeredField, id: 22, answersCount: 0 };
+
+  function setup(tab: string, draft = true, fields: ProgramProjectField[] = []) {
     const api = {
       settings: vi.fn(() => of({ ...program, draft })),
       updateSettings: vi.fn(() => of({ ...program, updatedAt: "next-version" })),
       cases: vi.fn(() => of({ options: ["Текущий кейс"], updatedAt: "case-version" })),
       updateCases: vi.fn(() => of({ options: ["Новый кейс"], updatedAt: "next-case-version" })),
+      projectFields: vi.fn(() => of({ fields })),
+      createProjectField: vi.fn(() => of({ fields: [emptyField] })),
+      updateProjectField: vi.fn(() => of({ fields: [answeredField] })),
+      deleteProjectField: vi.fn(() => of({ fields: [] as ProgramProjectField[] })),
     };
     const materials = { list: vi.fn(() => of([])) };
     const registration = {
@@ -201,6 +218,150 @@ describe("Program release settings", () => {
     try {
       expect(fixture.componentInstance.canDeactivate()).toBe(false);
       expect(confirm).toHaveBeenCalledOnce();
+    } finally {
+      confirm.mockRestore();
+    }
+  });
+
+  function click(host: HTMLElement, name: string) {
+    const button = [...host.querySelectorAll("button")].find(
+      item => (item.getAttribute("aria-label") ?? item.textContent?.trim()) === name,
+    );
+    expect(button).toBeDefined();
+    button?.click();
+  }
+
+  function input(host: HTMLElement, control: string, value: string) {
+    const element = host.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
+      `[formcontrolname="${control}"]`,
+    );
+    expect(element).not.toBeNull();
+    if (!element) return;
+    element.value = value;
+    element.dispatchEvent(new Event(element.tagName === "SELECT" ? "change" : "input"));
+  }
+
+  it("создаёт поле с вариантами, блокирует переход на время записи и обновляет список", async () => {
+    const { fixture, component, api } = setup("project-fields");
+    const host = fixture.nativeElement as HTMLElement;
+    expect(
+      host.querySelector('nav[aria-label="Разделы настроек"] [aria-current]')?.textContent?.trim(),
+    ).toBe("Дополнительные поля проектов");
+    expect(host.querySelector('.settings__actions button[type="submit"]')).toBeNull();
+    expect(api.projectFields).toHaveBeenCalledExactlyOnceWith(8);
+    expect(api.cases).not.toHaveBeenCalled();
+    click(host, "Добавить поле");
+    fixture.detectChanges();
+    input(host, "label", " Направление проекта ");
+    input(host, "fieldType", "select");
+    fixture.detectChanges();
+    click(host, "Сохранить поле");
+    fixture.detectChanges();
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("хотя бы один вариант");
+    expect(api.createProjectField).not.toHaveBeenCalled();
+
+    input(host, "options", " Наука \n\n Технологии ");
+    const response = new Subject<{ fields: ProgramProjectField[] }>();
+    api.createProjectField.mockReturnValueOnce(
+      response as ReturnType<typeof of<{ fields: ProgramProjectField[] }>>,
+    );
+    click(host, "Сохранить поле");
+    expect(api.createProjectField).toHaveBeenCalledExactlyOnceWith(8, {
+      fieldType: "select",
+      label: "Направление проекта",
+      helpText: "",
+      isRequired: false,
+      options: ["Наука", "Технологии"],
+    });
+    expect(component.canDeactivate()).toBe(false);
+    response.next({ fields: [emptyField] });
+    response.complete();
+    fixture.detectChanges();
+    expect(host.textContent).toContain("Поле добавлено.");
+    expect(host.textContent).toContain("Направление проекта");
+    expect(component.canDeactivate()).toBe(true);
+  });
+
+  it("защищает поле с ответами и сохраняет черновик после ошибки сервера", () => {
+    const { fixture, component, api } = setup("project-fields", true, [answeredField]);
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('[aria-label^="Удалить поле"]')).toBeNull();
+    click(host, "Изменить поле «Направление проекта»");
+    fixture.detectChanges();
+    expect(host.querySelector<HTMLSelectElement>("select")?.disabled).toBe(true);
+    input(host, "label", "Тематика");
+    input(host, "options", "Технологии");
+    api.updateProjectField.mockReturnValueOnce(
+      throwError(
+        () =>
+          new HttpErrorResponse({ status: 409, error: { detail: "Вариант «Наука» уже выбран." } }),
+      ),
+    );
+    click(host, "Сохранить поле");
+    fixture.detectChanges();
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+      "Вариант «Наука» уже выбран.",
+    );
+    expect(host.querySelector<HTMLTextAreaElement>('[formcontrolname="options"]')?.value).toBe(
+      "Технологии",
+    );
+
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    try {
+      expect(component.canDeactivate()).toBe(false);
+      expect(confirm).toHaveBeenCalledOnce();
+    } finally {
+      confirm.mockRestore();
+    }
+
+    input(host, "options", answeredField.options.join("\n"));
+    click(host, "Сохранить поле");
+    expect(api.updateProjectField).toHaveBeenLastCalledWith(8, answeredField.id, {
+      label: "Тематика",
+    });
+  });
+
+  it("скрывает недоступные типы для новых полей и сохраняет старые поля", () => {
+    const { fixture, api } = setup("project-fields", true, [
+      { ...emptyField, label: "Презентация", fieldType: "file", isRequired: false, options: [] },
+    ]);
+    const host = fixture.nativeElement as HTMLElement;
+    click(host, "Добавить поле");
+    fixture.detectChanges();
+    const available = () =>
+      Array.from(
+        host.querySelectorAll<HTMLOptionElement>('select[formcontrolname="fieldType"] option'),
+      ).map(option => option.value);
+    expect(available()).toEqual(["text", "textarea", "checkbox", "select"]);
+    click(host, "Отмена");
+    fixture.detectChanges();
+
+    click(host, "Изменить поле «Презентация»");
+    fixture.detectChanges();
+    expect(available()).toContain("file");
+    expect(host.querySelector('[formcontrolname="isRequired"]')).toBeNull();
+    input(host, "label", "Имя презентации");
+    click(host, "Сохранить поле");
+    expect(api.updateProjectField).toHaveBeenLastCalledWith(8, emptyField.id, {
+      label: "Имя презентации",
+    });
+  });
+
+  it("удаляет поле без ответов после подтверждения", () => {
+    const { fixture, api } = setup("project-fields", true, [emptyField]);
+    const host = fixture.nativeElement as HTMLElement;
+    const confirm = vi
+      .spyOn(window, "confirm")
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(true);
+    try {
+      click(host, "Удалить поле «Направление проекта»");
+      expect(api.deleteProjectField).not.toHaveBeenCalled();
+      click(host, "Удалить поле «Направление проекта»");
+      expect(api.deleteProjectField).toHaveBeenCalledExactlyOnceWith(8, emptyField.id);
+      fixture.detectChanges();
+      expect(host.textContent).toContain("Поле удалено.");
+      expect(host.textContent).toContain("В программе пока нет дополнительных полей проектов.");
     } finally {
       confirm.mockRestore();
     }

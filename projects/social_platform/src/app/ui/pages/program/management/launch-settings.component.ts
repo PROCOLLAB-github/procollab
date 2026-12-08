@@ -37,6 +37,7 @@ import {
 } from "@domain/program/program-launch-settings.model";
 import { evaluationError } from "@utils/evaluation-workspace";
 import { ProgramManagementHeaderComponent } from "./management-header.component";
+import { ManagementProjectFieldsComponent } from "./project-fields.component";
 import { ProgramMaterialsComponent } from "./program-materials.component";
 import { ManagementOrganizersComponent } from "./organizers/organizers.component";
 import { ManagementRegistrationComponent } from "./registration/registration.component";
@@ -71,6 +72,7 @@ const SETTINGS_TABS = [
   { id: "dates", label: "Сроки" },
   { id: "registration", label: "Регистрация" },
   { id: "cases", label: "Кейсы" },
+  { id: "project-fields", label: "Дополнительные поля проектов" },
   { id: "materials", label: "Материалы" },
   { id: "organizers", label: "Организаторы" },
 ] as const;
@@ -98,6 +100,7 @@ function toMoscowInput(value: string | null): string {
     FieldDirective,
     ProgramManagementHeaderComponent,
     ProgramMaterialsComponent,
+    ManagementProjectFieldsComponent,
     ManagementOrganizersComponent,
     ManagementRegistrationComponent,
   ],
@@ -113,6 +116,7 @@ export class ProgramLaunchSettingsComponent {
   private readonly fb = inject(FormBuilder).nonNullable;
   private readonly materialsEditor = viewChild(ProgramMaterialsComponent);
   private readonly organizersEditor = viewChild(ManagementOrganizersComponent);
+  private readonly projectFieldsEditor = viewChild(ManagementProjectFieldsComponent);
   readonly registrationEditor = viewChild(ManagementRegistrationComponent);
   private readonly refresh = new BehaviorSubject(0);
 
@@ -243,7 +247,8 @@ export class ProgramLaunchSettingsComponent {
       this.caseForm.dirty ||
       !!this.materialsEditor()?.hasUnsavedChanges() ||
       !!this.organizersEditor()?.dirty() ||
-      !!this.registrationEditor()?.hasUnsavedChanges()
+      !!this.registrationEditor()?.hasUnsavedChanges() ||
+      !!this.projectFieldsEditor()?.hasUnsavedChanges()
     );
   }
 
@@ -253,6 +258,7 @@ export class ProgramLaunchSettingsComponent {
       !this.materialsEditor()?.busy() &&
       !this.organizersEditor()?.busy() &&
       !this.registrationEditor()?.busy() &&
+      !this.projectFieldsEditor()?.busy() &&
       (!this.dirty() || window.confirm("Есть несохранённые изменения. Выйти без сохранения?"))
     );
   }
@@ -264,7 +270,8 @@ export class ProgramLaunchSettingsComponent {
       this.saving() ||
       this.materialsEditor()?.busy() ||
       this.organizersEditor()?.busy() ||
-      this.registrationEditor()?.busy()
+      this.registrationEditor()?.busy() ||
+      this.projectFieldsEditor()?.busy()
     )
       event.preventDefault();
   }
@@ -294,7 +301,7 @@ export class ProgramLaunchSettingsComponent {
     if (!program || this.saving() || this.registrationEditor()?.busy()) return;
 
     const tab = this.tab();
-    if (tab === "materials" || tab === "organizers") return;
+    if (tab === "materials" || tab === "organizers" || tab === "project-fields") return;
     const form =
       tab === "cases"
         ? this.caseForm

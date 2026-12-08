@@ -1,5 +1,7 @@
 /** @format */
 
+import { PartnerProgramFields } from "./partner-program-fields.model";
+
 export interface ProgramLaunchBasicSettings {
   name: string;
   city: string;
@@ -32,6 +34,21 @@ export interface ProgramLaunchSettings extends ProgramLaunchBasicSettings, Progr
 export interface ProgramLaunchCases {
   options: string[];
   updatedAt: string;
+}
+
+export type ProgramProjectFieldWrite = Pick<
+  PartnerProgramFields,
+  "label" | "fieldType" | "isRequired" | "helpText" | "options"
+>;
+
+export interface ProgramProjectField extends ProgramProjectFieldWrite {
+  id: number;
+  name: string;
+  answersCount: number;
+}
+
+export interface ProgramProjectFields {
+  fields: ProgramProjectField[];
 }
 
 export interface ProgramLaunchSettingsWrite

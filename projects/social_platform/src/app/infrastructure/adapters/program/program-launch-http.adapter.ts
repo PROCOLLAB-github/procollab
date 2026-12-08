@@ -16,6 +16,8 @@ import {
   ProgramLaunchCases,
   ProgramLaunchSettings,
   ProgramLaunchSettingsWrite,
+  ProgramProjectFields,
+  ProgramProjectFieldWrite,
 } from "@domain/program/program-launch-settings.model";
 
 @Injectable()
@@ -59,6 +61,22 @@ export class ProgramLaunchHttpAdapter implements ProgramLaunchRepositoryPort {
       options,
       expectedUpdatedAt,
     });
+  }
+  projectFields(id: number) {
+    return this.api.get<ProgramProjectFields>(this.projectFieldsPath(id));
+  }
+  createProjectField(id: number, body: ProgramProjectFieldWrite) {
+    return this.api.post<ProgramProjectFields>(this.projectFieldsPath(id), body);
+  }
+  updateProjectField(id: number, fieldId: number, body: Partial<ProgramProjectFieldWrite>) {
+    return this.api.patch<ProgramProjectFields>(this.projectFieldsPath(id, fieldId), body);
+  }
+  deleteProjectField(id: number, fieldId: number) {
+    return this.api.delete<ProgramProjectFields>(this.projectFieldsPath(id, fieldId));
+  }
+  private projectFieldsPath(id: number, fieldId?: number): string {
+    const path = `/programs/${id}/management/settings/project-fields/`;
+    return fieldId === undefined ? path : `${path}${fieldId}/`;
   }
   returnToDraft(id: number, expectedUpdatedAt: string) {
     return this.api.post<ProgramLaunchSettings>(`/programs/${id}/management/return-to-draft/`, {

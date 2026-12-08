@@ -1,0 +1,157 @@
+<!-- @format -->
+
+<section class="project-fields" aria-labelledby="project-fields-heading">
+  <h2 id="project-fields-heading">Дополнительные поля проектов</h2>
+  @if (loading()) {
+    <p role="status">Загружаем поля проектов…</p>
+  }
+  @if (loadError(); as error) {
+    <div appAlert="error" role="alert">
+      <p>{{ error }}</p>
+      <button appButton="secondary" type="button" (click)="reload()">Обновить список</button>
+    </div>
+  }
+  @if (fields(); as fields) {
+    <p>Эти поля команды заполняют при подаче проекта в программу.</p>
+    @if (fields.length) {
+      <ul class="project-fields__list">
+        @for (field of fields; track field.id) {
+          <li class="project-fields__row">
+            <div class="project-fields__summary">
+              <strong>{{ field.label }}</strong>
+              <p>
+                {{ typeLabels[field.fieldType] }} ·
+                {{ field.isRequired ? "Обязательное" : "Необязательное" }}
+                @if (field.answersCount) {
+                  <span> · Есть ответы</span>
+                }
+              </p>
+            </div>
+            <div class="project-fields__actions">
+              <button
+                #editButton
+                appButton="secondary"
+                type="button"
+                [attr.aria-label]="'Изменить поле «' + field.label + '»'"
+                [disabled]="busy() || !!edit()"
+                (click)="open(field, editButton)"
+              >
+                Изменить
+              </button>
+              @if (!field.answersCount) {
+                <button
+                  appButton="text"
+                  type="button"
+                  [attr.aria-label]="'Удалить поле «' + field.label + '»'"
+                  [disabled]="busy() || !!edit()"
+                  (click)="remove(field)"
+                >
+                  Удалить
+                </button>
+              }
+            </div>
+          </li>
+        }
+      </ul>
+    } @else {
+      <p>В программе пока нет дополнительных полей проектов.</p>
+    }
+    <div class="project-fields__actions">
+      <button
+        #addButton
+        appButton="secondary"
+        type="button"
+        [disabled]="busy() || !!edit()"
+        (click)="open('new', addButton)"
+      >
+        Добавить поле
+      </button>
+    </div>
+    @if (edit(); as editing) {
+      <form [formGroup]="form" (ngSubmit)="save()">
+        <fieldset [disabled]="busy()">
+          <legend>{{ editing === "new" ? "Новое поле" : "Редактирование поля" }}</legend>
+          <label>
+            Название поля
+            <input #labelInput appField formControlName="label" maxlength="256" required />
+          </label>
+          <label>
+            Тип поля
+            <select
+              appField
+              formControlName="fieldType"
+              [attr.aria-describedby]="
+                editing !== 'new' && editing.answersCount ? 'project-field-answers-hint' : null
+              "
+            >
+              @if (editing !== "new" && isLegacyType(editing.fieldType)) {
+                <option [value]="editing.fieldType">{{ typeLabels[editing.fieldType] }}</option>
+              }
+              @for (type of fieldTypes; track type) {
+                <option [value]="type">{{ typeLabels[type] }}</option>
+              }
+            </select>
+          </label>
+          @if (editing !== "new" && editing.answersCount) {
+            <p id="project-field-answers-hint">
+              В поле уже есть ответы. Его нельзя удалить или изменить его тип.
+            </p>
+          }
+          <label>
+            Подсказка к полю
+            <textarea appField formControlName="helpText" rows="2" maxlength="4000"></textarea>
+          </label>
+          @if (
+            editing !== "new" && isLegacyType(form.controls.fieldType.value) && !editing.isRequired
+          ) {
+            <p>
+              Этот тип пока недоступен для заполнения в кабинете участника. Поле необязательное.
+            </p>
+          } @else {
+            <label class="project-fields__choice">
+              <input appChoice type="checkbox" formControlName="isRequired" />
+              Обязательное поле
+            </label>
+          }
+          @if (usesOptions(form.controls.fieldType.value)) {
+            <label>
+              Варианты ответа
+              <textarea
+                appField
+                formControlName="options"
+                rows="4"
+                aria-describedby="project-field-options-hint"
+              ></textarea>
+            </label>
+            <p id="project-field-options-hint">
+              Укажите каждый вариант с новой строки.
+              @if (form.controls.fieldType.value === "checkbox") {
+                Флажок сохраняет ответ «да» или «нет». Список вариантов для него необязателен.
+              }
+              @if (editing !== "new" && editing.answersCount) {
+                Варианты, которые уже выбрали участники, нужно сохранить в списке.
+              }
+            </p>
+          }
+          @if (actionError(); as error) {
+            <p appAlert="error" role="alert">{{ error }}</p>
+          }
+          <div class="project-fields__actions">
+            <button appButton="primary" type="submit" [appButtonLoading]="busy()">
+              Сохранить поле
+            </button>
+            <button appButton="secondary" type="button" (click)="cancel()">Отмена</button>
+          </div>
+        </fieldset>
+      </form>
+    } @else if (actionError(); as error) {
+      <div appAlert="error" role="alert">
+        <p>{{ error }}</p>
+        <button appButton="secondary" type="button" (click)="reload()">Обновить список</button>
+      </div>
+    }
+    @if (message(); as text) {
+      <p appAlert="success" role="status">{{ text }}</p>
+    }
+  }
+</section>
