@@ -106,7 +106,6 @@ export class ProgramPreviewToolbarComponent {
           }
           this.schema.set(data.draft);
           this.group = registrationControls(data.draft.fields);
-          this.group.disable();
           this.open.set(true);
         },
         error: e => {

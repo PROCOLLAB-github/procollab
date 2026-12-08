@@ -219,6 +219,7 @@ export class ProgramManagementComponent implements OnInit {
   readonly section = signal<ManagementSection>("participants");
   readonly solutionActionBusy = signal(false);
   readonly settingsTab = signal<SettingsSection>("basic");
+  readonly focusCases = signal(false);
   readonly search = this.fb.control("");
   readonly caseFilter = this.fb.control("all");
   readonly submissionFilter = this.fb.control("all");
@@ -381,9 +382,10 @@ export class ProgramManagementComponent implements OnInit {
     text: string;
     label: string;
     safeCancel: boolean;
+    canSave: boolean;
   } | null>(null);
   readonly mobile = signal(window.innerWidth < 1000);
-  private confirmationCallback: ((yes: boolean) => void) | null = null;
+  private confirmationCallback: ((choice: boolean | "save") => void) | null = null;
   private teamTrigger: HTMLElement | null = null;
   readonly allocation = signal(false);
   readonly allocationExpertId = signal<number | null>(null);
@@ -625,6 +627,7 @@ export class ProgramManagementComponent implements OnInit {
           : "participants";
         const q = this.route.snapshot.queryParamMap;
         const tab = q.get("tab");
+        this.focusCases.set(tab === "project-form" && q.get("focus") === "cases");
         this.settingsTab.set(
           tab === "dates" ||
             tab === "materials" ||
@@ -1391,11 +1394,13 @@ export class ProgramManagementComponent implements OnInit {
     )
       return false;
     if (!this.dirty()) return true;
+    const projectForm = this.projectForm();
     const yes = await this.confirm(
       "Есть несохраненные изменения",
       "При выходе изменения будут потеряны.",
       "Выйти без сохранения",
       true,
+      projectForm?.dirty() && projectForm.canSave() ? () => projectForm.save() : undefined,
     );
     if (yes) {
       this.basicForm.markAsPristine();
@@ -1973,9 +1978,10 @@ export class ProgramManagementComponent implements OnInit {
     text: string,
     label: string,
     safeCancel = false,
+    saveBeforeLeaving?: () => Promise<boolean>,
   ): Promise<boolean> {
     this.confirmationCallback?.(false);
-    this.confirmation.set({ title, text, label, safeCancel });
+    this.confirmation.set({ title, text, label, safeCancel, canSave: !!saveBeforeLeaving });
     if (this.editingMaterial()) {
       // The modal stays open when the confirmation replaces the material form.
       afterNextRender(
@@ -1984,14 +1990,20 @@ export class ProgramManagementComponent implements OnInit {
       );
     }
     return new Promise(resolve => {
-      this.confirmationCallback = resolve;
+      this.confirmationCallback = choice => {
+        if (choice === "save" && saveBeforeLeaving) {
+          void saveBeforeLeaving().then(resolve, () => resolve(false));
+        } else {
+          resolve(choice === true);
+        }
+      };
     });
   }
-  resolveConfirmation(yes: boolean): void {
+  resolveConfirmation(choice: boolean | "save"): void {
     const callback = this.confirmationCallback;
     this.confirmationCallback = null;
     this.confirmation.set(null);
-    callback?.(yes);
+    callback?.(choice);
   }
   dismissModal(): void {
     if (this.confirmation()) this.resolveConfirmation(false);

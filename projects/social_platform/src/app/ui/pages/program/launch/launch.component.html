@@ -38,7 +38,11 @@
               <a
                 appButton="secondary"
                 [routerLink]="paths.program.management(state.program.id, 'settings')"
-                [queryParams]="{ tab: check.section, return: 'launch' }"
+                [queryParams]="{
+                  tab: check.section,
+                  return: 'launch',
+                  focus: check.code === 'cases' ? 'cases' : null,
+                }"
                 [attr.data-program-guide]="'launch-check-' + check.code"
                 [attr.aria-label]="
                   check.ready
@@ -46,7 +50,7 @@
                     : check.code === 'registration'
                       ? 'Настроить регистрацию'
                       : check.code === 'cases'
-                        ? 'Добавить кейсы в заявке проекта'
+                        ? 'Добавить кейсы программы'
                         : null
                 "
                 >{{
