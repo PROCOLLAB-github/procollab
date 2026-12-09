@@ -36,11 +36,16 @@ import { presentationHref } from "@utils/program-case-analytics";
 import { map } from "rxjs";
 import { ProgramProjectSubmitTarget } from "@api/program/program-management-project-submit.service";
 import { ProgramProjectCaseTarget } from "@api/program/program-management-project-case.service";
+import { ProgramProjectDetachTarget } from "@api/program/program-management-project-detach.service";
 import {
   ProjectCaseDialogComponent,
   ProjectCaseDialogRequest,
 } from "./project-case-dialog.component";
 
+import {
+  ProjectDetachDialogComponent,
+  ProjectDetachDialogRequest,
+} from "./project-detach-dialog.component";
 import {
   ProjectSubmitDialogComponent,
   ProjectSubmitDialogRequest,
@@ -62,6 +67,7 @@ interface ProjectsQuery {
     FieldDirective,
     PaginationComponent,
     ProjectCaseDialogComponent,
+    ProjectDetachDialogComponent,
     ProjectSubmitDialogComponent,
     RouterLink,
     StateComponent,
@@ -130,6 +136,10 @@ export class ProgramManagementProjectsComponent {
   protected readonly submitAction = linkedSignal({
     source: this.managerProgramId,
     computation: (): ProjectSubmitDialogRequest | null => null,
+  });
+  protected readonly detachAction = linkedSignal({
+    source: this.managerProgramId,
+    computation: (): ProjectDetachDialogRequest | null => null,
   });
   protected readonly pageState = linkedSignal({
     source: this.pageRequest,
@@ -331,6 +341,25 @@ export class ProgramManagementProjectsComponent {
     this.submitAction.set(null);
     this.snackbar.success(result.alreadySubmitted ? "Проект уже сдан." : "Проект сдан.");
     this.pageRefresh.update(value => value + 1);
+  }
+
+  protected openDetach(project: ProgramCaseProject): void {
+    const programId = this.managerProgramId();
+    if (programId === null) return;
+    this.detachAction.set({
+      programId,
+      programProjectId: project.programProjectId,
+      projectName: project.project.name.trim() || "Проект без названия",
+    });
+  }
+
+  protected projectDetached(target: ProgramProjectDetachTarget): void {
+    if (this.managerProgramId() !== target.programId) return;
+    this.detachAction.set(null);
+    this.selectedProject.set(null);
+    this.pageState.set(loading());
+    this.pageRefresh.update(value => value + 1);
+    this.snackbar.success("Проект отвязан от программы.");
   }
 
   protected retryPage(): void {

@@ -491,6 +491,143 @@ describe("Список проектов программы", () => {
     expect(button("Сдать проект")).toBeUndefined();
     http.expectNone(submitUrl + "preview/");
   });
+  const detachUrl = "/api/programs/12/management/projects/901/detach/";
+  const detachPreview = {
+    project_name: row.project.name,
+    removed_assignments_count: 2,
+    removed_experts: ["Алексей Петров", "Мария Соколова"],
+    score_count: 3,
+    in_ranking: true,
+    field_value_count: 4,
+    preview_token: "stale-token",
+  };
+
+  function detachDialog() {
+    return document.querySelector<HTMLElement>('[aria-labelledby="project-detach-title"]');
+  }
+
+  function detachDialogButton(label: string) {
+    return Array.from(detachDialog()!.querySelectorAll("button")).find(
+      item => item.textContent?.trim() === label,
+    )!;
+  }
+
+  async function openDetachDialog() {
+    button("Детали проекта").click();
+    harness.detectChanges();
+    http.expectOne(fieldsUrl(901)).flush(snapshot);
+    harness.detectChanges();
+    button("Отвязать от программы").click();
+    harness.detectChanges();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    harness.detectChanges();
+    return http.expectOne({ method: "GET", url: detachUrl + "preview/" });
+  }
+
+  it("отвязывает проект по идентификатору связи после актуальной проверки последствий", async () => {
+    setProgram(12);
+    await open();
+    expectFilters().flush([]);
+    expectProjects().flush(allProjects);
+    harness.detectChanges();
+    expect(button("Отвязать от программы")).toBeUndefined();
+
+    const preview = await openDetachDialog();
+    expect(detachDialog()?.querySelector('[role="status"]')?.textContent).toContain(
+      "Проверяем последствия отвязки",
+    );
+    expect(detachDialogButton("Отвязать проект").disabled).toBe(true);
+    preview.flush(detachPreview);
+    harness.detectChanges();
+
+    const consequences = detachDialog()?.textContent;
+    expect(consequences).toContain("Проект исчезнет из результатов программы");
+    expect(consequences).toContain("команда и аккаунты участников сохранятся");
+    expect(consequences).toContain("Сохранённые оценки останутся");
+    expect(consequences).toContain("Количество оценок — 3");
+    expect(consequences).toContain("назначения экспертов этой программы — 2");
+    expect(consequences).toContain("Алексей Петров");
+    expect(consequences).toContain("Мария Соколова");
+    expect(consequences).toContain("ответы в полях проекта этой программы — 4");
+
+    const confirm = detachDialogButton("Отвязать проект");
+    confirm.click();
+    confirm.click();
+    harness.detectChanges();
+    expect(detachDialogButton("Отмена").disabled).toBe(true);
+    expect(detachDialog()?.querySelector('[role="status"]')?.textContent).toContain(
+      "Отвязываем проект",
+    );
+    const stale = http.expectOne({ method: "POST", url: detachUrl + "apply/" });
+    expect(stale.request.body).toEqual({ preview_token: "stale-token" });
+    stale.flush({}, { status: 409, statusText: "Conflict" });
+    harness.detectChanges();
+    expect(detachDialog()?.querySelector('[role="alert"]')?.textContent).toContain(
+      "Проверьте последствия ещё раз",
+    );
+    expect(detachDialogButton("Отвязать проект")).toBeUndefined();
+
+    detachDialogButton("Проверить ещё раз").click();
+    harness.detectChanges();
+    http.expectOne({ method: "GET", url: detachUrl + "preview/" }).flush({
+      ...detachPreview,
+      preview_token: "fresh-token",
+    });
+    harness.detectChanges();
+    detachDialogButton("Отвязать проект").click();
+    harness.detectChanges();
+    const apply = http.expectOne({ method: "POST", url: detachUrl + "apply/" });
+    expect(apply.request.body).toEqual({ preview_token: "fresh-token" });
+    apply.flush({ detached: true });
+    harness.detectChanges();
+    expect(detachDialog()).toBeNull();
+    expect(host().querySelector("#program-project-901")).toBeNull();
+    http.expectNone(fieldsUrl(901));
+
+    expectProjects().flush({ ...allProjects, count: 0, results: [] });
+    harness.detectChanges();
+    expect(host().textContent).toContain("В программе пока нет проектов.");
+  });
+
+  it("показывает ошибку проверки, отсутствие в результатах и разрешает отмену", async () => {
+    setProgram(12);
+    await open();
+    expectFilters().flush([]);
+    expectProjects().flush({
+      ...allProjects,
+      cases_configured: false,
+      submission_applicable: false,
+    });
+    harness.detectChanges();
+
+    const initialPreview = await openDetachDialog();
+    initialPreview.flush({}, { status: 403, statusText: "Forbidden" });
+    harness.detectChanges();
+    expect(detachDialog()?.querySelector('[role="alert"]')?.textContent).toContain(
+      "У вас нет доступа к отвязке проекта",
+    );
+    expect(detachDialogButton("Отвязать проект")).toBeUndefined();
+
+    detachDialogButton("Проверить ещё раз").click();
+    harness.detectChanges();
+    http.expectOne({ method: "GET", url: detachUrl + "preview/" }).flush({
+      ...detachPreview,
+      removed_assignments_count: 0,
+      removed_experts: [],
+      score_count: 0,
+      in_ranking: false,
+      field_value_count: 0,
+    });
+    harness.detectChanges();
+    expect(detachDialog()?.textContent).toContain("Проекта нет в результатах программы");
+    expect(detachDialog()?.textContent).toContain("нет назначений экспертов этой программы");
+    expect(detachDialog()?.textContent).not.toContain("Будут удалены ответы");
+    detachDialogButton("Отмена").click();
+    harness.detectChanges();
+    expect(detachDialog()).toBeNull();
+    http.expectNone({ method: "POST", url: detachUrl + "apply/" });
+  });
+
   it.each(["program_id", "project_id", "program_link_id"] as const)(
     "отклоняет ответ с несовпадающим %s",
     async key => {
