@@ -125,6 +125,16 @@
                     [attr.aria-label]="'Проект в программе — ' + name"
                   >
                     <a [routerLink]="projectPath(row.project.id)">Страница проекта</a>
+                    @if (page.data.casesConfigured) {
+                      <button
+                        type="button"
+                        appButton="secondary"
+                        [attr.aria-label]="'Сменить кейс — ' + name"
+                        (click)="openCaseChange(row)"
+                      >
+                        Сменить кейс
+                      </button>
+                    }
                     <dl class="program-projects__metadata">
                       <div>
                         <dt>В программе с</dt>
@@ -213,3 +223,11 @@
     <app-state kind="loading" title="Загружаем программу…" />
   }
 </main>
+
+@if (caseAction(); as action) {
+  <app-project-case-dialog
+    [request]="action"
+    (closed)="caseAction.set(null)"
+    (applied)="caseChanged($event)"
+  />
+}

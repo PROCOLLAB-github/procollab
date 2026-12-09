@@ -1,0 +1,103 @@
+<!-- @format -->
+
+<app-modal [open]="true" labelledBy="project-case-title" (openChange)="!$event && close()">
+  <section class="project-case-dialog">
+    <app-dialog-header
+      title="Сменить кейс"
+      titleId="project-case-title"
+      [closeDisabled]="pending() === 'apply'"
+      (closed)="close()"
+    />
+
+    <p>
+      <strong>{{ request().projectName }}</strong>
+    </p>
+    @if (options(); as configuration) {
+      <p>Текущий кейс — {{ configuration.currentCase ?? "Без кейса" }}</p>
+      @if (caseChoices().length) {
+        <label>
+          Новый кейс
+          <select
+            #caseSelect
+            [value]="caseName()"
+            [disabled]="!!pending()"
+            (change)="selectCase(caseSelect.value)"
+          >
+            <option value="" disabled>Выберите кейс</option>
+            @for (name of caseChoices(); track name) {
+              <option [value]="name">{{ name }}</option>
+            }
+          </select>
+        </label>
+      } @else {
+        <p>В программе нет других кейсов для этого проекта.</p>
+      }
+    }
+
+    @if (pending() === "options") {
+      <p role="status">Загружаем варианты кейсов…</p>
+    } @else if (pending() === "preview") {
+      <p role="status">Проверяем последствия смены кейса…</p>
+    } @else if (pending() === "apply") {
+      <p role="status">Сохраняем новый кейс…</p>
+    }
+
+    @if (preview(); as checked) {
+      <section
+        class="project-case-dialog__preview"
+        aria-label="Последствия смены кейса"
+        aria-live="polite"
+      >
+        <p>
+          Сохранятся оценки — <strong>{{ checked.scoreCount }}</strong>
+        </p>
+        <p>
+          Сохранятся назначения экспертов — <strong>{{ checked.keptAssignmentsCount }}</strong>
+        </p>
+        <p [appAlert]="checked.removedAssignmentsCount ? 'warning' : 'info'">
+          Будут сняты назначения экспертов — <strong>{{ checked.removedAssignmentsCount }}</strong>
+        </p>
+        @if (checked.removedExperts.length) {
+          <ul aria-label="Эксперты, с которых снимут назначения">
+            @for (expert of checked.removedExperts; track $index) {
+              <li>{{ expert }}</li>
+            }
+          </ul>
+        }
+      </section>
+    }
+
+    @if (error()) {
+      <p appAlert="error" role="alert">{{ error() }}</p>
+    }
+
+    <footer>
+      <button
+        type="button"
+        appButton="secondary"
+        [disabled]="pending() === 'apply'"
+        (click)="close()"
+      >
+        Отмена
+      </button>
+      @if (preview()) {
+        <button type="button" appButton="primary" [disabled]="!!pending()" (click)="confirm()">
+          Сменить кейс
+        </button>
+      } @else if (caseChoices().length) {
+        <button
+          type="button"
+          appButton="primary"
+          [disabled]="!caseName() || !!pending()"
+          (click)="check()"
+        >
+          Проверить последствия
+        </button>
+      } @else if (error() && !options()) {
+        <button type="button" appButton="primary" (click)="loadOptions()">
+          Повторить загрузку
+        </button>
+      }
+    </footer>
+  </section>
+</app-modal>
