@@ -145,6 +145,14 @@
                         Сдать проект
                       </button>
                     }
+                    <button
+                      type="button"
+                      appButton="secondary"
+                      [attr.aria-label]="'Отвязать проект от программы — ' + name"
+                      (click)="openDetach(row)"
+                    >
+                      Отвязать от программы
+                    </button>
                     <dl class="program-projects__metadata">
                       <div>
                         <dt>В программе с</dt>
@@ -247,5 +255,13 @@
     [request]="action"
     (closed)="submitAction.set(null)"
     (submitted)="projectSubmitted($event)"
+  />
+}
+
+@if (detachAction(); as action) {
+  <app-project-detach-dialog
+    [request]="action"
+    (closed)="detachAction.set(null)"
+    (detached)="projectDetached($event)"
   />
 }

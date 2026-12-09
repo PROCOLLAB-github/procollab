@@ -1,0 +1,90 @@
+<!-- @format -->
+
+<app-modal [open]="true" labelledBy="project-detach-title" (openChange)="!$event && close()">
+  <section class="project-detach-dialog">
+    <app-dialog-header
+      title="Отвязать проект от программы"
+      titleId="project-detach-title"
+      [closeDisabled]="pending() === 'apply'"
+      (closed)="close()"
+    />
+
+    <p>
+      <strong>{{ preview()?.projectName?.trim() || request().projectName }}</strong>
+    </p>
+
+    @if (pending() === "preview") {
+      <p role="status">Проверяем последствия отвязки…</p>
+    } @else if (pending() === "apply") {
+      <p role="status">Отвязываем проект…</p>
+    }
+
+    @if (preview(); as checked) {
+      <p appAlert="warning">
+        Проект исчезнет из списка проектов этой программы. Сам проект, команда и аккаунты участников
+        сохранятся.
+      </p>
+      <ul class="project-detach-dialog__consequences">
+        <li>
+          {{
+            checked.inRanking
+              ? "Проект исчезнет из результатов программы."
+              : "Проекта нет в результатах программы."
+          }}
+        </li>
+        <li>
+          Сохранённые оценки останутся.
+          @if (checked.scoreCount) {
+            Количество оценок — {{ checked.scoreCount }}.
+          }
+        </li>
+        @if (checked.removedAssignmentsCount) {
+          <li>
+            Будут сняты назначения экспертов этой программы — {{ checked.removedAssignmentsCount }}.
+            @if (checked.removedExperts.length) {
+              <ul>
+                @for (expert of checked.removedExperts; track $index) {
+                  <li>{{ expert }}</li>
+                }
+              </ul>
+            }
+          </li>
+        } @else {
+          <li>У проекта нет назначений экспертов этой программы.</li>
+        }
+        @if (checked.fieldValueCount) {
+          <li>
+            Будут удалены ответы в полях проекта этой программы — {{ checked.fieldValueCount }}.
+          </li>
+        }
+      </ul>
+    }
+
+    @if (error()) {
+      <p appAlert="error" role="alert">{{ error() }}</p>
+    }
+
+    <footer>
+      <button
+        type="button"
+        appButton="secondary"
+        [disabled]="pending() === 'apply'"
+        (click)="close()"
+      >
+        Отмена
+      </button>
+      @if (error()) {
+        <button type="button" appButton="primary" (click)="check()">Проверить ещё раз</button>
+      } @else {
+        <button
+          type="button"
+          appButton="danger"
+          [disabled]="!!pending() || !preview()?.previewToken"
+          (click)="confirm()"
+        >
+          Отвязать проект
+        </button>
+      }
+    </footer>
+  </section>
+</app-modal>
