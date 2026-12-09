@@ -135,6 +135,16 @@
                         Сменить кейс
                       </button>
                     }
+                    @if (page.data.submissionApplicable && row.submitted === false) {
+                      <button
+                        type="button"
+                        appButton="secondary"
+                        [attr.aria-label]="'Сдать проект — ' + name"
+                        (click)="openSubmit(row)"
+                      >
+                        Сдать проект
+                      </button>
+                    }
                     <dl class="program-projects__metadata">
                       <div>
                         <dt>В программе с</dt>
@@ -229,5 +239,13 @@
     [request]="action"
     (closed)="caseAction.set(null)"
     (applied)="caseChanged($event)"
+  />
+}
+
+@if (submitAction(); as action) {
+  <app-project-submit-dialog
+    [request]="action"
+    (closed)="submitAction.set(null)"
+    (submitted)="projectSubmitted($event)"
   />
 }

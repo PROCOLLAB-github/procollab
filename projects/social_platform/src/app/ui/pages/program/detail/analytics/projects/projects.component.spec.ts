@@ -354,6 +354,143 @@ describe("Список проектов программы", () => {
     );
   });
 
+  const submitUrl = "/api/programs/12/management/projects/901/submit/";
+  const unsubmitted = {
+    ...allProjects,
+    results: [{ ...row, submitted: false, submitted_at: null }],
+  };
+  const submitPreview = {
+    project_name: row.project.name,
+    submitted: false,
+    submitted_at: null,
+    deadline: "2026-09-10T11:00:00Z",
+    after_deadline: true,
+    team_size: 3,
+    team_eligible: true,
+    required_fields: [{ label: "Презентация", ready: true }],
+    errors: [],
+    can_submit: true,
+    preview_token: "stale-token",
+  };
+
+  function submitDialog() {
+    return document.querySelector<HTMLElement>('[aria-labelledby="project-submit-title"]');
+  }
+
+  function submitDialogButton(label: string) {
+    return Array.from(submitDialog()!.querySelectorAll("button")).find(
+      item => item.textContent?.trim() === label,
+    )!;
+  }
+
+  async function openSubmitDialog() {
+    button("Детали проекта").click();
+    harness.detectChanges();
+    http.expectOne(fieldsUrl(901)).flush(snapshot);
+    harness.detectChanges();
+    button("Сдать проект").click();
+    harness.detectChanges();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    harness.detectChanges();
+    return http.expectOne({ method: "GET", url: submitUrl + "preview/" });
+  }
+
+  it("подтверждает позднюю сдачу по связи, проверяет проект заново при конфликте и обновляет детали", async () => {
+    setProgram(12);
+    await open();
+    expectFilters().flush([]);
+    expectProjects().flush(unsubmitted);
+    harness.detectChanges();
+    expect(button("Сдать проект")).toBeUndefined();
+
+    const preview = await openSubmitDialog();
+    preview.flush(submitPreview);
+    harness.detectChanges();
+    expect(submitDialog()?.textContent).toContain("Срок сдачи прошёл");
+    expect(submitDialog()?.textContent).toContain("делаете исключение для этого проекта");
+    expect(submitDialog()?.textContent).toContain("Участников в команде — 3");
+    expect(submitDialog()?.textContent).toContain("Презентация — заполнено");
+
+    const confirm = submitDialogButton("Подтвердить сдачу");
+    confirm.click();
+    confirm.click();
+    harness.detectChanges();
+    const stale = http.expectOne({ method: "POST", url: submitUrl + "apply/" });
+    expect(stale.request.body).toEqual({ preview_token: "stale-token" });
+    stale.flush({}, { status: 409, statusText: "Conflict" });
+    harness.detectChanges();
+    expect(submitDialog()?.querySelector('[role="alert"]')?.textContent).toContain(
+      "Проверьте готовность проекта ещё раз",
+    );
+    expect(submitDialogButton("Подтвердить сдачу")).toBeUndefined();
+
+    submitDialogButton("Проверить ещё раз").click();
+    harness.detectChanges();
+    http.expectOne({ method: "GET", url: submitUrl + "preview/" }).flush({
+      ...submitPreview,
+      preview_token: "fresh-token",
+    });
+    harness.detectChanges();
+    submitDialogButton("Подтвердить сдачу").click();
+    harness.detectChanges();
+    const apply = http.expectOne({ method: "POST", url: submitUrl + "apply/" });
+    expect(apply.request.body).toEqual({ preview_token: "fresh-token" });
+    apply.flush({ submitted: true, submitted_at: row.submitted_at, already_submitted: false });
+    harness.detectChanges();
+    expect(submitDialog()).toBeNull();
+
+    expectProjects().flush(allProjects);
+    harness.detectChanges();
+    http.expectOne(fieldsUrl(901)).flush({ ...snapshot, submitted: true });
+    harness.detectChanges();
+    expect(host().querySelector(".program-projects__submission")?.textContent).toContain("Сдано");
+    expect(host().querySelector("#program-project-901")?.textContent).toContain("Ответ программы");
+    expect(button("Сдать проект")).toBeUndefined();
+  });
+
+  it("показывает статус команды, незаполненные поля и причины блокировки без возможности сдачи", async () => {
+    setProgram(12);
+    await open();
+    expectFilters().flush([]);
+    expectProjects().flush(unsubmitted);
+    harness.detectChanges();
+
+    const preview = await openSubmitDialog();
+    preview.flush({
+      ...submitPreview,
+      after_deadline: false,
+      team_eligible: false,
+      required_fields: [{ label: "Презентация", ready: false }],
+      errors: ["Зарегистрируйте команду."],
+      can_submit: false,
+      preview_token: null,
+    });
+    harness.detectChanges();
+    expect(submitDialog()?.textContent).not.toContain("Срок сдачи прошёл");
+    expect(submitDialog()?.textContent).toContain("Команда не соответствует требованиям");
+    expect(submitDialog()?.textContent).toContain("Презентация — не заполнено");
+    expect(submitDialog()?.textContent).toContain("Зарегистрируйте команду.");
+    expect(submitDialogButton("Подтвердить сдачу").disabled).toBe(true);
+    submitDialogButton("Отмена").click();
+    harness.detectChanges();
+    expect(submitDialog()).toBeNull();
+    http.expectNone({ method: "POST", url: submitUrl + "apply/" });
+  });
+
+  it("скрывает ручную сдачу в неконкурсной программе", async () => {
+    setProgram(12);
+    await open();
+    expectFilters().flush([]);
+    expectProjects().flush({ ...unsubmitted, submission_applicable: false });
+    harness.detectChanges();
+    button("Детали проекта").click();
+    harness.detectChanges();
+    http.expectOne(fieldsUrl(901)).flush(snapshot);
+    harness.detectChanges();
+
+    expect(button("Сдать проект")).toBeUndefined();
+    http.expectNone(submitUrl + "preview/");
+  });
   it.each(["program_id", "project_id", "program_link_id"] as const)(
     "отклоняет ответ с несовпадающим %s",
     async key => {
