@@ -34,11 +34,17 @@ import { ButtonDirective, FieldDirective, PaginationComponent, StateComponent } 
 import { analyticsRequestError } from "@utils/program-analytics-assignment";
 import { presentationHref } from "@utils/program-case-analytics";
 import { map } from "rxjs";
+import { ProgramProjectSubmitTarget } from "@api/program/program-management-project-submit.service";
 import { ProgramProjectCaseTarget } from "@api/program/program-management-project-case.service";
 import {
   ProjectCaseDialogComponent,
   ProjectCaseDialogRequest,
 } from "./project-case-dialog.component";
+
+import {
+  ProjectSubmitDialogComponent,
+  ProjectSubmitDialogRequest,
+} from "./project-submit-dialog.component";
 
 interface ProjectsQuery {
   selection: ProgramCaseSelection;
@@ -56,6 +62,7 @@ interface ProjectsQuery {
     FieldDirective,
     PaginationComponent,
     ProjectCaseDialogComponent,
+    ProjectSubmitDialogComponent,
     RouterLink,
     StateComponent,
   ],
@@ -119,6 +126,10 @@ export class ProgramManagementProjectsComponent {
   protected readonly caseAction = linkedSignal({
     source: this.managerProgramId,
     computation: (): ProjectCaseDialogRequest | null => null,
+  });
+  protected readonly submitAction = linkedSignal({
+    source: this.managerProgramId,
+    computation: (): ProjectSubmitDialogRequest | null => null,
   });
   protected readonly pageState = linkedSignal({
     source: this.pageRequest,
@@ -299,6 +310,26 @@ export class ProgramManagementProjectsComponent {
     if (this.managerProgramId() !== result.target.programId) return;
     this.caseAction.set(null);
     this.snackbar.success(`Кейс проекта изменён на «${result.caseName}».`);
+    this.pageRefresh.update(value => value + 1);
+  }
+
+  protected openSubmit(project: ProgramCaseProject): void {
+    const programId = this.managerProgramId();
+    if (programId === null || !this.submissionApplicable() || project.submitted !== false) return;
+    this.submitAction.set({
+      programId,
+      programProjectId: project.programProjectId,
+      projectName: project.project.name.trim() || "Проект без названия",
+    });
+  }
+
+  protected projectSubmitted(result: {
+    target: ProgramProjectSubmitTarget;
+    alreadySubmitted: boolean;
+  }): void {
+    if (this.managerProgramId() !== result.target.programId) return;
+    this.submitAction.set(null);
+    this.snackbar.success(result.alreadySubmitted ? "Проект уже сдан." : "Проект сдан.");
     this.pageRefresh.update(value => value + 1);
   }
 

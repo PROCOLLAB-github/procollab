@@ -1,0 +1,104 @@
+<!-- @format -->
+
+<app-modal [open]="true" labelledBy="project-submit-title" (openChange)="!$event && close()">
+  <section class="project-submit-dialog">
+    <app-dialog-header
+      title="Сдать проект"
+      titleId="project-submit-title"
+      [closeDisabled]="pending() === 'apply'"
+      (closed)="close()"
+    />
+
+    <p>
+      <strong>{{ preview()?.projectName?.trim() || request().projectName }}</strong>
+    </p>
+
+    @if (pending() === "preview") {
+      <p role="status">Проверяем готовность проекта…</p>
+    } @else if (pending() === "apply") {
+      <p role="status">Сдаём проект…</p>
+    }
+
+    @if (preview(); as checked) {
+      @if (checked.submitted) {
+        <p appAlert="info">
+          Проект уже сдан.
+          @if (checked.submittedAt; as date) {
+            <time [attr.datetime]="date">{{ date | date: "dd.MM.yyyy, HH:mm" }}</time>
+          }
+        </p>
+      } @else {
+        <div class="project-submit-dialog__checks" aria-live="polite">
+          @if (checked.afterDeadline) {
+            <p appAlert="warning">
+              Срок сдачи прошёл. Подтверждая сдачу, вы делаете исключение для этого проекта.
+            </p>
+          }
+          @if (checked.deadline; as deadline) {
+            <p>
+              Срок сдачи —
+              <time [attr.datetime]="deadline">{{ deadline | date: "dd.MM.yyyy, HH:mm" }}</time>
+            </p>
+          }
+          <p>
+            Участников в команде — {{ checked.teamSize }}.
+            {{
+              checked.teamEligible
+                ? "Команда соответствует требованиям."
+                : "Команда не соответствует требованиям."
+            }}
+          </p>
+          <div class="project-submit-dialog__checks">
+            <h3 class="text-bold-body-16">Обязательные поля</h3>
+            @if (checked.requiredFields.length) {
+              <ul>
+                @for (field of checked.requiredFields; track $index) {
+                  <li>{{ field.label }} — {{ field.ready ? "заполнено" : "не заполнено" }}</li>
+                }
+              </ul>
+            } @else {
+              <p>Обязательных полей нет.</p>
+            }
+          </div>
+          @if (checked.errors.length) {
+            <div appAlert="error">
+              <strong>Проект пока нельзя сдать</strong>
+              <ul>
+                @for (message of checked.errors; track $index) {
+                  <li>{{ message }}</li>
+                }
+              </ul>
+            </div>
+          }
+        </div>
+      }
+    }
+
+    @if (error()) {
+      <p appAlert="error">{{ error() }}</p>
+    }
+
+    <footer>
+      <button
+        type="button"
+        appButton="secondary"
+        [disabled]="pending() === 'apply'"
+        (click)="close()"
+      >
+        {{ preview()?.submitted ? "Закрыть" : "Отмена" }}
+      </button>
+      @if (preview() && !preview()?.submitted) {
+        <button
+          type="button"
+          appButton="primary"
+          [disabled]="!!pending() || !token()"
+          (click)="confirm()"
+        >
+          Подтвердить сдачу
+        </button>
+      } @else if (error()) {
+        <button type="button" appButton="primary" (click)="check()">Проверить ещё раз</button>
+      }
+    </footer>
+  </section>
+</app-modal>
