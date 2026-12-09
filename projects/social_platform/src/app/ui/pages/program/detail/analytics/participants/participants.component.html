@@ -5,7 +5,9 @@
     @if (managerProgramId(); as programId) {
       <a class="participants__back" [routerLink]="analyticsPath(programId)">К аналитике</a>
     }
-    <h1 id="program-participants-title" class="text-heading-3">Список участников</h1>
+    <h1 #pageTitle id="program-participants-title" class="text-heading-3" tabindex="-1">
+      Список участников
+    </h1>
   </header>
 
   @if (accessError(); as message) {
@@ -66,6 +68,8 @@
         </p>
       </div>
 
+      <p role="status" class="participants__removal-status">{{ removalMessage() }}</p>
+
       @let page = pageState();
       @if (page.status === "failure") {
         <app-state kind="error" [title]="page.error">
@@ -73,13 +77,52 @@
         </app-state>
       } @else if (page.status === "success") {
         @if (page.data.results.length) {
+          @let selectedCount = selectedRemovalIds().size;
+          <div class="participants__selection">
+            <label>
+              <input
+                #selectPage
+                type="checkbox"
+                [checked]="selectedCount === page.data.results.length"
+                [indeterminate]="selectedCount > 0 && selectedCount < page.data.results.length"
+                (change)="selectPageForRemoval(selectPage.checked)"
+              />
+              Выбрать всех на странице
+            </label>
+            @if (selectedCount) {
+              <span role="status">Выбрано регистраций: {{ selectedCount }}</span>
+            }
+            <button
+              type="button"
+              appButton="secondary"
+              [disabled]="!selectedCount"
+              (click)="openRemoval()"
+            >
+              Удалить из программы
+            </button>
+          </div>
           <ul class="participants__rows">
             @for (participant of page.data.results; track participant.id) {
               @let expanded = selectedRegistration() === participant.id;
               <li>
                 <div class="participants__row">
                   <div class="participants__identity">
-                    <strong>{{ participant.fullName || "Имя не указано" }}</strong>
+                    <label class="participants__identity-label">
+                      <input
+                        #selectRegistration
+                        type="checkbox"
+                        [checked]="selectedRemovalIds().has(participant.id)"
+                        [attr.aria-label]="
+                          'Выбрать регистрацию — ' +
+                          (participant.fullName || 'имя не указано') +
+                          (participant.email ? ', ' + participant.email : '')
+                        "
+                        (change)="
+                          toggleRemovalSelection(participant.id, selectRegistration.checked)
+                        "
+                      />
+                      <strong>{{ participant.fullName || "Имя не указано" }}</strong>
+                    </label>
                     <span>{{ participant.email || "Почта не указана" }}</span>
                   </div>
                   <div class="participants__date">
@@ -169,3 +212,11 @@
     <app-state kind="loading" title="Загружаем программу…" />
   }
 </main>
+
+@if (removalRequest(); as request) {
+  <app-participant-removal-dialog
+    [request]="request"
+    (closed)="removalRequest.set(null)"
+    (removed)="registrationsRemoved(request, $event)"
+  />
+}
