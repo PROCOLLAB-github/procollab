@@ -55,7 +55,8 @@ app-program-management-participants .participants {
     margin-bottom: var(--ui-space-md);
   }
 
-  &__export-status {
+  &__export-status,
+  &__removal-status {
     min-width: 0;
     margin: 0;
     font-size: var(--ui-font-small);
@@ -68,9 +69,38 @@ app-program-management-participants .participants {
     padding-inline: 14px;
   }
 
+  &__selection {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ui-space-sm) var(--ui-space-md);
+    align-items: center;
+    margin-bottom: var(--ui-space-sm);
+  }
+
+  &__selection label,
+  &__identity-label {
+    display: flex;
+    gap: var(--ui-space-sm);
+    align-items: center;
+    min-height: 32px;
+    cursor: pointer;
+
+    input {
+      flex: 0 0 auto;
+      width: 18px;
+      height: 18px;
+      margin: 0;
+      accent-color: var(--ui-accent);
+    }
+  }
+
+  &__identity > span {
+    padding-inline-start: calc(18px + var(--ui-space-sm));
+  }
+
   &__rows {
-    margin: 0;
     padding: 0;
+    margin: 0;
     list-style: none;
 
     > li {
@@ -101,8 +131,8 @@ app-program-management-participants .participants {
   }
 
   &__answers {
-    margin-top: var(--ui-space-sm);
     padding: var(--ui-space-md);
+    margin-top: var(--ui-space-sm);
     overflow-wrap: anywhere;
     background: var(--ui-surface-subtle);
     border-radius: var(--ui-radius-control);

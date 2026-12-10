@@ -1,0 +1,107 @@
+<!-- @format -->
+
+<app-modal
+  [open]="true"
+  labelledBy="participant-removal-title"
+  describedBy="participant-removal-description"
+  (openChange)="!$event && close()"
+>
+  <section class="participant-removal">
+    <app-dialog-header
+      title="Удалить регистрации из программы?"
+      titleId="participant-removal-title"
+      [closeDisabled]="pending() === 'apply'"
+      (closed)="close()"
+    />
+
+    <p #description id="participant-removal-description" tabindex="-1">
+      Удалим выбранные регистрации в этой программе и ответы из их регистрационных анкет. Аккаунты,
+      проекты и сохранённые оценки останутся.
+    </p>
+
+    @if (pending(); as action) {
+      <p role="status">
+        {{ action === "preview" ? "Проверяем последствия удаления…" : "Удаляем регистрации…" }}
+      </p>
+    }
+
+    @if (preview(); as impact) {
+      <div class="participant-removal__details">
+        <h3>Регистраций к удалению — {{ impact.participantCount }}</h3>
+        <ul>
+          @for (participant of impact.participants; track participant.id) {
+            <li>{{ participant.name || "Имя не указано" }}</li>
+          }
+        </ul>
+        @if (impact.projects.length) {
+          <h3>Проекты, которые будут исключены из программы</h3>
+          <ul>
+            @for (project of impact.projects; track $index) {
+              <li>
+                <strong>{{ project.name }}</strong>
+                @if (project.inRanking) {
+                  <p>Проект исчезнет из рейтинга программы.</p>
+                }
+                @if (project.fieldValueCount) {
+                  <p>
+                    Ответов в полях проекта к удалению в этой программе —
+                    {{ project.fieldValueCount }}.
+                  </p>
+                }
+              </li>
+            }
+          </ul>
+        }
+        @if (impact.teamChanges.length) {
+          <h3>Команды, из которых удалим участников и приглашения</h3>
+          <ul>
+            @for (team of impact.teamChanges; track $index) {
+              <li>
+                <strong>{{ team.name }}</strong>
+                <p>
+                  Участников к удалению — {{ team.membersCount }}. Приглашений к удалению —
+                  {{ team.invitationsCount }}.
+                </p>
+              </li>
+            }
+          </ul>
+        }
+        @if (impact.removedAssignmentsCount) {
+          <p>
+            Назначений экспертов к удалению в этой программе — {{ impact.removedAssignmentsCount }}.
+          </p>
+        }
+        @if (impact.scoreCount) {
+          <p>Сохранённых оценок в затронутых проектах — {{ impact.scoreCount }}.</p>
+        }
+      </div>
+    }
+
+    @if (error()) {
+      <p appAlert="error" role="alert">{{ error() }}</p>
+    }
+
+    <footer>
+      <button
+        type="button"
+        appButton="secondary"
+        [disabled]="pending() === 'apply'"
+        (click)="close()"
+      >
+        Отмена
+      </button>
+      @if (error()) {
+        <button type="button" appButton="primary" (click)="check()">Проверить ещё раз</button>
+      } @else {
+        <button
+          type="button"
+          appButton="danger"
+          [disabled]="!!pending() || !preview()?.previewToken"
+          (click)="confirm()"
+        >
+          Удалить из программы
+        </button>
+      }
+    </footer>
+  </section>
+</app-modal>

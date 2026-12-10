@@ -30,6 +30,21 @@ export interface ProgramManagementParticipantExport {
   detail: string;
 }
 
+export interface ProgramParticipantRemovalTarget {
+  programId: number;
+  registrationIds: number[];
+}
+
+export interface ProgramParticipantRemovalPreview {
+  previewToken: string;
+  participantCount: number;
+  participants: { id: number; name: string }[];
+  projects: { name: string; inRanking: boolean; fieldValueCount: number }[];
+  teamChanges: { name: string; membersCount: number; invitationsCount: number }[];
+  removedAssignmentsCount: number;
+  scoreCount: number;
+}
+
 @Injectable({ providedIn: "root" })
 export class ProgramManagementParticipantsService {
   private readonly api = inject(ApiService);
@@ -69,6 +84,27 @@ export class ProgramManagementParticipantsService {
 
   downloadExport(programId: number, jobId: string): Observable<Blob> {
     return this.api.getFile(`${this.exportJobsUrl(programId)}${jobId}/download/`);
+  }
+
+  previewRemoval({ programId, registrationIds }: ProgramParticipantRemovalTarget) {
+    return this.api.post<ProgramParticipantRemovalPreview>(
+      `${this.removalUrl(programId)}preview/`,
+      { registrationIds },
+    );
+  }
+
+  applyRemoval(
+    { programId, registrationIds }: ProgramParticipantRemovalTarget,
+    previewToken: string,
+  ) {
+    return this.api.post<{ removed: number }>(`${this.removalUrl(programId)}apply/`, {
+      registrationIds,
+      previewToken,
+    });
+  }
+
+  private removalUrl(programId: number): string {
+    return `/programs/${programId}/management/participants/removal/`;
   }
 
   private exportJobsUrl(programId: number): string {

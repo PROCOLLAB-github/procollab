@@ -1,0 +1,52 @@
+/** @format */
+
+@use "styles/ui-foundation";
+
+.participant-removal {
+  display: grid;
+  gap: var(--ui-space-md);
+  width: 480px;
+  max-width: 100%;
+  color: var(--ui-text);
+  overflow-wrap: anywhere;
+
+  h3,
+  p,
+  ul {
+    margin: 0;
+  }
+
+  ul {
+    padding-inline-start: var(--ui-space-lg);
+  }
+
+  li + li {
+    margin-top: 4px;
+  }
+
+  &__details {
+    display: grid;
+    gap: var(--ui-space-sm);
+    min-width: 0;
+  }
+
+  footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ui-space-sm);
+    justify-content: flex-end;
+  }
+
+  .ui-button {
+    @include ui-foundation.button;
+
+    padding-inline: 14px;
+  }
+
+  @media screen and (max-width: 480px) {
+    footer {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}

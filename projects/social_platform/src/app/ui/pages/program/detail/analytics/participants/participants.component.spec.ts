@@ -105,6 +105,206 @@ describe("Список участников программы", () => {
     harness.detectChanges();
   }
 
+  function removalDialog(): HTMLElement | null {
+    return document.querySelector('[aria-labelledby="participant-removal-title"]');
+  }
+
+  function dialogButton(label: string): HTMLButtonElement {
+    return Array.from(removalDialog()!.querySelectorAll("button")).find(
+      item => item.textContent?.trim() === label,
+    )!;
+  }
+
+  function selectRegistration(): void {
+    harness
+      .routeNativeElement!.querySelector<HTMLInputElement>(
+        '.participants__rows input[type="checkbox"]',
+      )!
+      .click();
+    harness.detectChanges();
+  }
+
+  async function openRemovalDialog() {
+    const trigger = button("Удалить из программы");
+    trigger.focus();
+    trigger.click();
+    harness.detectChanges();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    harness.detectChanges();
+    return http.expectOne({ method: "POST", url: previewUrl });
+  }
+
+  const previewUrl = `${listUrl}removal/preview/`;
+  const applyUrl = `${listUrl}removal/apply/`;
+  const impact = {
+    preview_token: "reviewed-token",
+    participant_count: 1,
+    participants: [{ id: 51, name: "Мария Котова" }],
+    projects: [{ name: "Исключаемый проект", in_ranking: true, field_value_count: 4 }],
+    team_changes: [{ name: "Общая команда", members_count: 1, invitations_count: 2 }],
+    removed_assignments_count: 3,
+    score_count: 6,
+  };
+
+  it("подтверждает удаление по проверенному ID регистрации, очищает ответы и возвращается с последней страницы", async () => {
+    program.set({ ...Program.default(), id: 12, isUserManager: true });
+    await open();
+    expectLatestExport().flush({ job: null });
+    expectPage(0).flush({
+      count: 26,
+      next: "/next/",
+      previous: null,
+      results: [{ ...participant, id: 50 }],
+    });
+    harness.detectChanges();
+    expect(button("Удалить из программы").disabled).toBe(true);
+    selectRegistration();
+    expect(button("Удалить из программы").disabled).toBe(false);
+
+    button("Далее").click();
+    harness.detectChanges();
+    expectPage(25).flush({
+      count: 26,
+      next: null,
+      previous: "/prev/",
+      results: [{ ...participant, user_id: 1051 }],
+    });
+    harness.detectChanges();
+    expect(button("Удалить из программы").disabled).toBe(true);
+    selectRegistration();
+    button("Ответы анкеты").click();
+    harness.detectChanges();
+    http.expectOne(answersUrl).flush({
+      ...participant,
+      answers: [{ key: "question", label: "Вопрос", text: "Удаляемый ответ" }],
+    });
+    harness.detectChanges();
+    expect(harness.routeNativeElement!.textContent).toContain("Удаляемый ответ");
+
+    const preview = await openRemovalDialog();
+    expect(preview.request.body).toEqual({ registration_ids: [51] });
+    expect(removalDialog()?.getAttribute("aria-modal")).toBe("true");
+    expect(dialogButton("Удалить из программы").disabled).toBe(true);
+    preview.flush(impact);
+    harness.detectChanges();
+    const text = removalDialog()!.textContent!;
+    for (const effect of [
+      "ответы из их регистрационных анкет",
+      "Аккаунты, проекты и сохранённые оценки останутся",
+      "Мария Котова",
+      "Исключаемый проект",
+      "исчезнет из рейтинга",
+      "в этой программе — 4",
+      "Общая команда",
+      "Участников к удалению — 1",
+      "Приглашений к удалению — 2",
+      "экспертов к удалению в этой программе — 3",
+      "оценок в затронутых проектах — 6",
+    ]) {
+      expect(text).toContain(effect);
+    }
+
+    const confirm = dialogButton("Удалить из программы");
+    confirm.click();
+    confirm.click();
+    harness.detectChanges();
+    expect(dialogButton("Отмена").disabled).toBe(true);
+    expect(document.activeElement?.id).toBe("participant-removal-description");
+    const apply = http.expectOne({ method: "POST", url: applyUrl });
+    expect(apply.request.body).toEqual({ registration_ids: [51], preview_token: "reviewed-token" });
+    apply.flush({ removed: 1 });
+    harness.detectChanges();
+    expect(removalDialog()).toBeNull();
+    expect(document.activeElement?.id).toBe("program-participants-title");
+    expect(harness.routeNativeElement!.textContent).toContain("Удалено регистраций: 1");
+    expect(harness.routeNativeElement!.textContent).not.toContain("Удаляемый ответ");
+    expectPage(0).flush({
+      count: 25,
+      next: null,
+      previous: null,
+      results: [{ ...participant, id: 50 }],
+    });
+    harness.detectChanges();
+    expect(button("Удалить из программы").disabled).toBe(true);
+  });
+
+  it("после конфликта отправляет только новый явно проверенный токен и показывает причину блокировки", async () => {
+    program.set({ ...Program.default(), id: 12, isUserManager: true });
+    await open();
+    expectLatestExport().flush({ job: null });
+    expectPage(0).flush({ ...emptyPage, count: 1, results: [participant] });
+    harness.detectChanges();
+    selectRegistration();
+    (await openRemovalDialog()).flush(impact);
+    harness.detectChanges();
+    dialogButton("Удалить из программы").click();
+    http
+      .expectOne(applyUrl)
+      .flush(
+        { detail: "Последствия удаления изменились." },
+        { status: 409, statusText: "Conflict" },
+      );
+    harness.detectChanges();
+    expect(removalDialog()!.querySelector('[role="alert"]')?.textContent).toContain(
+      "Последствия удаления изменились.",
+    );
+    expect(dialogButton("Удалить из программы")).toBeUndefined();
+
+    dialogButton("Проверить ещё раз").click();
+    const blocked = "Команда проекта используется в другой программе.";
+    http.expectOne(previewUrl).flush({ detail: blocked }, { status: 409, statusText: "Conflict" });
+    harness.detectChanges();
+    expect(removalDialog()!.querySelector('[role="alert"]')?.textContent).toContain(blocked);
+    expect(dialogButton("Удалить из программы")).toBeUndefined();
+
+    dialogButton("Проверить ещё раз").click();
+    http.expectOne(previewUrl).flush({ ...impact, preview_token: "new-token" });
+    harness.detectChanges();
+    http.expectNone(applyUrl);
+    dialogButton("Удалить из программы").click();
+    const apply = http.expectOne(applyUrl);
+    expect(apply.request.body).toEqual({ registration_ids: [51], preview_token: "new-token" });
+    apply.flush({ removed: 1 });
+    harness.detectChanges();
+    expectPage(0).flush(emptyPage);
+  });
+
+  it("выбирает до 25 регистраций, сохраняет выбор при отмене и сбрасывает его при поиске или переходе", async () => {
+    program.set({ ...Program.default(), id: 12, isUserManager: true });
+    await open();
+    expectLatestExport().flush({ job: null });
+    const results = Array.from({ length: 25 }, (_, index) => ({ ...participant, id: 51 + index }));
+    expectPage(0).flush({ ...emptyPage, count: 40, results });
+    harness.detectChanges();
+    harness
+      .routeNativeElement!.querySelector<HTMLInputElement>(
+        '.participants__selection input[type="checkbox"]',
+      )!
+      .click();
+    harness.detectChanges();
+    const pending = await openRemovalDialog();
+    expect(pending.request.body).toEqual({ registration_ids: results.map(row => row.id) });
+    removalDialog()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    harness.detectChanges();
+    expect(pending.cancelled).toBe(true);
+    expect(removalDialog()).toBeNull();
+    expect(document.activeElement).toBe(button("Удалить из программы"));
+    expect(button("Удалить из программы").disabled).toBe(false);
+    http.expectNone(applyUrl);
+
+    enterSearch("Мария");
+    submitSearch();
+    expectPage(0, "Мария").flush({ ...emptyPage, count: 1, results: [participant] });
+    harness.detectChanges();
+    expect(button("Удалить из программы").disabled).toBe(true);
+    selectRegistration();
+    const oldProgramPreview = await openRemovalDialog();
+    await open(13);
+    expect(oldProgramPreview.cancelled).toBe(true);
+    expect(removalDialog()).toBeNull();
+    http.expectNone(applyUrl);
+  });
+
   it("запрашивает страницы с фиксированным offset и сбрасывает его при поиске", async () => {
     program.set({ ...Program.default(), id: 12, isUserManager: true });
     await open();

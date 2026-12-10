@@ -3,14 +3,18 @@
 import { DatePipe } from "@angular/common";
 import { HttpErrorResponse } from "@angular/common/http";
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   effect,
+  ElementRef,
   inject,
+  Injector,
   linkedSignal,
   signal,
   untracked,
+  viewChild,
   ViewEncapsulation,
 } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
@@ -22,6 +26,7 @@ import {
   ProgramManagementParticipantExport,
   ProgramManagementParticipantsPage,
   ProgramManagementParticipantsService,
+  ProgramParticipantRemovalTarget,
 } from "@api/program/program-management-participants.service";
 import { AsyncState, failure, initial, loading, success } from "@domain/shared/async-state";
 import { ButtonDirective, FieldDirective, PaginationComponent, StateComponent } from "@uilib";
@@ -40,6 +45,8 @@ import {
   timer,
 } from "rxjs";
 
+import { ParticipantRemovalDialogComponent } from "./participant-removal-dialog.component";
+
 const EXPORT_POLL_INTERVAL_MS = 3000;
 
 @Component({
@@ -49,6 +56,7 @@ const EXPORT_POLL_INTERVAL_MS = 3000;
     DatePipe,
     FieldDirective,
     PaginationComponent,
+    ParticipantRemovalDialogComponent,
     RouterLink,
     StateComponent,
   ],
@@ -59,6 +67,8 @@ const EXPORT_POLL_INTERVAL_MS = 3000;
 })
 export class ProgramManagementParticipantsComponent {
   private readonly route = inject(ActivatedRoute);
+  private readonly injector = inject(Injector);
+  private readonly pageTitle = viewChild.required<ElementRef<HTMLElement>>("pageTitle");
   private readonly program = inject(ProgramDetailMainUIInfoService).program;
   private readonly participants = inject(ProgramManagementParticipantsService);
   private readonly routeProgramId = toSignal(
@@ -94,10 +104,27 @@ export class ProgramManagementParticipantsComponent {
     source: this.routeProgramId,
     computation: () => ({ limit: this.pageSize, offset: 0, search: "" }),
   });
+  private readonly pageScope = computed(() => ({
+    programId: this.managerProgramId(),
+    query: this.query(),
+  }));
   protected readonly selectedRegistration = linkedSignal({
-    source: () => ({ programId: this.managerProgramId(), query: this.query() }),
+    source: this.pageScope,
     computation: (): number | null => null,
   });
+  protected readonly selectedRemovalIds = linkedSignal({
+    source: this.pageScope,
+    computation: () => new Set<number>(),
+  });
+  protected readonly removalRequest = linkedSignal({
+    source: this.pageScope,
+    computation: (): ProgramParticipantRemovalTarget | null => null,
+  });
+  protected readonly removalMessage = linkedSignal({
+    source: this.managerProgramId,
+    computation: () => "",
+  });
+  private readonly pageRefresh = signal(0);
   private readonly answerRefresh = signal(0);
   protected readonly pageState = signal<AsyncState<ProgramManagementParticipantsPage>>(initial());
   protected readonly answerState =
@@ -156,12 +183,20 @@ export class ProgramManagementParticipantsComponent {
     effect(onCleanup => {
       const programId = this.managerProgramId();
       const query = this.query();
+      this.pageRefresh();
       this.pageState.set(initial());
       if (programId === null) return;
 
       this.pageState.set(loading());
       const request = this.participants.list(programId, query).subscribe({
-        next: page => this.pageState.set(success(page)),
+        next: page => {
+          const lastOffset = Math.max(0, Math.ceil(page.count / query.limit) - 1) * query.limit;
+          if (!page.results.length && query.offset > lastOffset) {
+            this.query.set({ ...query, offset: lastOffset });
+            return;
+          }
+          this.pageState.set(success(page));
+        },
         error: error =>
           this.pageState.set(
             failure(this.requestError(error, "Не удалось загрузить список участников.")),
@@ -218,6 +253,75 @@ export class ProgramManagementParticipantsComponent {
 
   protected retryPage(): void {
     this.query.update(query => ({ ...query }));
+  }
+
+  protected toggleRemovalSelection(registrationId: number, checked: boolean): void {
+    const page = this.pageState();
+    if (this.removalRequest() || page.status !== "success") return;
+
+    const selected = new Set(this.selectedRemovalIds());
+    if (!checked) {
+      selected.delete(registrationId);
+    } else if (
+      selected.size < this.pageSize &&
+      page.data.results.some(row => row.id === registrationId)
+    ) {
+      selected.add(registrationId);
+    }
+    this.selectedRemovalIds.set(selected);
+  }
+
+  protected selectPageForRemoval(checked: boolean): void {
+    const page = this.pageState();
+    if (this.removalRequest() || page.status !== "success") return;
+
+    this.selectedRemovalIds.set(
+      new Set(checked ? page.data.results.slice(0, this.pageSize).map(row => row.id) : []),
+    );
+  }
+
+  protected openRemoval(): void {
+    const programId = this.managerProgramId();
+    const page = this.pageState();
+    const selection = this.selectedRemovalIds();
+    if (programId === null || this.removalRequest() || page.status !== "success") return;
+
+    const registrationIds = page.data.results
+      .filter(row => selection.has(row.id))
+      .map(row => row.id);
+    if (!registrationIds.length || registrationIds.length > this.pageSize) return;
+
+    this.removalMessage.set("");
+    this.removalRequest.set({ programId, registrationIds });
+  }
+
+  protected registrationsRemoved(request: ProgramParticipantRemovalTarget, removed: number): void {
+    if (request !== this.removalRequest() || request.programId !== this.managerProgramId()) return;
+
+    this.removalRequest.set(null);
+    this.selectedRemovalIds.set(new Set());
+    const expandedId = this.selectedRegistration();
+    if (expandedId !== null && request.registrationIds.includes(expandedId)) {
+      this.selectedRegistration.set(null);
+      this.answerState.set(initial());
+    }
+    this.removalMessage.set(`Удалено регистраций: ${removed}.`);
+
+    const page = this.pageState();
+    const query = this.query();
+    const remaining = page.status === "success" ? page.data.count - removed : 0;
+    const lastOffset = Math.max(0, Math.ceil(remaining / query.limit) - 1) * query.limit;
+    if (query.offset > lastOffset) {
+      this.query.set({ ...query, offset: lastOffset });
+    } else {
+      this.pageRefresh.update(value => value + 1);
+    }
+    afterNextRender(
+      () => {
+        if (this.managerProgramId() === request.programId) this.pageTitle().nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   protected toggleAnswers(registrationId: number): void {
