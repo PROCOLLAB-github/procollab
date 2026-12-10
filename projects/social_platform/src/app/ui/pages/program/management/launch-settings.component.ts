@@ -1,9 +1,11 @@
 /** @format */
 
 import {
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   HostListener,
   inject,
   signal,
@@ -118,12 +120,14 @@ export class ProgramLaunchSettingsComponent {
   private readonly organizersEditor = viewChild(ManagementOrganizersComponent);
   private readonly projectFieldsEditor = viewChild(ManagementProjectFieldsComponent);
   readonly registrationEditor = viewChild(ManagementRegistrationComponent);
+  private readonly caseOptions = viewChild<ElementRef<HTMLTextAreaElement>>("caseOptions");
+  private readonly focusCases = signal(false);
   private readonly refresh = new BehaviorSubject(0);
 
   readonly paths = AppRoutes;
   readonly tabs = SETTINGS_TABS;
   readonly basicFields: readonly {
-    key: keyof Omit<ProgramLaunchBasicSettings, "description" | "registrationLink">;
+    key: (typeof BASIC_FIELDS)[number]["key"];
     label: string;
     type?: string;
     maxLength?: number;
@@ -151,6 +155,8 @@ export class ProgramLaunchSettingsComponent {
     advertisementImageAddress: [""],
     presentationAddress: [""],
     landingUrl: [""],
+    legacyTeamMinSize: [""],
+    legacyTeamMaxSize: [""],
   });
   readonly dates = this.fb.group({
     datetimeStarted: [""],
@@ -165,6 +171,9 @@ export class ProgramLaunchSettingsComponent {
   readonly caseForm = this.fb.group({ options: [""] });
 
   constructor() {
+    afterRenderEffect(() => {
+      if (this.focusCases()) this.caseOptions()?.nativeElement.focus();
+    });
     combineLatest([this.route.paramMap, this.route.queryParamMap, this.refresh])
       .pipe(
         switchMap(([params, query]) =>
@@ -173,6 +182,7 @@ export class ProgramLaunchSettingsComponent {
             const tab = settingsTab(query.get("tab"));
             this.tab.set(tab);
             this.fromLaunch.set(query.get("return") === "launch");
+            this.focusCases.set(tab === "cases" && query.get("focus") === "cases");
             this.program.set(null);
             this.cases.set(null);
             this.saved.set(false);
@@ -222,6 +232,8 @@ export class ProgramLaunchSettingsComponent {
       advertisementImageAddress: program.advertisementImageAddress ?? "",
       presentationAddress: program.presentationAddress ?? "",
       landingUrl: program.landingUrl ?? "",
+      legacyTeamMinSize: program.legacyTeamMinSize?.toString() ?? "",
+      legacyTeamMaxSize: program.legacyTeamMaxSize?.toString() ?? "",
     };
     this.basic.reset(basicValues);
     this.dates.reset({
@@ -296,7 +308,7 @@ export class ProgramLaunchSettingsComponent {
     if (this.canDeactivate()) this.refresh.next(this.refresh.value + 1);
   }
 
-  save(reopen = false): void {
+  save(reopen = false, goToMaterials = false): void {
     const program = this.program();
     if (!program || this.saving() || this.registrationEditor()?.busy()) return;
 
@@ -311,6 +323,24 @@ export class ProgramLaunchSettingsComponent {
             ? this.dates
             : this.basic;
     if (!form.dirty) return;
+    if (tab === "basic") {
+      const min = this.basic.controls.legacyTeamMinSize.value.trim();
+      const max = this.basic.controls.legacyTeamMaxSize.value.trim();
+      if (
+        [min, max].some(
+          value =>
+            value &&
+            (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value)) || Number(value) < 1),
+        )
+      ) {
+        this.saveError.set("Укажите целое число участников от 1.");
+        return;
+      }
+      if (min && max && Number(min) > Number(max)) {
+        this.saveError.set("Максимум участников не может быть меньше минимума.");
+        return;
+      }
+    }
     if (form.invalid) {
       form.markAllAsTouched();
       this.saveError.set(
@@ -335,6 +365,7 @@ export class ProgramLaunchSettingsComponent {
         this.api
           .updateCases(program.id, options, cases.updatedAt)
           .pipe(map(value => () => this.resetCases(value))),
+        goToMaterials ? () => this.openMaterials() : undefined,
       );
       return;
     }
@@ -343,6 +374,8 @@ export class ProgramLaunchSettingsComponent {
         .filter(([, control]) => control.dirty)
         .map(([field, control]) => {
           const value = control.value.trim();
+          if (field === "legacyTeamMinSize" || field === "legacyTeamMaxSize")
+            return [field, value ? Number(value) : null];
           if (tab !== "dates") {
             return [
               field,
@@ -363,7 +396,14 @@ export class ProgramLaunchSettingsComponent {
     );
   }
 
-  private saveRequest(response: Observable<() => void>): void {
+  openMaterials(): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { tab: "materials", return: this.fromLaunch() ? "launch" : null },
+    });
+  }
+
+  private saveRequest(response: Observable<() => void>, onSuccess?: () => void): void {
     this.saving.set(true);
     response
       .pipe(
@@ -374,6 +414,8 @@ export class ProgramLaunchSettingsComponent {
         next: apply => {
           apply();
           this.saved.set(true);
+          this.saving.set(false);
+          onSuccess?.();
         },
         error: error => {
           if (

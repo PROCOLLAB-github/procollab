@@ -11,6 +11,7 @@ import { ProgramLaunchUseCase } from "@api/program/use-cases/program-launch.use-
 import { ProgramRegistrationUseCase } from "@api/program/use-cases/program-registration.use-case";
 import { ProgramOrganizersUseCase } from "@api/program/use-cases/program-organizers.use-case";
 import { ProgramProjectField } from "@domain/program/program-launch-settings.model";
+import { RegistrationSettings } from "@domain/program/program-registration.model";
 import { ManagementOrganizersComponent } from "./organizers/organizers.component";
 import { By } from "@angular/platform-browser";
 import { ProgramLaunchSettingsComponent } from "./launch-settings.component";
@@ -24,6 +25,8 @@ describe("Program release settings", () => {
     updatedAt: "program-version",
     datetimeStarted: "2030-07-01T10:15:40Z",
     datetimeFinished: null,
+    legacyTeamMinSize: null,
+    legacyTeamMaxSize: 5,
   };
 
   const answeredField = {
@@ -38,7 +41,7 @@ describe("Program release settings", () => {
   } satisfies ProgramProjectField;
   const emptyField: ProgramProjectField = { ...answeredField, id: 22, answersCount: 0 };
 
-  function setup(tab: string, draft = true, fields: ProgramProjectField[] = []) {
+  function setup(tab: string, draft = true, fields: ProgramProjectField[] = [], focus?: string) {
     const api = {
       settings: vi.fn(() => of({ ...program, draft })),
       updateSettings: vi.fn(() => of({ ...program, updatedAt: "next-version" })),
@@ -59,6 +62,7 @@ describe("Program release settings", () => {
           answeredFieldIds: [],
         }),
       ),
+      save: vi.fn<() => Observable<RegistrationSettings>>(),
     };
     const organizers = {
       list: vi.fn(() =>
@@ -93,7 +97,7 @@ describe("Program release settings", () => {
           provide: ActivatedRoute,
           useValue: {
             paramMap: of(convertToParamMap({ programId: "8" })),
-            queryParamMap: of(convertToParamMap({ tab, return: "launch" })),
+            queryParamMap: of(convertToParamMap({ tab, return: "launch", focus })),
           },
         },
       ],
@@ -270,7 +274,7 @@ describe("Program release settings", () => {
       fieldType: "select",
       label: "Направление проекта",
       helpText: "",
-      isRequired: false,
+      isRequired: true,
       options: ["Наука", "Технологии"],
     });
     expect(component.canDeactivate()).toBe(false);
@@ -280,6 +284,22 @@ describe("Program release settings", () => {
     expect(host.textContent).toContain("Поле добавлено.");
     expect(host.textContent).toContain("Направление проекта");
     expect(component.canDeactivate()).toBe(true);
+  });
+
+  it("даёт сохранить новое видимое поле необязательным по явному выбору", () => {
+    const { fixture, api } = setup("project-fields");
+    const host = fixture.nativeElement as HTMLElement;
+    click(host, "Добавить поле");
+    fixture.detectChanges();
+    input(host, "label", "Комментарий");
+    const required = host.querySelector<HTMLInputElement>('[formcontrolname="isRequired"]');
+    expect(required?.checked).toBe(true);
+    required!.click();
+    click(host, "Сохранить поле");
+    expect(api.createProjectField).toHaveBeenCalledWith(
+      8,
+      expect.objectContaining({ label: "Комментарий", isRequired: false }),
+    );
   });
 
   it("защищает поле с ответами и сохраняет черновик после ошибки сервера", () => {
@@ -365,6 +385,111 @@ describe("Program release settings", () => {
     } finally {
       confirm.mockRestore();
     }
+  });
+
+  it("проверяет границы размера команды и сохраняет изменённую границу числом", () => {
+    const { fixture, component, api } = setup("basic");
+    const host = fixture.nativeElement as HTMLElement;
+    expect(component.basic.controls.legacyTeamMinSize.value).toBe("");
+    expect(component.basic.controls.legacyTeamMaxSize.value).toBe("5");
+    input(host, "legacyTeamMinSize", "2.5");
+    component.save();
+    expect(component.saveError()).toBe("Укажите целое число участников от 1.");
+    expect(api.updateSettings).not.toHaveBeenCalled();
+    input(host, "legacyTeamMinSize", "6");
+    component.save();
+    expect(component.saveError()).toBe("Максимум участников не может быть меньше минимума.");
+    expect(api.updateSettings).not.toHaveBeenCalled();
+    input(host, "legacyTeamMinSize", "2");
+    component.save();
+    expect(api.updateSettings).toHaveBeenCalledExactlyOnceWith(8, "basic", {
+      expectedUpdatedAt: "program-version",
+      legacyTeamMinSize: 2,
+    });
+  });
+
+  it("очищает выбранную границу размера команды, сохраняя null", () => {
+    const { fixture, component, api } = setup("basic");
+    input(fixture.nativeElement as HTMLElement, "legacyTeamMaxSize", "");
+    component.save();
+    expect(api.updateSettings).toHaveBeenCalledExactlyOnceWith(8, "basic", {
+      expectedUpdatedAt: "program-version",
+      legacyTeamMaxSize: null,
+    });
+  });
+
+  it("сохраняет черновик регистрации перед переходом к материалам, не публикуя его", () => {
+    const { fixture, component, registration, api } = setup("registration");
+    const host = fixture.nativeElement as HTMLElement;
+    const editor = component.registrationEditor()!;
+    const navigate = vi.spyOn(TestBed.inject(Router), "navigate").mockResolvedValue(true);
+    editor.setMode("native");
+    fixture.detectChanges();
+
+    const label = "Сохранить черновик и перейти к материалам";
+    const failure = new Subject<RegistrationSettings>();
+    registration.save.mockReturnValueOnce(failure);
+    click(host, label);
+    expect(component.canDeactivate()).toBe(false);
+    expect(navigate).not.toHaveBeenCalled();
+    failure.error(new HttpErrorResponse({ status: 409 }));
+    fixture.detectChanges();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(editor.error()).toBeTruthy();
+    expect(editor.dirty()).toBe(true);
+    expect(editor.draft().mode).toBe("native");
+
+    const saved = new Subject<RegistrationSettings>();
+    registration.save.mockReturnValueOnce(saved);
+    click(host, label);
+    const draft = editor.draft();
+    expect(registration.save).toHaveBeenLastCalledWith(8, 2, draft, false, false);
+    expect(api.updateSettings).not.toHaveBeenCalled();
+    saved.next({ ...editor.snapshot()!, draft, revision: 3 });
+    saved.complete();
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(
+      [],
+      expect.objectContaining({ queryParams: { tab: "materials", return: "launch" } }),
+    );
+    expect(editor.hasUnsavedChanges()).toBe(false);
+    expect(component.canDeactivate()).toBe(true);
+  });
+
+  it("переходит к материалам только после успешного сохранения кейсов", () => {
+    const { fixture, component, api } = setup("cases");
+    const host = fixture.nativeElement as HTMLElement;
+    const navigate = vi.spyOn(TestBed.inject(Router), "navigate").mockResolvedValue(true);
+    const control = component.caseForm.controls.options;
+    input(host, "options", " Новый кейс ");
+    fixture.detectChanges();
+    api.updateCases.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 409 })));
+    click(host, "Сохранить и перейти к материалам");
+    fixture.detectChanges();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(component.saveError()).toBeTruthy();
+    expect(control.value).toBe(" Новый кейс ");
+    expect(control.dirty).toBe(true);
+
+    const response = new Subject<{ options: string[]; updatedAt: string }>();
+    api.updateCases.mockReturnValueOnce(response);
+    click(host, "Сохранить и перейти к материалам");
+    expect(navigate).not.toHaveBeenCalled();
+    response.next({ options: ["Новый кейс"], updatedAt: "next-case-version" });
+    response.complete();
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(
+      [],
+      expect.objectContaining({ queryParams: { tab: "materials", return: "launch" } }),
+    );
+    expect(control.pristine).toBe(true);
+    expect(component.saving()).toBe(false);
+  });
+
+  it("ставит фокус в редактор названий кейсов при переходе из чеклиста", () => {
+    const { fixture } = setup("cases", true, [], "cases");
+    const options = (fixture.nativeElement as HTMLElement).querySelector(
+      'textarea[formcontrolname="options"]',
+    );
+    expect(document.activeElement).toBe(options);
   });
 
   it("opens legacy cases from the checklist tab and sends their independent revision", () => {

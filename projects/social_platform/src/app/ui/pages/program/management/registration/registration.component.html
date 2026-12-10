@@ -85,16 +85,6 @@
     </section>
     @if (draft().mode === "native") {
       <section class="registration__card">
-        <app-section-header title="Аккаунт PROCOLLAB" />
-        <div class="registration__account">
-          <div>Имя, фамилия, email, дата рождения, пароль и согласия.</div>
-          <p>
-            Эти поля обязательны для нового пользователя. У вошедшего участника повторно их не
-            запрашиваем.
-          </p>
-        </div>
-      </section>
-      <section class="registration__card">
         <app-section-header title="Анкета участника">
           <button
             sectionHeaderAction
@@ -180,6 +170,14 @@
           Сохранить черновик
         </button>
         @if (draft().mode === "native") {
+          <button
+            appButton="secondary"
+            type="button"
+            [disabled]="controlsLocked() || !dirty() || externalLinkDirty()"
+            (click)="save(false, $event, true)"
+          >
+            Сохранить черновик и перейти к материалам
+          </button>
           <button
             appButton="secondary"
             type="button"
@@ -276,6 +274,7 @@
             @if (editor.controls.source.value === "own") {
               <label
                 >По одному варианту на строке<textarea
+                  [placeholder]="'В команде\nИндивидуально'"
                   appField
                   formControlName="options"
                   rows="6"

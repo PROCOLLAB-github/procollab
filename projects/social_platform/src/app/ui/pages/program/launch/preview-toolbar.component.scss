@@ -10,6 +10,19 @@
   border-radius: 12px;
 }
 
+.preview-toolbar__dialog {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  width: min(760px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: clamp(12px, 3vw, 24px);
+}
+
+.preview-toolbar__scroll {
+  padding: 8px;
+  overflow: auto;
+}
+
 p {
   margin: 0;
 }

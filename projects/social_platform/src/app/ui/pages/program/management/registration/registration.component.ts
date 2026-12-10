@@ -7,6 +7,7 @@ import {
   effect,
   inject,
   input,
+  output,
   signal,
   untracked,
 } from "@angular/core";
@@ -66,6 +67,7 @@ export class ManagementRegistrationComponent {
   readonly externalLinkDirty = input(false);
   readonly savingExternalLink = input(false);
   readonly confirmDiscard = input.required<() => Promise<boolean>>();
+  readonly materials = output<void>();
   private readonly api = inject(ProgramRegistrationUseCase);
   private readonly destroy = inject(DestroyRef);
   private readonly snackbar = inject(SnackbarService);
@@ -108,7 +110,7 @@ export class ManagementRegistrationComponent {
   previewGroup = registrationControls([]);
   private trigger: HTMLElement | null = null;
   private readonly confirmedFieldIds = new Set<string>();
-  private publishAfterArchiveConfirmation = false;
+  private archiveSave = { publish: false, goToMaterials: false };
   readonly editor = this.fb.group({
     label: ["", [Validators.required, Validators.pattern(/\S/), Validators.maxLength(255)]],
     type: this.fb.control<RegistrationField["type"]>("text"),
@@ -327,9 +329,9 @@ export class ManagementRegistrationComponent {
     );
     queueMicrotask(() => this.trigger?.focus());
   }
-  save(publish = false, event?: Event): void {
+  save(publish = false, event?: Event, goToMaterials = false): void {
     const snapshot = this.snapshot();
-    if (!snapshot || this.controlsLocked()) return;
+    if (!snapshot || this.controlsLocked() || (goToMaterials && this.externalLinkDirty())) return;
     if (event) this.trigger = event.currentTarget as HTMLElement;
     if (publish && this.draft().mode === "external" && this.externalLinkDirty()) {
       this.error.set("Сначала сохраните внешнюю ссылку.");
@@ -344,25 +346,25 @@ export class ManagementRegistrationComponent {
       field => !retained.has(field.id) && snapshot.answeredFieldIds.includes(field.id),
     );
     if (removedAnswered.some(field => !this.confirmedFieldIds.has(field.id))) {
-      this.askArchiveConfirmation(publish);
+      this.askArchiveConfirmation(publish, goToMaterials);
       return;
     }
-    this.saveRequest(publish, removedAnswered.length > 0);
+    this.saveRequest(publish, removedAnswered.length > 0, goToMaterials);
   }
 
-  private askArchiveConfirmation(publish: boolean): void {
-    this.publishAfterArchiveConfirmation = publish;
+  private askArchiveConfirmation(publish: boolean, goToMaterials: boolean): void {
+    this.archiveSave = { publish, goToMaterials };
     this.open("confirmArchive");
   }
 
   confirmArchive(): void {
     if (this.dialog() !== "confirmArchive" || this.controlsLocked()) return;
     this.dialog.set(null);
-    this.saveRequest(this.publishAfterArchiveConfirmation, true);
+    this.saveRequest(this.archiveSave.publish, true, this.archiveSave.goToMaterials);
     queueMicrotask(() => this.trigger?.focus());
   }
 
-  private saveRequest(publish: boolean, confirmArchive: boolean): void {
+  private saveRequest(publish: boolean, confirmArchive: boolean, goToMaterials: boolean): void {
     const snapshot = this.snapshot();
     if (!snapshot) return;
     const draft = this.draft();
@@ -385,6 +387,8 @@ export class ManagementRegistrationComponent {
                 ? "Настройки регистрации опубликованы."
                 : "Черновик сохранён.",
           );
+          this.busy.set(false);
+          if (goToMaterials) this.materials.emit();
         },
         error: e => {
           if (
@@ -393,7 +397,7 @@ export class ManagementRegistrationComponent {
             e.status === 400 &&
             (e.error?.confirmArchive || e.error?.confirm_archive)
           ) {
-            this.askArchiveConfirmation(publish);
+            this.askArchiveConfirmation(publish, goToMaterials);
             return;
           }
           this.error.set(evaluationError(e));
@@ -402,7 +406,6 @@ export class ManagementRegistrationComponent {
   }
   preview(event?: Event) {
     this.previewGroup = registrationControls(this.draft().fields);
-    this.previewGroup.disable();
     this.open("preview", event);
   }
   async copy() {
