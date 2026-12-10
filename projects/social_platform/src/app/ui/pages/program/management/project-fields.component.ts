@@ -107,7 +107,7 @@ export class ManagementProjectFieldsComponent {
     this.message.set(null);
     this.form.reset(
       field === "new"
-        ? { fieldType: "text" }
+        ? { fieldType: "text", isRequired: true }
         : {
             label: field.label,
             fieldType: field.fieldType,

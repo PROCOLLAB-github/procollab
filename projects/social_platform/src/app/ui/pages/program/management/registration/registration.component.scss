@@ -21,6 +21,11 @@
   font-size: var(--ui-font-body, 14px);
 }
 
+textarea.ui-field {
+  resize: vertical;
+  border-radius: var(--ui-radius-card, 15px);
+}
+
 select.ui-field {
   padding-right: 40px;
   background-position: right 16px center;
@@ -53,14 +58,12 @@ select.ui-field {
 }
 
 .registration__modes,
-.registration__mode-copy,
-.registration__account {
+.registration__mode-copy {
   display: grid;
   min-width: 0;
 }
 
-.registration__modes,
-.registration__account {
+.registration__modes {
   gap: var(--ui-space-sm);
 }
 

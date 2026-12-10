@@ -82,7 +82,7 @@ describe("Редактор анкеты регистрации", () => {
     expect(component.draft().fields).toHaveLength(1);
     expect(component.dirty()).toBe(false);
   });
-  it("предпросмотр отключает поля и закрывается одним крестиком без публикации", async () => {
+  it("предпросмотр принимает пробный ответ и закрывается одним крестиком без публикации", async () => {
     const { component, api, fixture } = setup();
     const trigger = Array.from(
       fixture.nativeElement.querySelectorAll("button") as NodeListOf<HTMLButtonElement>,
@@ -92,9 +92,18 @@ describe("Редактор анкеты регистрации", () => {
     await fixture.whenStable();
     await new Promise(resolve => setTimeout(resolve, 0));
     fixture.detectChanges();
-    expect(component.previewGroup.disabled).toBe(true);
     const dialog = document.querySelector("#registration-dialog-heading")?.closest("section");
     expect(dialog).toBeTruthy();
+    const select = dialog?.querySelector<HTMLSelectElement>("app-registration-fields select");
+    expect(select?.disabled).toBe(false);
+    select!.value = "Первый";
+    select!.dispatchEvent(new Event("change"));
+    expect(component.previewGroup.getRawValue()).toEqual({ [field.id]: "Первый" });
+    expect(component.dirty()).toBe(false);
+    const register = Array.from(dialog!.querySelectorAll<HTMLButtonElement>("button")).find(
+      button => button.textContent?.trim() === "Зарегистрироваться",
+    );
+    expect(register?.disabled).toBe(true);
     expect(dialog?.querySelector("app-dialog-header")).toBeTruthy();
     expect(dialog?.querySelector("footer")).toBeNull();
     const close = dialog?.querySelector('button[aria-label="Закрыть"]') as HTMLButtonElement;
@@ -103,6 +112,8 @@ describe("Редактор анкеты регистрации", () => {
     await fixture.whenStable();
     expect(component.dialog()).toBeNull();
     expect(focus).toHaveBeenCalled();
+    component.preview();
+    expect(component.previewGroup.getRawValue()).toEqual({ [field.id]: "" });
     expect(api.save).not.toHaveBeenCalled();
   });
   it("общий крестик сохраняет блокировку занятости и отказ от потери изменений поля", async () => {

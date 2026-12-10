@@ -37,7 +37,11 @@
               <a
                 class="ui-button ui-button--secondary"
                 [routerLink]="paths.program.management(state.program.id)"
-                [queryParams]="{ tab: check.section, return: 'launch' }"
+                [queryParams]="{
+                  tab: check.code === 'cases' ? 'cases' : check.section,
+                  return: 'launch',
+                  focus: check.code === 'cases' ? 'cases' : null,
+                }"
                 [attr.aria-label]="
                   check.ready
                     ? 'Изменить: ' + check.title

@@ -14,6 +14,8 @@ export interface ProgramLaunchBasicSettings {
   presentationAddress: string | null;
   landingUrl?: string | null;
   registrationLink: string | null;
+  legacyTeamMinSize: number | null;
+  legacyTeamMaxSize: number | null;
 }
 
 export interface ProgramLaunchDates {

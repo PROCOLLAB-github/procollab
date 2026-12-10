@@ -50,6 +50,31 @@
                 <textarea appField formControlName="description" rows="6"></textarea>
               </label>
             </fieldset>
+            <fieldset class="settings__team-size" [disabled]="saving() || confirmReopen()">
+              <legend>Размер команды</legend>
+              <p id="team-size-hint">
+                Укажите размер команды с учётом лидера. Пустое поле оставляет границу без
+                ограничения.
+              </p>
+              <label>
+                Минимум участников
+                <input
+                  appField
+                  formControlName="legacyTeamMinSize"
+                  inputmode="numeric"
+                  aria-describedby="team-size-hint"
+                />
+              </label>
+              <label>
+                Максимум участников
+                <input
+                  appField
+                  formControlName="legacyTeamMaxSize"
+                  inputmode="numeric"
+                  aria-describedby="team-size-hint"
+                />
+              </label>
+            </fieldset>
           </form>
         }
         @case ("dates") {
@@ -91,6 +116,7 @@
             [externalLink]="program.registrationLink ?? null"
             [externalLinkDirty]="registration.dirty"
             [confirmDiscard]="confirmDiscardRegistrationField"
+            (materials)="openMaterials()"
           />
         }
         @case ("materials") {
@@ -122,6 +148,7 @@
                   >Названия кейсов
                   <textarea
                     appField
+                    #caseOptions
                     formControlName="options"
                     rows="6"
                     aria-describedby="case-options-hint"
@@ -169,6 +196,16 @@
             [appButtonLoading]="saving()"
           >
             Сохранить изменения
+          </button>
+        }
+        @if (tab() === "cases" && cases()) {
+          <button
+            appButton="secondary"
+            type="button"
+            [disabled]="!caseForm.dirty || saving()"
+            (click)="save(false, true)"
+          >
+            Сохранить и перейти к материалам
           </button>
         }
         @if (fromLaunch()) {

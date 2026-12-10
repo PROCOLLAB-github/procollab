@@ -1,4 +1,5 @@
 /** @format */
+import { signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { ActivatedRoute, convertToParamMap, provideRouter } from "@angular/router";
 import { BehaviorSubject, of, Subject } from "rxjs";
@@ -6,6 +7,52 @@ import { ProgramLaunchUseCase } from "@api/program/use-cases/program-launch.use-
 import { ProgramLaunch } from "@domain/program/program-launch.model";
 import { ApiService } from "@corelib";
 import { ProgramLaunchComponent } from "./launch.component";
+import { ProgramDetailMainUIInfoService } from "@api/program/facades/detail/ui/program-detail-main-ui-info.service";
+import { ProgramRegistrationUseCase } from "@api/program/use-cases/program-registration.use-case";
+import { ProgramPreviewToolbarComponent } from "./preview-toolbar.component";
+
+describe("Предпросмотр анкеты со страницы предпросмотра программы", () => {
+  it("загружает черновик и принимает пробный ответ без отправки", async () => {
+    const field = {
+      id: "field_1",
+      label: "Название вуза",
+      type: "text",
+      source: "own",
+      options: [],
+      required: true,
+    };
+    const settings = vi.fn(() => of({ draft: { mode: "native", fields: [field] } }));
+    const save = vi.fn();
+    TestBed.configureTestingModule({
+      imports: [ProgramPreviewToolbarComponent],
+      providers: [
+        provideRouter([]),
+        { provide: ProgramDetailMainUIInfoService, useValue: { program: signal({ id: 8 }) } },
+      ],
+    });
+    TestBed.overrideComponent(ProgramPreviewToolbarComponent, {
+      set: { providers: [{ provide: ProgramRegistrationUseCase, useValue: { settings, save } }] },
+    });
+    const fixture = TestBed.createComponent(ProgramPreviewToolbarComponent);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    host.querySelector<HTMLButtonElement>(".preview-toolbar button")!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    fixture.detectChanges();
+    const modal = document
+      .querySelector("#program-preview-registration-heading")
+      ?.closest("section");
+    const input = modal?.querySelector<HTMLInputElement>("app-registration-fields input");
+    expect(input?.disabled).toBe(false);
+    input!.value = "МГУ";
+    input!.dispatchEvent(new Event("input"));
+    expect(fixture.componentInstance.group.getRawValue()).toEqual({ [field.id]: "МГУ" });
+    expect(settings).toHaveBeenCalledExactlyOnceWith(8);
+    expect(save).not.toHaveBeenCalled();
+  });
+});
 
 describe("Подготовка программы к запуску", () => {
   const initial = {
@@ -108,7 +155,8 @@ describe("Подготовка программы к запуску", () => {
     fixture.detectChanges();
     const caseLink = host.querySelector<HTMLAnchorElement>('[aria-label="Добавить кейсы"]')!;
     const queryParams = new URL(caseLink.href).searchParams;
-    expect(queryParams.get("tab")).toBe("project-form");
+    expect(queryParams.get("tab")).toBe("cases");
+    expect(queryParams.get("focus")).toBe("cases");
     expect(queryParams.get("return")).toBe("launch");
     expect(host.textContent).toContain(caseCheck.detail);
     expect(host.textContent).toContain("3 из 4 готово");
