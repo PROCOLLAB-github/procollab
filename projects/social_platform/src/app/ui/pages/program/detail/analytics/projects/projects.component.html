@@ -55,7 +55,7 @@
           }
           @if (submissionApplicable()) {
             <label>
-              Сдача решения
+              Сдача проекта
               <select
                 #submissionFilter
                 [value]="query().submission"
@@ -64,6 +64,18 @@
                 <option value="all">Все статусы</option>
                 <option value="submitted">Сдано</option>
                 <option value="not_submitted">Не сдано</option>
+              </select>
+            </label>
+            <label>
+              Оценивание
+              <select
+                #evaluationFilter
+                [value]="query().evaluation"
+                (change)="changeEvaluation(evaluationFilter.value)"
+              >
+                <option value="all">Все проекты</option>
+                <option value="evaluated">Оценено</option>
+                <option value="not_evaluated">Не оценено полностью</option>
               </select>
             </label>
           }
@@ -76,6 +88,20 @@
       }
 
       @let page = pageState();
+      <div>
+        <button
+          type="button"
+          appButton="secondary"
+          [disabled]="!!exportRequest() || page.status !== 'success'"
+          (click)="downloadProjects()"
+        >
+          {{ exportRequest() ? "Готовим Excel…" : "Выгрузить Excel" }}
+        </button>
+      </div>
+      @if (exportError(); as message) {
+        <app-state kind="error" [compact]="true" [title]="message" />
+      }
+
       @if (page.status === "failure") {
         <app-state kind="error" [title]="page.error">
           <button type="button" appButton="secondary" (click)="retryPage()">Повторить</button>

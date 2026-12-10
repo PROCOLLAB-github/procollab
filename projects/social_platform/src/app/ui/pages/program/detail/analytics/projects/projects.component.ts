@@ -15,12 +15,15 @@ import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, RouterLink } from "@angular/router";
 import { AppRoutes } from "@api/paths/app-routes";
 import { ProgramDetailMainUIInfoService } from "@api/program/facades/detail/ui/program-detail-main-ui-info.service";
+import { ExportProgramCaseProjectsUseCase } from "@api/program/use-cases/export-program-case-projects.use-case";
 import { GetProgramCaseProjectsUseCase } from "@api/program/use-cases/get-program-case-projects.use-case";
 import { GetProgramFiltersUseCase } from "@api/program/use-cases/get-program-filters.use-case";
 import { GetProgramLinkFieldsUseCase } from "@api/project/use-cases/get-program-link-fields.use-case";
 import { PartnerProgramFields } from "@domain/program/partner-program-fields.model";
 import {
   ProgramCaseError,
+  ProgramCaseEvaluationFilter,
+  ProgramCaseFilters,
   ProgramCasePage,
   ProgramCaseProject,
   ProgramCaseSelection,
@@ -32,7 +35,7 @@ import { AsyncState, failure, initial, loading, success } from "@domain/shared/a
 import { SnackbarService } from "@domain/shared/snackbar.service";
 import { ButtonDirective, FieldDirective, PaginationComponent, StateComponent } from "@uilib";
 import { analyticsRequestError } from "@utils/program-analytics-assignment";
-import { presentationHref } from "@utils/program-case-analytics";
+import { presentationHref, saveCaseProjects } from "@utils/program-case-analytics";
 import { map } from "rxjs";
 import { ProgramProjectSubmitTarget } from "@api/program/program-management-project-submit.service";
 import { ProgramProjectCaseTarget } from "@api/program/program-management-project-case.service";
@@ -57,6 +60,14 @@ interface ProjectsQuery {
   offset: number;
   search: string;
   submission: ProgramCaseSubmissionFilter;
+  evaluation: ProgramCaseEvaluationFilter;
+}
+
+interface ProjectsExportRequest {
+  programId: number;
+  programName: string;
+  selection: ProgramCaseSelection;
+  filters: ProgramCaseFilters;
 }
 
 @Component({
@@ -79,6 +90,7 @@ interface ProjectsQuery {
 export class ProgramManagementProjectsComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly program = inject(ProgramDetailMainUIInfoService).program;
+  private readonly exportProjects = inject(ExportProgramCaseProjectsUseCase);
   private readonly getProjects = inject(GetProgramCaseProjectsUseCase);
   private readonly getFilters = inject(GetProgramFiltersUseCase);
   private readonly getLinkFields = inject(GetProgramLinkFieldsUseCase);
@@ -122,6 +134,7 @@ export class ProgramManagementProjectsComponent {
       offset: 0,
       search: "",
       submission: "all",
+      evaluation: "all",
     }),
   });
   private readonly pageRequest = computed(() => ({
@@ -129,6 +142,14 @@ export class ProgramManagementProjectsComponent {
     query: this.query(),
   }));
   private readonly pageRefresh = signal(0);
+  protected readonly exportRequest = linkedSignal({
+    source: this.managerProgramId,
+    computation: (): ProjectsExportRequest | null => null,
+  });
+  protected readonly exportError = linkedSignal({
+    source: this.managerProgramId,
+    computation: (): string | null => null,
+  });
   protected readonly caseAction = linkedSignal({
     source: this.managerProgramId,
     computation: (): ProjectCaseDialogRequest | null => null,
@@ -186,15 +207,31 @@ export class ProgramManagementProjectsComponent {
     return `${offset + 1}–${offset + page.data.results.length} из ${page.data.count}`;
   });
   protected readonly emptyMessage = computed(() => {
-    const { offset, search, selection, submission } = this.query();
+    const { offset, search, selection, submission, evaluation } = this.query();
     if (offset > 0) return "На этой странице больше нет проектов.";
-    if (search || selection.scope !== "all" || submission !== "all") {
+    if (search || selection.scope !== "all" || submission !== "all" || evaluation !== "all") {
       return "По выбранным условиям проекты не найдены.";
     }
     return "В программе пока нет проектов.";
   });
 
   constructor() {
+    effect(onCleanup => {
+      const context = this.exportRequest();
+      if (!context) return;
+
+      const { programId, programName, selection, filters } = context;
+      const request = this.exportProjects
+        .execute(programId, selection, filters)
+        .subscribe(result => {
+          if (untracked(this.exportRequest) !== context) return;
+          this.exportRequest.set(null);
+          if (result.ok) saveCaseProjects(result.value, programName, selection);
+          else this.exportError.set("Не удалось выгрузить Excel. Попробуйте ещё раз.");
+        });
+      onCleanup(() => request.unsubscribe());
+    });
+
     effect(onCleanup => {
       const context = this.pageRequest();
       const refresh = this.pageRefresh();
@@ -291,6 +328,28 @@ export class ProgramManagementProjectsComponent {
       return;
     }
     this.query.update(query => ({ ...query, submission, offset: 0 }));
+  }
+
+  protected changeEvaluation(evaluation: string): void {
+    if (!this.submissionApplicable()) return;
+    if (evaluation !== "all" && evaluation !== "evaluated" && evaluation !== "not_evaluated") {
+      return;
+    }
+    this.query.update(query => ({ ...query, evaluation, offset: 0 }));
+  }
+
+  protected downloadProjects(): void {
+    const programId = this.managerProgramId();
+    if (programId === null || this.exportRequest() || this.pageState().status !== "success") return;
+
+    const { selection, search, submission, evaluation } = this.query();
+    this.exportError.set(null);
+    this.exportRequest.set({
+      programId,
+      programName: this.program()?.name ?? "",
+      selection,
+      filters: { search, submission, evaluation },
+    });
   }
 
   protected changePage(step: -1 | 1): void {

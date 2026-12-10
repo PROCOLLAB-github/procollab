@@ -6,10 +6,12 @@ export type ProgramCaseSelection =
   | { scope: "all"; caseName?: never }
   | { scope: "without_case"; caseName?: never };
 export type ProgramCaseSubmissionFilter = "all" | "submitted" | "not_submitted";
+export type ProgramCaseEvaluationFilter = "all" | "evaluated" | "not_evaluated";
 export type ProgramCasePresentationFilter = "all" | "present" | "missing";
 export interface ProgramCaseFilters {
   search?: string;
   submission?: ProgramCaseSubmissionFilter;
+  evaluation?: ProgramCaseEvaluationFilter;
   presentation?: ProgramCasePresentationFilter;
 }
 export interface ProgramCaseQuery extends ProgramCaseFilters {
