@@ -1,0 +1,499 @@
+<!-- @format -->
+<div class="project-form">
+  @if (loading()) {
+    <section class="project-form__card" aria-busy="true" aria-live="polite">
+      Загружаем кейсы и поля…
+    </section>
+  } @else {
+    @if (error(); as message) {
+      <div appAlert="error">
+        {{ message }}
+        <button
+          type="button"
+          appButton="text"
+          [disabled]="saving()"
+          (click)="conflict() || !snapshot() ? reload() : save()"
+        >
+          {{ conflict() || !snapshot() ? "Обновить данные" : "Повторить сохранение" }}
+        </button>
+      </div>
+    }
+    @if (snapshot()) {
+      <section class="project-form__card" aria-labelledby="application-heading">
+        <app-section-header title="Заявка проекта" titleId="application-heading">
+          <button sectionHeaderAction type="button" appButton="secondary" (click)="openPreview()">
+            Вид участника
+          </button>
+        </app-section-header>
+        <dl class="project-form__basics">
+          <dt>Название проекта</dt>
+          <dd>Обязательно для любого проекта</dd>
+        </dl>
+        <div class="project-form__team">
+          <label
+            >Участников от
+            <input
+              appField
+              type="number"
+              min="1"
+              step="1"
+              [disabled]="saving()"
+              [value]="team().min ?? ''"
+              (input)="updateTeam('min', $event)"
+            />
+          </label>
+          <label
+            >До
+            <input
+              appField
+              type="number"
+              min="1"
+              step="1"
+              [disabled]="saving()"
+              [value]="team().max ?? ''"
+              (input)="updateTeam('max', $event)"
+            />
+          </label>
+        </div>
+      </section>
+      @if (snapshot()?.sections) {
+        <section class="project-form__card" aria-labelledby="sections-heading">
+          <h3 id="sections-heading" class="project-form__panel-title">Разделы проекта</h3>
+          <div class="project-form__row project-form__row--visibility">
+            <span>Основные данные</span>
+            <span class="project-form__muted">Всегда есть</span>
+          </div>
+          @for (section of sectionRows; track section.key) {
+            <div class="project-form__row project-form__row--visibility">
+              <span>{{ section.label }}</span>
+              <label class="project-form__boolean">
+                <input
+                  type="checkbox"
+                  appChoice
+                  [checked]="sections()[section.key]"
+                  [attr.aria-label]="'Показывать раздел «' + section.label + '»'"
+                  [disabled]="saving()"
+                  (change)="toggleSection(section.key)"
+                />
+                <span>Показывать</span>
+              </label>
+            </div>
+          }
+          <p class="project-form__muted">Скрытые данные сохраняются.</p>
+        </section>
+      }
+      <section
+        class="project-form__card"
+        aria-labelledby="fields-heading"
+        data-program-guide="settings-project-form"
+      >
+        <h3 id="fields-heading" class="project-form__panel-title">Поля для сдачи</h3>
+        @if (snapshot()?.caseRequired || cases().length) {
+          <div class="project-form__field-row">
+            <strong>{{ snapshot()?.caseLabel || "Кейс" }}</strong>
+          </div>
+        }
+        @for (field of fields(); track field.id) {
+          @if (sections().programData || field.name === "project_description") {
+            <div class="project-form__field-row">
+              <div>
+                <strong>{{ field.label }}</strong>
+                @if (field.isVisible === false) {
+                  <p class="project-form__muted">Убрано из формы</p>
+                }
+                @if (field.answersCount) {
+                  <p class="project-form__muted">Есть ответы</p>
+                }
+              </div>
+              <button
+                type="button"
+                appButton="icon"
+                [cdkMenuTriggerFor]="fieldMenu"
+                [attr.aria-label]="'Действия с полем «' + field.label + '»'"
+                [disabled]="saving()"
+              >
+                <i appIcon icon="dots" appSquare="16" aria-hidden="true"></i>
+              </button>
+              <ng-template #fieldMenu>
+                <div cdkMenu class="project-form__menu">
+                  <button type="button" cdkMenuItem (cdkMenuItemTriggered)="editField(field)">
+                    Изменить
+                  </button>
+                  @if (!field.standard && !field.answersCount) {
+                    <button type="button" cdkMenuItem (cdkMenuItemTriggered)="deleteField(field)">
+                      Удалить поле
+                    </button>
+                  }
+                  @if (
+                    field.isVisible !== undefined &&
+                    (field.standard || field.answersCount || field.isVisible === false)
+                  ) {
+                    <button
+                      type="button"
+                      cdkMenuItem
+                      (cdkMenuItemTriggered)="toggleFieldVisibility(field)"
+                    >
+                      {{ field.isVisible === false ? "Вернуть в форму" : "Убрать из формы" }}
+                    </button>
+                  }
+                </div>
+              </ng-template>
+            </div>
+          }
+        }
+        @if (removed()) {
+          <div class="project-form__row" appAlert="success" role="status">
+            Поле убрано из формы
+            <button type="button" appButton="text" [disabled]="saving()" (click)="undoDelete()">
+              Вернуть
+            </button>
+          </div>
+        }
+        <div class="project-form__actions project-form__field-actions">
+          <button
+            type="button"
+            appButton="secondary"
+            [disabled]="saving() || fields().length >= 100"
+            (click)="editField('new')"
+          >
+            Добавить поле
+          </button>
+          <button
+            type="button"
+            appButton="secondary"
+            [attr.aria-expanded]="casesOpen()"
+            (click)="casesOpen.set(!casesOpen())"
+          >
+            Настроить кейсы
+          </button>
+        </div>
+        <p class="project-form__muted">Новые требования применятся к несданным копиям.</p>
+      </section>
+      @if (casesOpen()) {
+        <section class="project-form__card" aria-labelledby="cases-heading">
+          <div class="project-form__section-heading">
+            <div>
+              <h3 id="cases-heading" #casesHeading tabindex="-1">Кейсы программы</h3>
+              <p>
+                У кейса только название. Задания и описание разместите в
+                <a
+                  class="project-form__link"
+                  [href]="materialsUrl()"
+                  (click)="openMaterials($event)"
+                >
+                  материалах программы</a
+                >.
+              </p>
+            </div>
+          </div>
+          @for (item of cases(); track $index; let i = $index) {
+            @if (caseIndex() !== i) {
+              <article class="project-form__row">
+                <div>
+                  <h4>{{ item.name }}</h4>
+                  <p>
+                    Проектов: {{ item.projectsCount }}
+                    @if (item.projectsCount) {
+                      <span>
+                        · Кейс уже выбран командой. Переименование и удаление недоступны.</span
+                      >
+                    }
+                  </p>
+                </div>
+                <div class="project-form__actions">
+                  <button
+                    type="button"
+                    appButton="text"
+                    [disabled]="!!item.projectsCount || saving() || caseIndex() !== null"
+                    (click)="editCase(i)"
+                  >
+                    Изменить</button
+                  ><button
+                    type="button"
+                    appButton="text"
+                    [disabled]="!!item.projectsCount || saving() || caseIndex() !== null"
+                    (click)="deleteCase(i)"
+                  >
+                    Удалить
+                  </button>
+                </div>
+              </article>
+            }
+          } @empty {
+            <p class="project-form__empty">
+              Кейсов пока нет. Добавьте названия, если командам нужно выбрать кейс.
+            </p>
+          }
+          @if (caseIndex() !== null) {
+            <form class="project-form__case-editor" (submit)="$event.preventDefault(); saveCase()">
+              <label for="case-name">Название кейса *</label>
+              <input
+                appField
+                id="case-name"
+                #caseInput
+                [formControl]="caseName"
+                maxlength="1000"
+                [attr.aria-invalid]="caseError() ? 'true' : null"
+                aria-describedby="case-error"
+              />
+              @if (caseError()) {
+                <p id="case-error" class="project-form__error" role="alert">{{ caseError() }}</p>
+              }
+              <div class="project-form__actions">
+                <button appButton="primary">
+                  {{ caseIndex() === -1 ? "Добавить кейс" : "Применить" }}</button
+                ><button type="button" appButton="secondary" (click)="caseIndex.set(null)">
+                  Отмена
+                </button>
+              </div>
+            </form>
+          } @else {
+            <button
+              type="button"
+              appButton="secondary"
+              [disabled]="saving() || cases().length >= 200"
+              (click)="editCase()"
+            >
+              Добавить кейс
+            </button>
+          }
+        </section>
+      }
+      <footer class="project-form__footer">
+        <p aria-live="polite">
+          {{
+            dirty()
+              ? "Есть несохраненные изменения"
+              : "Изменения применятся после сохранения настроек."
+          }}
+        </p>
+        <div class="project-form__actions">
+          <button
+            type="button"
+            appButton="primary"
+            [appButtonLoading]="saving()"
+            [disabled]="!canSave()"
+            (click)="save()"
+          >
+            Сохранить изменения</button
+          ><button
+            type="button"
+            appButton="secondary"
+            [disabled]="!dirty() || saving()"
+            (click)="cancel()"
+          >
+            Отменить
+          </button>
+        </div>
+      </footer>
+    }
+  }
+</div>
+
+<app-modal [open]="!!editing()" (openChange)="closeEditor()" labelledBy="field-editor-title">
+  <form
+    class="project-form__dialog project-form__dialog--field"
+    [formGroup]="editor"
+    (ngSubmit)="saveField()"
+  >
+    <app-dialog-header
+      [title]="editing() === 'new' ? 'Добавить поле' : 'Настройка поля'"
+      titleId="field-editor-title"
+      closeLabel="Закрыть настройку поля"
+      (closed)="closeEditor()"
+    />
+    <label for="field-label"
+      >Название поля *<input
+        appField
+        id="field-label"
+        formControlName="label"
+        maxlength="256"
+        [attr.aria-invalid]="
+          editor.controls.label.touched && editor.controls.label.invalid ? 'true' : null
+        "
+    /></label>
+    <label for="field-type"
+      >Тип поля<select appField id="field-type" formControlName="fieldType">
+        @for (type of snapshot()?.supportedTypes; track type) {
+          <option [value]="type">{{ typeLabels[type] }}</option>
+        }
+        @if (!snapshot()?.supportedTypes?.includes(editor.controls.fieldType.value)) {
+          <option [value]="editor.controls.fieldType.value">
+            {{ typeLabels[editor.controls.fieldType.value] }}
+          </option>
+        }
+      </select></label
+    >
+    @if (editor.controls.fieldType.disabled) {
+      <p>Тип существующего поля с ответами или специального поля изменить нельзя.</p>
+    }
+    <label for="field-help"
+      >Подсказка для команды<textarea
+        appField
+        id="field-help"
+        formControlName="helpText"
+        maxlength="4000"
+        rows="2"
+        placeholder="Объясните, что нужно указать"
+      ></textarea>
+    </label>
+    @if (choiceEditor) {
+      <fieldset class="project-form__options">
+        <legend>Варианты ответа</legend>
+        <div formArrayName="options">
+          @for (option of editor.controls.options.controls; track option; let i = $index) {
+            <div class="project-form__option">
+              <input
+                appField
+                [formControlName]="i"
+                [attr.aria-label]="'Вариант ответа ' + (i + 1)"
+                maxlength="1000"
+              /><button
+                type="button"
+                appButton="text"
+                [disabled]="editor.controls.options.disabled"
+                [attr.aria-label]="'Убрать вариант ' + (i + 1)"
+                (click)="removeOption(i)"
+              >
+                Убрать
+              </button>
+            </div>
+          }
+        </div>
+        <button
+          type="button"
+          appButton="secondary"
+          [disabled]="editor.controls.options.length >= 200 || editor.controls.options.disabled"
+          (click)="addOption()"
+        >
+          Добавить вариант
+        </button>
+      </fieldset>
+      @let field = editing();
+      @if (field && field !== "new" && field.answersCount) {
+        <p>Использованные командами варианты нельзя удалить или переименовать.</p>
+      }
+    }
+    @if (editorError()) {
+      <p appAlert="error">{{ editorError() }}</p>
+    }
+    <div class="project-form__actions">
+      <button type="button" appButton="secondary" (click)="closeEditor()">Отмена</button>
+      <button type="submit" appButton="primary">
+        {{ editing() === "new" ? "Добавить поле" : "Применить" }}
+      </button>
+    </div>
+  </form>
+</app-modal>
+
+<app-modal
+  [open]="previewOpen()"
+  (openChange)="previewOpen.set(false)"
+  labelledBy="project-form-preview-title"
+>
+  <div class="project-form__dialog project-form__dialog--preview">
+    <app-dialog-header
+      title="Предпросмотр формы команды"
+      titleId="project-form-preview-title"
+      (closed)="previewOpen.set(false)"
+    />
+    <p class="project-form__muted">
+      Видны текущие настройки формы. Ответы и файлы в предпросмотре не отправляются.
+    </p>
+    @if (previewMessage(); as message) {
+      <p [appAlert]="previewInvalid() ? 'error' : 'success'">{{ message }}</p>
+    }
+    @if (previewFields().length) {
+      <div class="project-form__preview-fields">
+        @for (field of previewFields(); track field.name) {
+          @if (previewForm.controls[field.name]; as control) {
+            @let id = "project-form-preview-" + field.id;
+            @let hint = id + "-hint";
+            @let invalid = previewError(control);
+            <div class="project-form__preview-field">
+              <label [for]="id">{{ field.label }}{{ field.isRequired ? " *" : "" }}</label>
+              @switch (field.fieldType) {
+                @case ("text") {
+                  <input
+                    appField
+                    [id]="id"
+                    [formControl]="control"
+                    maxlength="500"
+                    [attr.aria-invalid]="invalid ? 'true' : null"
+                    [attr.aria-describedby]="hint"
+                  />
+                }
+                @case ("textarea") {
+                  <textarea
+                    appField
+                    [id]="id"
+                    [formControl]="control"
+                    maxlength="300"
+                    rows="3"
+                    [attr.aria-invalid]="invalid ? 'true' : null"
+                    [attr.aria-describedby]="hint"
+                  ></textarea>
+                }
+                @case ("select") {
+                  <select
+                    appField
+                    [id]="id"
+                    [formControl]="control"
+                    [attr.aria-invalid]="invalid ? 'true' : null"
+                    [attr.aria-describedby]="hint"
+                  >
+                    <option value="">
+                      {{ field.name === "case" ? "Выберите кейс" : "Выберите вариант" }}
+                    </option>
+                    @for (option of field.options; track $index) {
+                      <option [value]="option">{{ option }}</option>
+                    }
+                  </select>
+                }
+                @case ("file") {
+                  <input
+                    type="file"
+                    [id]="id"
+                    #previewFile
+                    [attr.aria-invalid]="invalid ? 'true' : null"
+                    [attr.aria-describedby]="hint"
+                    (change)="control.setValue(previewFile.files?.item(0)?.name || '')"
+                    (blur)="control.markAsTouched()"
+                  />
+                }
+                @default {
+                  <input
+                    appChoice
+                    type="checkbox"
+                    [id]="id"
+                    [formControl]="control"
+                    [attr.aria-invalid]="invalid ? 'true' : null"
+                    [attr.aria-describedby]="hint"
+                  />
+                }
+              }
+              <div [id]="hint">
+                @if (field.helpText) {
+                  <p>{{ field.helpText }}</p>
+                }
+                @if (invalid) {
+                  <p class="project-form__error" role="alert">{{ invalid }}</p>
+                }
+              </div>
+            </div>
+          }
+        }
+      </div>
+    } @else {
+      <p>Дополнительных полей и кейсов пока нет.</p>
+    }
+    <footer>
+      <div class="project-form__actions">
+        <button type="button" appButton="secondary" (click)="previewDraft()">
+          Сохранить черновик</button
+        ><button type="button" appButton="primary" (click)="previewSubmit()">Сдать решение</button>
+      </div>
+      <p>Обязательные поля проверяются перед сдачей.</p>
+    </footer>
+  </div>
+</app-modal>

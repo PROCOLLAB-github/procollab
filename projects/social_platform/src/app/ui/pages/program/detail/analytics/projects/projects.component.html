@@ -1,10 +1,16 @@
 <!-- @format -->
 
 <main class="program-projects" aria-labelledby="program-projects-title">
+  @if (managerProgram(); as program) {
+    <app-program-management-header
+      [programId]="program.id"
+      [name]="program.name"
+      [draft]="program.draft === true"
+      [status]="program.draft ? '' : 'Опубликована'"
+      active="projects"
+    />
+  }
   <header class="program-projects__header">
-    @if (managerProgramId(); as programId) {
-      <a class="program-projects__back" [routerLink]="analyticsPath(programId)">К аналитике</a>
-    }
     <h1 id="program-projects-title" class="text-heading-3">Список проектов</h1>
   </header>
 
@@ -12,7 +18,12 @@
     <app-state kind="error" [title]="message" />
   } @else if (managerProgramId()) {
     <section class="program-projects__list" aria-label="Проекты программы">
-      <form (submit)="search($event)" role="search" aria-label="Поиск проектов">
+      <form
+        (submit)="search($event)"
+        role="search"
+        aria-label="Поиск проектов"
+        data-program-guide="projects-search"
+      >
         <label for="program-projects-search">Поиск по названию проекта</label>
         <div class="program-projects__search-controls">
           <input
@@ -36,7 +47,7 @@
       @let cases = caseState();
       @let caseField = cases.status === "success" ? cases.data : undefined;
       @if ((caseField && caseField.options.length) || submissionApplicable()) {
-        <div class="program-projects__filters">
+        <div class="program-projects__filters" data-program-guide="projects-filters">
           @if (caseField && caseField.options.length) {
             <label>
               {{ caseField.label || "Кейс" }}
@@ -93,6 +104,7 @@
           type="button"
           appButton="secondary"
           [disabled]="!!exportRequest() || page.status !== 'success'"
+          data-program-guide="projects-export"
           (click)="downloadProjects()"
         >
           {{ exportRequest() ? "Готовим Excel…" : "Выгрузить Excel" }}
@@ -248,7 +260,7 @@
             }
           </ul>
         } @else {
-          <app-state [title]="emptyMessage()" />
+          <app-state [title]="emptyState().title" [attr.data-program-guide]="emptyState().guide" />
         }
         @if (page.data.count > pageSize || query().offset > 0) {
           <app-pagination
@@ -260,7 +272,11 @@
           >
         }
       } @else {
-        <app-state kind="loading" title="Загружаем список проектов…" />
+        <app-state
+          kind="loading"
+          title="Загружаем список проектов…"
+          data-program-guide="projects-list-loading"
+        />
       }
     </section>
   } @else {

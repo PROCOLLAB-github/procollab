@@ -104,7 +104,11 @@
   (openChange)="!$event && closeEditor()"
 >
   @if (editing()) {
-    <form class="materials__dialog program-launch-controls" [formGroup]="form" (ngSubmit)="save()">
+    <form
+      class="materials__dialog materials__editor program-launch-controls"
+      [formGroup]="form"
+      (ngSubmit)="save()"
+    >
       <app-dialog-header
         [title]="editing() === 'new' ? 'Добавить материал' : 'Изменить материал'"
         titleId="program-material-editor-title"
@@ -112,29 +116,48 @@
         (closed)="closeEditor()"
       />
       <fieldset [disabled]="busy()">
-        <label for="program-material-title">Название</label>
-        <input appField id="program-material-title" formControlName="title" maxlength="255" />
+        <label for="program-material-title">
+          Название *
+          <input appField id="program-material-title" formControlName="title" maxlength="255" />
+        </label>
         <fieldset class="materials__mode">
-          <legend>Вид материала</legend>
-          <label><input type="radio" formControlName="mode" value="link" /> Ссылка</label>
-          <label><input type="radio" formControlName="mode" value="file" /> Файл</label>
+          <legend>Источник материала</legend>
+          <label><input appChoice type="radio" formControlName="mode" value="link" /> Ссылка</label>
+          <label><input appChoice type="radio" formControlName="mode" value="file" /> Файл</label>
         </fieldset>
         @if (form.controls.mode.value === "link") {
-          <label for="program-material-link">Ссылка</label>
-          <input
-            appField
-            id="program-material-link"
-            type="url"
-            formControlName="url"
-            placeholder="https://"
-          />
+          <label for="program-material-link">
+            Ссылка *
+            <input
+              appField
+              id="program-material-link"
+              type="url"
+              formControlName="url"
+              placeholder="https://"
+            />
+          </label>
         } @else {
-          <div class="materials__upload" (dragover)="allowDrop($event)" (drop)="dropFile($event)">
-            @if (uploading(); as name) {
-              <p role="status">Загружаем «{{ name }}»…</p>
-            } @else {
-              <p>{{ fileName() || "Перетащите файл сюда или выберите его." }}</p>
-            }
+          <div
+            class="materials__upload"
+            [class.materials__upload--active]="dragActive()"
+            (dragover)="allowDrop($event)"
+            (dragleave)="leaveDropzone($event)"
+            (drop)="dropFile($event)"
+          >
+            <div role="status">
+              @if (uploading(); as name) {
+                <p class="materials__muted">Загружаем файл…</p>
+                <p class="materials__upload-title">{{ name }}</p>
+                <progress class="materials__upload-progress" aria-hidden="true"></progress>
+              } @else if (fileName(); as name) {
+                <p class="materials__upload-title">{{ name }}</p>
+              } @else {
+                <p class="materials__upload-title">Перетащите файл сюда</p>
+                <p class="materials__muted">
+                  Или выберите его на устройстве. Один файл на материал.
+                </p>
+              }
+            </div>
             <input #fileInput type="file" hidden (change)="selectFile(fileInput)" />
             <button
               appButton="secondary"
@@ -148,10 +171,7 @@
         }
       </fieldset>
       <ng-container [ngTemplateOutlet]="feedback" />
-      <div class="materials__actions">
-        <button appButton="secondary" type="button" [disabled]="busy()" (click)="closeEditor()">
-          Отмена
-        </button>
+      <div class="materials__actions materials__editor-actions">
         <button
           appButton="primary"
           type="submit"
@@ -159,6 +179,9 @@
           [appButtonLoading]="saving()"
         >
           Сохранить материал
+        </button>
+        <button appButton="secondary" type="button" [disabled]="busy()" (click)="closeEditor()">
+          Отмена
         </button>
       </div>
     </form>
@@ -198,6 +221,32 @@
           (click)="delete()"
         >
           Удалить материал
+        </button>
+      </div>
+    </section>
+  }
+</app-modal>
+
+<app-modal
+  [open]="confirmingDiscard()"
+  labelledBy="program-material-discard-title"
+  describedBy="program-material-discard-description"
+  (openChange)="!$event && resolveDiscard(false)"
+>
+  @if (confirmingDiscard()) {
+    <section class="materials__dialog materials__discard program-launch-controls">
+      <app-dialog-header
+        title="Закрыть без сохранения?"
+        titleId="program-material-discard-title"
+        (closed)="resolveDiscard(false)"
+      />
+      <p id="program-material-discard-description">Изменения материала будут потеряны.</p>
+      <div class="materials__actions">
+        <button appButton="primary" type="button" cdkFocusInitial (click)="resolveDiscard(false)">
+          Остаться
+        </button>
+        <button appButton="secondary" type="button" (click)="resolveDiscard(true)">
+          Закрыть без сохранения
         </button>
       </div>
     </section>

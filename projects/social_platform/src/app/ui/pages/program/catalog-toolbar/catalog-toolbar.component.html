@@ -1,0 +1,29 @@
+<!-- @format -->
+
+<div class="catalog-toolbar" [class.catalog-toolbar--with-create]="canCreate() === true">
+  <div class="catalog-toolbar__search"><ng-content /></div>
+  <div class="catalog-toolbar__action">
+    @if (canCreate()) {
+      <button
+        appButton="primary"
+        type="button"
+        class="catalog-toolbar__create"
+        (click)="createProgram()"
+      >
+        <span>создать программу</span>
+        <i appIcon icon="plus" appSquare="10" aria-hidden="true"></i>
+      </button>
+    } @else if (canCreate() === false) {
+      <app-interactive-tooltip label="Как создать программу?">
+        <div class="creation-help">
+          <strong>Как создать программу?</strong>
+          <p>Чтобы получить доступ к созданию программы, обратитесь к администратору платформы.</p>
+          <div class="creation-help__contacts">
+            <a href="https://t.me/evsfed" draggable="false">Telegram: @evsfed</a>
+            <a href="mailto:partners@procollab.ru" draggable="false">partners@procollab.ru</a>
+          </div>
+        </div>
+      </app-interactive-tooltip>
+    }
+  </div>
+</div>

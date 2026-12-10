@@ -1,131 +1,89 @@
 <!-- @format -->
-<!-- Desktop сохраняет production-разметку; адаптив ниже 1000px. -->
-@if (releaseDesktop()) {
-  @if (program()) {
-    <div class="card">
-      <div class="card__photo">
-        <app-avatar [url]="program().imageAddress" [size]="100"></app-avatar>
-      </div>
+<article class="program-card">
+  <div class="card__statuses">
+    @if (management() && !program().draft) {
+      <span class="card__publication">Опубликована</span>
+    }
+    <span class="card__registration" [ngClass]="'card__registration--' + registrationState()">
+      @switch (registrationState()) {
+        @case ("draft") {
+          Черновик
+        }
+        @case ("ended") {
+          Регистрация завершена
+        }
+        @case ("participating") {
+          Ты уже участвуешь
+        }
+        @case ("actual") {
+          Регистрация до {{ program().datetimeRegistrationEnds | date: "d MMMM" }}
+        }
+        @default {
+          Срок регистрации не задан
+        }
+      }
+    </span>
+  </div>
 
-      <div class="card__info">
-        <p class="text-body-10 card__name" style="padding-left: 25px">{{ program().name }}</p>
+  @if (management() && !program().draft) {
+    <a
+      class="program-card__link"
+      [routerLink]="paths.program.detail(program().id)"
+      [attr.aria-label]="program().name"
+    >
+      <ng-container [ngTemplateOutlet]="cardContent" />
+    </a>
+  } @else {
+    <ng-container [ngTemplateOutlet]="cardContent" />
+  }
 
-        <p
-          class="text-body-10 card__description card__registration"
-          [ngClass]="{
-            'card__registration--ended': registerDateExpired,
-            'card__registration--participating': !registerDateExpired && program().isUserMember,
-            'card__registration--actual':
-              !registerDateExpired && (!program().isUserMember || !program().isUserManager),
-          }"
+  <div class="program-card__footer">
+    <p class="card__dates">{{ programDates() }}</p>
+
+    <div class="program-card__actions">
+      @if (management()) {
+        <a
+          appButton="secondary"
+          [routerLink]="
+            program().draft
+              ? paths.program.launch(program().id)
+              : paths.program.analytics(program().id)
+          "
+          [attr.aria-label]="
+            (program().draft ? 'Продолжить настройку: ' : 'Управлять: ') + program().name
+          "
         >
-          <!-- ? "Регистрация до:" + " " + (program.datetimeRegistrationEnds | date: "dd MMMM") -->
-          {{
-            registerDateExpired
-              ? "регистрация завершена"
-              : program().isUserMember
-                ? "ты уже участвуешь!"
-                : "Регистрация до " + (program().datetimeRegistrationEnds | date: "dd MMMM")
-          }}
-        </p>
+          {{ program().draft ? "Продолжить настройку" : "Управлять" }}
+        </a>
+      } @else {
+        <span class="program-card__more">Подробнее</span>
+      }
+    </div>
+  </div>
+</article>
 
-        <div class="card__dates">
-          <p class="text-body-10 card__description" style="padding-left: 25px">
-            {{ program().datetimeStarted | date: "dd.MM.yyyy" }}
-          </p>
-          <p class="text-body-10 card__description">-</p>
-          <p class="text-body-10 card__description">
-            {{ program().datetimeFinished | date: "dd.MM.yyyy" }}
-          </p>
-          <!-- TODO: изменить когда на бэке для программ будет возможность для регионов поле -->
-          <p class="text-body-10 card__description">• для всей России</p>
-        </div>
+<ng-template #cardContent>
+  <div class="card">
+    <div class="card__identity">
+      @if (program().imageAddress) {
+        <span class="card__photo card__photo--image" aria-hidden="true">
+          <img
+            [src]="program().imageAddress"
+            [appImageFraming]="program().imageFraming?.logo ?? null"
+            alt=""
+          />
+        </span>
+      } @else {
+        <span class="card__photo card__photo--placeholder" aria-hidden="true">
+          <i appIcon icon="folder" appWidth="24" appHeight="21" appViewBox="0 0 15 13"></i>
+        </span>
+      }
+      <div class="card__copy">
+        <h3 class="card__name" [title]="program().name">{{ program().name }}</h3>
+        @if (!management() && program().shortDescription?.trim(); as description) {
+          <p class="card__description">{{ description }}</p>
+        }
       </div>
     </div>
-  }
-} @else {
-  @if (desktopLayout()) {
-    @if (program()) {
-      <div class="card">
-        <div class="card__photo">
-          <app-avatar [url]="program().imageAddress" [size]="100"></app-avatar>
-        </div>
-
-        <div class="card__info">
-          <p class="text-body-10 card__name" style="padding-left: 25px">{{ program().name }}</p>
-
-          <p
-            class="text-body-10 card__description card__registration"
-            [ngClass]="{
-              'card__registration--ended': registerDateExpired,
-              'card__registration--participating': !registerDateExpired && program().isUserMember,
-              'card__registration--actual':
-                !registerDateExpired && (!program().isUserMember || !program().isUserManager),
-            }"
-          >
-            <!-- ? "Регистрация до:" + " " + (program.datetimeRegistrationEnds | date: "dd MMMM") -->
-            {{
-              registerDateExpired
-                ? "регистрация завершена"
-                : program().isUserMember
-                  ? "ты уже участвуешь!"
-                  : "Регистрация до " + (program().datetimeRegistrationEnds | date: "dd MMMM")
-            }}
-          </p>
-
-          <div class="card__dates">
-            <p class="text-body-10 card__description" style="padding-left: 25px">
-              {{ program().datetimeStarted | date: "dd.MM.yyyy" }}
-            </p>
-            <p class="text-body-10 card__description">-</p>
-            <p class="text-body-10 card__description">
-              {{ program().datetimeFinished | date: "dd.MM.yyyy" }}
-            </p>
-            <!-- TODO: изменить когда на бэке для программ будет возможность для регионов поле -->
-            <p class="text-body-10 card__description">• для всей России</p>
-          </div>
-        </div>
-      </div>
-    }
-  } @else {
-    @if (program()) {
-      <div appCard [interactive]="true" class="card">
-        <div class="card__photo">
-          <app-avatar [url]="program().imageAddress" [size]="64"></app-avatar>
-        </div>
-
-        <div class="card__info">
-          <h3 class="card__name" [title]="program().name">{{ program().name }}</h3>
-
-          <p
-            class="card__description card__registration"
-            [ngClass]="{
-              'card__registration--ended': registerDateExpired,
-              'card__registration--participating': !registerDateExpired && program().isUserMember,
-              'card__registration--actual':
-                !registerDateExpired && (!program().isUserMember || !program().isUserManager),
-            }"
-          >
-            <!-- ? "Регистрация до:" + " " + (program.datetimeRegistrationEnds | date: "dd MMMM") -->
-            {{
-              registerDateExpired
-                ? "регистрация завершена"
-                : program().isUserMember
-                  ? "ты уже участвуешь!"
-                  : "Регистрация до " + (program().datetimeRegistrationEnds | date: "dd MMMM")
-            }}
-          </p>
-
-          <div class="card__dates">
-            <p class="card__description">
-              {{ program().datetimeStarted | date: "dd.MM.yyyy" }} -
-              {{ program().datetimeFinished | date: "dd.MM.yyyy" }}
-            </p>
-            <!-- TODO: изменить когда на бэке для программ будет возможность для регионов поле -->
-            <p class="card__description card__region">для всей России</p>
-          </div>
-        </div>
-      </div>
-    }
-  }
-}
+  </div>
+</ng-template>

@@ -1,13 +1,24 @@
 <!-- @format -->
 
 <main class="participants" aria-labelledby="program-participants-title">
+  @if (managerProgram(); as program) {
+    <app-program-management-header
+      [programId]="program.id"
+      [name]="program.name"
+      [draft]="program.draft === true"
+      [status]="program.draft ? '' : 'Опубликована'"
+      active="participants"
+    />
+  }
   <header class="participants__header">
-    @if (managerProgramId(); as programId) {
-      <a class="participants__back" [routerLink]="analyticsPath(programId)">К аналитике</a>
-    }
     <h1 #pageTitle id="program-participants-title" class="text-heading-3" tabindex="-1">
       Список участников
     </h1>
+    @if (managerProgram(); as program) {
+      <a [routerLink]="certificatesPath(program.id)" data-program-guide="certificates-entry">
+        Сертификаты
+      </a>
+    }
   </header>
 
   @if (accessError(); as message) {
@@ -16,6 +27,7 @@
     <section class="participants__list" aria-label="Зарегистрированные участники">
       <form
         class="participants__search"
+        data-program-guide="participants-search"
         (submit)="search($event)"
         role="search"
         aria-label="Поиск участников"
@@ -43,6 +55,7 @@
           type="button"
           appButton="secondary"
           aria-label="Выгрузить участников по текущему поиску в Excel"
+          data-program-guide="participants-export"
           [disabled]="exportBusy()"
           (click)="createExport()"
         >
@@ -186,6 +199,9 @@
           </ul>
         } @else {
           <app-state
+            [attr.data-program-guide]="
+              !query().offset && !query().search ? 'participants-empty' : null
+            "
             [title]="
               query().offset > 0
                 ? 'На этой странице больше нет участников.'

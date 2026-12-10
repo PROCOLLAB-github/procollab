@@ -51,7 +51,7 @@ export class ProgramCreateComponent {
   private readonly fb = inject(FormBuilder).nonNullable;
   readonly paths = AppRoutes;
   readonly returnPath = this.getReturnPath();
-  readonly formats = PROGRAM_FORMATS;
+  formats = PROGRAM_FORMATS;
   readonly pending = signal(false);
   readonly loading = signal(true);
   readonly allowed = signal(false);
@@ -72,12 +72,22 @@ export class ProgramCreateComponent {
         "name" in saved &&
         typeof saved.name === "string" &&
         "format" in saved &&
-        PROGRAM_FORMATS.some(f => f.id === saved.format) &&
+        (saved.format === "noncompetitive" || PROGRAM_FORMATS.some(f => f.id === saved.format)) &&
         "idempotencyKey" in saved &&
         typeof saved.idempotencyKey === "string" &&
         /^[a-f0-9-]{36}$/i.test(saved.idempotencyKey)
       ) {
         this.intent = saved as ProgramCreation;
+        if (this.intent.format === "noncompetitive") {
+          this.formats = [
+            ...PROGRAM_FORMATS,
+            {
+              id: "noncompetitive",
+              label: "Без конкурса",
+              description: "Ранее выбранный формат для повторной отправки.",
+            },
+          ];
+        }
         this.form.patchValue(this.intent);
       }
     } catch {

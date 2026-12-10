@@ -11,20 +11,26 @@ import {
   viewChild,
 } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
-import { ActivatedRoute, RouterLink } from "@angular/router";
+import { ActivatedRoute } from "@angular/router";
 import { map } from "rxjs";
-import { AppRoutes } from "@api/paths/app-routes";
+import { ProgramManagementHeaderComponent } from "@ui/pages/program/management/management-header.component";
 import { ProgramDetailMainUIInfoService } from "@api/program/facades/detail/ui/program-detail-main-ui-info.service";
 import { ManagementCertificatesComponent } from "@ui/pages/program/management/certificates/certificates.component";
 import { StateComponent } from "@uilib";
 
 @Component({
   selector: "app-program-certificates-page",
-  imports: [RouterLink, ManagementCertificatesComponent, StateComponent],
+  imports: [ProgramManagementHeaderComponent, ManagementCertificatesComponent, StateComponent],
   template: `
     <main #layout aria-label="Сертификаты">
       @if (program(); as program) {
-        <a [routerLink]="analyticsPath(program.id)">К аналитике программы</a>
+        <app-program-management-header
+          [programId]="program.id"
+          [name]="program.name"
+          [draft]="program.draft === true"
+          [status]="program.draft ? '' : 'Опубликована'"
+          active="participants"
+        />
         <app-management-certificates
           [programId]="program.id"
           [programName]="program.name"
@@ -48,10 +54,6 @@ import { StateComponent } from "@uilib";
       gap: var(--ui-space-md);
       min-width: 0;
       padding: clamp(16px, 3vw, 32px);
-    }
-
-    a {
-      justify-self: start;
     }
   `,
   host: { "(window:beforeunload)": "onBeforeUnload($event)" },
@@ -77,7 +79,6 @@ export class ProgramCertificatesPageComponent {
       !!program && (!program.id || (program.id === this.routeProgramId() && !program.isUserManager))
     );
   });
-  protected readonly analyticsPath = AppRoutes.program.analytics;
   protected readonly confirmDiscard = async () =>
     window.confirm("Выйти без сохранения изменений сертификата?");
 

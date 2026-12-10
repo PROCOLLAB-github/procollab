@@ -38,9 +38,13 @@ describe("ManagedProgramsComponent", () => {
       expect(router.parseUrl(router.url).queryParams).toEqual({ search: "новый", offset: "10" }),
     );
   });
-  it("explains an empty managed list", async () => {
+  it("does not offer creation when the separate permission is absent", async () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl("/managed", ManagedProgramsComponent);
     expect(harness.routeNativeElement?.textContent).toContain("Программы пока не созданы");
+    expect(harness.routeNativeElement?.querySelector(".catalog-toolbar app-button")).toBeNull();
+    expect(
+      harness.routeNativeElement?.querySelector('button[aria-label="Как создать программу?"]'),
+    ).not.toBeNull();
   });
 });

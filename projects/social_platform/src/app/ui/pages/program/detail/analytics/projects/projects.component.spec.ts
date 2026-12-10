@@ -9,6 +9,9 @@ import { AppRoutes } from "@api/paths/app-routes";
 import { ProgramDetailMainUIInfoService } from "@api/program/facades/detail/ui/program-detail-main-ui-info.service";
 import { API_URL, CamelcaseInterceptor } from "@corelib";
 import { Program } from "@domain/program/program.model";
+import { of } from "rxjs";
+import { ApiService } from "@corelib";
+import { ProgramManagementHeaderComponent } from "@ui/pages/program/management/management-header.component";
 import { saveAs } from "file-saver";
 import { PROGRAM_PROVIDERS } from "@infrastructure/di/program/program.providers";
 import { PROJECT_PROGRAM_PROVIDERS } from "@infrastructure/di/project/project-program.providers";
@@ -93,6 +96,8 @@ describe("Список проектов программы", () => {
           },
         ]),
       ],
+    }).overrideComponent(ProgramManagementHeaderComponent, {
+      add: { providers: [{ provide: ApiService, useValue: { get: () => of({ seen: [] }) } }] },
     });
     http = TestBed.inject(HttpTestingController);
     program = TestBed.inject(ProgramDetailMainUIInfoService).program;

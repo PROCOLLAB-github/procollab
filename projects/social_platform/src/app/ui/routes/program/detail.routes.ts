@@ -64,6 +64,7 @@ export const PROGRAM_DETAIL_ROUTES: Routes = [
             c => c.EvaluationManagementComponent,
           ),
         canDeactivate: [component => component.canLeave()],
+        runGuardsAndResolvers: "paramsOrQueryParamsChange",
       },
       {
         path: "analytics/participants",

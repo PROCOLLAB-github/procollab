@@ -1,0 +1,89 @@
+<!-- @format -->
+<a class="program-heading__back" [routerLink]="paths.program.managed()">
+  <i appIcon icon="left-arrow" appSquare="24" aria-hidden="true"></i>
+  Я организую
+</a>
+<header class="program-heading">
+  <div>
+    <h1>
+      <a
+        class="program-heading__name"
+        data-program-guide="program-page"
+        [routerLink]="programPage()"
+        [title]="draft() ? 'Предпросмотр страницы программы' : 'Страница программы'"
+        >{{ name() }}</a
+      >
+    </h1>
+    @if (draft()) {
+      <p class="program-heading__status">Черновик · виден организаторам</p>
+    } @else if (status()) {
+      <p class="program-heading__status program-heading__status--live">{{ status() }}</p>
+    }
+  </div>
+  <button
+    #helpTrigger
+    type="button"
+    appButton="secondary"
+    aria-haspopup="dialog"
+    (click)="openHelp()"
+  >
+    Помощь по программе
+  </button>
+</header>
+<nav class="program-heading__tabs" aria-label="Разделы управления программой">
+  @for (tab of tabs; track tab.key) {
+    <a
+      [routerLink]="tabPath(tab.key)"
+      [queryParams]="tab.key === 'evaluation' ? { tab: 'criteria' } : null"
+      [attr.aria-current]="active() === tab.key ? 'page' : null"
+    >
+      <i appIcon [icon]="tab.icon" appSquare="16" aria-hidden="true"></i>
+      {{ tab.label }}
+    </a>
+  }
+</nav>
+@if (activeStep(); as current) {
+  @if (step(); as activeGuideStep) {
+    @if (target() || (!activeGuideStep.optional && !hasProjectListGuide())) {
+      <app-program-guide-overlay
+        [step]="activeGuideStep"
+        [target]="target()"
+        [index]="current.index"
+        [total]="current.tour.steps.length"
+        [busy]="navigating()"
+        [automatic]="isAutomatic()"
+        (previous)="advance(-1)"
+        (next)="advance()"
+        (closed)="finishTour()"
+      />
+    }
+  }
+}
+<app-modal [open]="helpOpen()" (openChange)="helpOpen.set($event)" labelledBy="program-help">
+  <section class="program-heading__help">
+    <app-dialog-header
+      title="Помощь по программе"
+      titleId="program-help"
+      closeLabel="Закрыть помощь"
+      (closed)="helpOpen.set(false)"
+    />
+    @for (topic of topics(); track topic.title) {
+      <article class="program-heading__topic">
+        <div>
+          <h3>{{ topic.title }}</h3>
+          @if (topic.description) {
+            <p>{{ topic.description }}</p>
+          }
+        </div>
+        <button
+          type="button"
+          appButton="secondary"
+          [attr.aria-label]="'Открыть обучение «' + topic.title + '»'"
+          (click)="startTour(topic)"
+        >
+          Открыть
+        </button>
+      </article>
+    }
+  </section>
+</app-modal>

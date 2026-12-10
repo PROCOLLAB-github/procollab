@@ -28,6 +28,11 @@ import { NavService } from "@api/shared/nav.service";
 import { ProfileInfoService } from "@api/profile/facades/profile-info.service";
 import { AppRoutes } from "@api/paths/app-routes";
 
+export function isProgramsSectionActive(url: string): boolean {
+  const path = url.split(/[?#]/)[0].replace(/;[^/]*/g, "");
+  return /^\/office\/program\/(?:all|create|\d+)(?:\/|$)/.test(path);
+}
+
 /** Мобильная навигация; backend-уведомления остаются в production ProfileControlPanel. */
 @Component({
   selector: "app-nav",
@@ -55,6 +60,7 @@ export class NavComponent implements OnInit, OnDestroy {
     () => this.profile()?.relations?.hasEvaluationAccess,
   );
   mobileMenuOpen = false;
+  protected programMenuOpen = false;
   title = "";
   protected readonly AppRoutes = AppRoutes;
   constructor(
@@ -78,6 +84,10 @@ export class NavComponent implements OnInit, OnDestroy {
       this.cdref.markForCheck();
     });
   }
+  protected programSectionActive(): boolean {
+    return isProgramsSectionActive(this.router.url);
+  }
+
   private routeTitle(url: string): string {
     const path = url.split(/[?#]/)[0];
     if (/^\/office\/profile\/edit(?:\/|$)/.test(path)) return "Редактирование профиля";
@@ -105,6 +115,7 @@ export class NavComponent implements OnInit, OnDestroy {
       return;
     }
     this.menuTrigger = event.currentTarget as HTMLElement;
+    this.programMenuOpen = this.router.url.split(/[?#]/)[0] === AppRoutes.program.managed();
     this.mobileMenuOpen = true;
     this.menuScrollStrategy.enable();
   }

@@ -1,5 +1,6 @@
 /** @format */
 
+import { InteractivityChecker } from "@angular/cdk/a11y";
 import { HttpErrorResponse } from "@angular/common/http";
 import { TestBed } from "@angular/core/testing";
 import { FileService } from "@corelib";
@@ -134,6 +135,39 @@ describe("Материалы программы", () => {
     findButton(editor, "Сохранить материал").click();
     expect(api.update).toHaveBeenNthCalledWith(2, 42, fresh, write);
     expect(api.list).toHaveBeenCalledTimes(3);
+  });
+
+  it("keeps an edited material on cancel or Escape and discards it only after confirmation", async () => {
+    const { api, fixture, host, findButton, dialog, fill } = setup();
+    // jsdom has no layout metrics for the focus trap to read.
+    vi.spyOn(TestBed.inject(InteractivityChecker), "isFocusable").mockReturnValue(true);
+    findButton(host, "Добавить материал").click();
+    const editor = await dialog();
+    const title = editor.querySelector<HTMLInputElement>("#program-material-title")!;
+    fill(title, "Новое расписание");
+    const cancel = findButton(editor, "Отмена");
+    const getConfirm = () =>
+      document.querySelector<HTMLElement>('[aria-labelledby="program-material-discard-title"]');
+    cancel.focus();
+    cancel.click();
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(getConfirm()).toBeTruthy());
+    const confirmation = getConfirm()!;
+    const stay = findButton(confirmation, "Остаться");
+    await vi.waitFor(() => expect(document.activeElement).toBe(stay));
+    stay.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(getConfirm()).toBeNull());
+    expect(title.value).toBe("Новое расписание");
+    expect(document.activeElement).toBe(cancel);
+
+    cancel.click();
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(getConfirm()).toBeTruthy());
+    findButton(getConfirm()!, "Закрыть без сохранения").click();
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
+    expect(api.create).not.toHaveBeenCalled();
   });
 
   it("requires a confirmation to delete, then refreshes the list without the deleted material", async () => {

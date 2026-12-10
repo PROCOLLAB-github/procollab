@@ -14,6 +14,7 @@ import {
 import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, RouterLink } from "@angular/router";
 import { AppRoutes } from "@api/paths/app-routes";
+import { ProgramManagementHeaderComponent } from "@ui/pages/program/management/management-header.component";
 import { ProgramDetailMainUIInfoService } from "@api/program/facades/detail/ui/program-detail-main-ui-info.service";
 import { ExportProgramCaseProjectsUseCase } from "@api/program/use-cases/export-program-case-projects.use-case";
 import { GetProgramCaseProjectsUseCase } from "@api/program/use-cases/get-program-case-projects.use-case";
@@ -81,6 +82,7 @@ interface ProjectsExportRequest {
     ProjectDetachDialogComponent,
     ProjectSubmitDialogComponent,
     RouterLink,
+    ProgramManagementHeaderComponent,
     StateComponent,
   ],
   templateUrl: "./projects.component.html",
@@ -104,10 +106,11 @@ export class ProgramManagementProjectsComponent {
     ),
     { initialValue: null },
   );
-  protected readonly managerProgramId = computed(() => {
+  protected readonly managerProgram = computed(() => {
     const program = this.program();
-    return program?.isUserManager && program.id === this.routeProgramId() ? program.id : null;
+    return program?.isUserManager && program.id === this.routeProgramId() ? program : null;
   });
+  protected readonly managerProgramId = computed(() => this.managerProgram()?.id ?? null);
   protected readonly accessError = computed(() => {
     const program = this.program();
     const id = this.routeProgramId();
@@ -118,7 +121,6 @@ export class ProgramManagementProjectsComponent {
     return null;
   });
 
-  protected readonly analyticsPath = AppRoutes.program.analytics;
   protected readonly projectPath = AppRoutes.projects.detail;
   protected readonly presentationHref = presentationHref;
   protected readonly pageSize = 25;
@@ -206,13 +208,18 @@ export class ProgramManagementProjectsComponent {
     const { offset } = this.query();
     return `${offset + 1}–${offset + page.data.results.length} из ${page.data.count}`;
   });
-  protected readonly emptyMessage = computed(() => {
+  protected readonly emptyState = computed(() => {
     const { offset, search, selection, submission, evaluation } = this.query();
-    if (offset > 0) return "На этой странице больше нет проектов.";
-    if (search || selection.scope !== "all" || submission !== "all" || evaluation !== "all") {
-      return "По выбранным условиям проекты не найдены.";
+    if (offset > 0) {
+      return { title: "На этой странице больше нет проектов.", guide: "projects-page-empty" };
     }
-    return "В программе пока нет проектов.";
+    if (search || selection.scope !== "all" || submission !== "all" || evaluation !== "all") {
+      return {
+        title: "По выбранным условиям проекты не найдены.",
+        guide: "projects-filtered-empty",
+      };
+    }
+    return { title: "В программе пока нет проектов.", guide: "projects-empty" };
   });
 
   constructor() {

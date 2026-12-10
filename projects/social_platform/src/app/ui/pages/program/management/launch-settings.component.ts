@@ -1,11 +1,9 @@
 /** @format */
 
 import {
-  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  ElementRef,
   HostListener,
   inject,
   signal,
@@ -22,24 +20,37 @@ import {
   defer,
   EMPTY,
   finalize,
-  forkJoin,
   map,
   Observable,
-  of,
   switchMap,
 } from "rxjs";
-import { AlertDirective, ButtonDirective, FieldDirective } from "@uilib";
+import { A11yModule } from "@angular/cdk/a11y";
+import { FileService } from "@corelib";
+import {
+  AlertDirective,
+  ButtonDirective,
+  DialogHeaderComponent,
+  FieldDirective,
+  ImageFramingDirective,
+  SectionHeaderComponent,
+} from "@uilib";
+import { ModalComponent } from "@ui/primitives/modal/modal.component";
+import {
+  ProgramImageFrame,
+  ProgramImageFraming,
+  ProgramImageKey,
+} from "@domain/program/program-image-framing.model";
+import { ProgramImageCropComponent } from "./branding-preview/program-image-crop.component";
 import { AppRoutes } from "@api/paths/app-routes";
 import { ProgramLaunchUseCase } from "@api/program/use-cases/program-launch.use-case";
 import {
   ProgramLaunchBasicSettings,
-  ProgramLaunchCases,
   ProgramLaunchDates,
   ProgramLaunchSettings,
 } from "@domain/program/program-launch-settings.model";
 import { evaluationError } from "@utils/evaluation-workspace";
 import { ProgramManagementHeaderComponent } from "./management-header.component";
-import { ManagementProjectFieldsComponent } from "./project-fields.component";
+import { ManagementProjectFormComponent } from "./project-form/project-form.component";
 import { ProgramMaterialsComponent } from "./program-materials.component";
 import { ManagementOrganizersComponent } from "./organizers/organizers.component";
 import { ManagementRegistrationComponent } from "./registration/registration.component";
@@ -48,10 +59,6 @@ const BASIC_FIELDS = [
   { key: "name", label: "Название программы", maxLength: 255 },
   { key: "city", label: "Город", maxLength: 255 },
   { key: "tag", label: "Метка программы", maxLength: 255 },
-  { key: "imageAddress", label: "Ссылка на логотип", type: "url" },
-  { key: "coverImageAddress", label: "Ссылка на обложку", type: "url" },
-  { key: "mobileCoverImageAddress", label: "Ссылка на мобильную обложку", type: "url" },
-  { key: "advertisementImageAddress", label: "Ссылка на изображение для анонса", type: "url" },
   { key: "presentationAddress", label: "Ссылка на положение о программе", type: "url" },
   { key: "landingUrl", label: "Ссылка на сайт программы", type: "url" },
 ] as const satisfies readonly {
@@ -61,10 +68,33 @@ const BASIC_FIELDS = [
   maxLength?: number;
 }[];
 
+const BRAND_ASSETS = [
+  {
+    key: "coverImageAddress",
+    frame: "cover",
+    label: "Обложка программы",
+    dimensions: "1800 × 320 px",
+  },
+  {
+    key: "mobileCoverImageAddress",
+    frame: "mobileCover",
+    label: "Обложка для телефона",
+    dimensions: "960 × 400 px",
+  },
+  { key: "imageAddress", frame: "logo", label: "Аватар программы", dimensions: "512 × 512 px" },
+  {
+    key: "advertisementImageAddress",
+    frame: null,
+    label: "Баннер регистрации",
+    dimensions: "Ширина 1800 px",
+  },
+] as const;
+type BrandAsset = (typeof BRAND_ASSETS)[number];
+
 const DATE_FIELDS = [
   { key: "datetimeStarted", label: "Начало программы" },
   { key: "datetimeRegistrationEnds", label: "Окончание регистрации" },
-  { key: "datetimeProjectSubmissionEnds", label: "Окончание приёма проектов" },
+  { key: "datetimeProjectSubmissionEnds", label: "Окончание приема решений" },
   { key: "datetimeEvaluationEnds", label: "Окончание оценивания" },
   { key: "datetimeFinished", label: "Окончание программы" },
 ] as const satisfies readonly { key: keyof ProgramLaunchDates; label: string }[];
@@ -73,8 +103,7 @@ const SETTINGS_TABS = [
   { id: "basic", label: "Страница" },
   { id: "dates", label: "Сроки" },
   { id: "registration", label: "Регистрация" },
-  { id: "cases", label: "Кейсы" },
-  { id: "project-fields", label: "Дополнительные поля проектов" },
+  { id: "project-form", label: "Заявка проекта" },
   { id: "materials", label: "Материалы" },
   { id: "organizers", label: "Организаторы" },
 ] as const;
@@ -82,7 +111,7 @@ const SETTINGS_TABS = [
 type SettingsTab = (typeof SETTINGS_TABS)[number]["id"];
 
 function settingsTab(value: string | null): SettingsTab {
-  if (value === "project-form") return "cases";
+  if (value === "cases" || value === "project-fields") return "project-form";
   return SETTINGS_TABS.find(tab => tab.id === value)?.id ?? "basic";
 }
 
@@ -102,7 +131,13 @@ function toMoscowInput(value: string | null): string {
     FieldDirective,
     ProgramManagementHeaderComponent,
     ProgramMaterialsComponent,
-    ManagementProjectFieldsComponent,
+    ManagementProjectFormComponent,
+    A11yModule,
+    DialogHeaderComponent,
+    ImageFramingDirective,
+    ModalComponent,
+    ProgramImageCropComponent,
+    SectionHeaderComponent,
     ManagementOrganizersComponent,
     ManagementRegistrationComponent,
   ],
@@ -118,10 +153,20 @@ export class ProgramLaunchSettingsComponent {
   private readonly fb = inject(FormBuilder).nonNullable;
   private readonly materialsEditor = viewChild(ProgramMaterialsComponent);
   private readonly organizersEditor = viewChild(ManagementOrganizersComponent);
-  private readonly projectFieldsEditor = viewChild(ManagementProjectFieldsComponent);
+  private readonly projectFormEditor = viewChild(ManagementProjectFormComponent);
+  private readonly files = inject(FileService);
   readonly registrationEditor = viewChild(ManagementRegistrationComponent);
-  private readonly caseOptions = viewChild<ElementRef<HTMLTextAreaElement>>("caseOptions");
-  private readonly focusCases = signal(false);
+  readonly uploading = signal<BrandAsset["key"] | null>(null);
+  readonly crop = signal<{ source: string; key: ProgramImageKey } | null>(null);
+  readonly cropFrame = signal<ProgramImageFrame>({ x: 50, y: 50, zoom: 1 });
+  readonly cropReady = signal(false);
+  readonly confirmText = signal<string | null>(null);
+  readonly confirmSaveAndMove = signal(false);
+  readonly publicationConfirm = signal(false);
+  readonly projectFormBusy = signal(false);
+  private confirmResolve: ((choice: "stay" | "discard" | "save") => void) | null = null;
+  private confirmTrigger: HTMLElement | null = null;
+  readonly focusCases = signal(false);
   private readonly refresh = new BehaviorSubject(0);
 
   readonly paths = AppRoutes;
@@ -133,14 +178,13 @@ export class ProgramLaunchSettingsComponent {
     maxLength?: number;
   }[] = BASIC_FIELDS;
   readonly dateFields = DATE_FIELDS;
+  readonly brandAssets = BRAND_ASSETS;
   readonly tab = signal<SettingsTab>("basic");
   readonly fromLaunch = signal(false);
   readonly program = signal<ProgramLaunchSettings | null>(null);
-  readonly cases = signal<ProgramLaunchCases | null>(null);
   readonly loading = signal(false);
   readonly saving = signal(false);
   readonly loadError = signal<string | null>(null);
-  readonly casesError = signal<string | null>(null);
   readonly saveError = signal<string | null>(null);
   readonly saved = signal(false);
   readonly confirmReopen = signal(false);
@@ -155,8 +199,7 @@ export class ProgramLaunchSettingsComponent {
     advertisementImageAddress: [""],
     presentationAddress: [""],
     landingUrl: [""],
-    legacyTeamMinSize: [""],
-    legacyTeamMaxSize: [""],
+    imageFraming: this.fb.control<ProgramImageFraming>({}),
   });
   readonly dates = this.fb.group({
     datetimeStarted: [""],
@@ -168,12 +211,9 @@ export class ProgramLaunchSettingsComponent {
   readonly registration = this.fb.group({
     registrationLink: ["", Validators.pattern(/https?:\/\/[^\s]+/i)],
   });
-  readonly caseForm = this.fb.group({ options: [""] });
 
   constructor() {
-    afterRenderEffect(() => {
-      if (this.focusCases()) this.caseOptions()?.nativeElement.focus();
-    });
+    this.destroy.onDestroy(() => this.resolveConfirm("stay"));
     combineLatest([this.route.paramMap, this.route.queryParamMap, this.refresh])
       .pipe(
         switchMap(([params, query]) =>
@@ -182,27 +222,17 @@ export class ProgramLaunchSettingsComponent {
             const tab = settingsTab(query.get("tab"));
             this.tab.set(tab);
             this.fromLaunch.set(query.get("return") === "launch");
-            this.focusCases.set(tab === "cases" && query.get("focus") === "cases");
+            this.focusCases.set(
+              tab === "project-form" &&
+                (query.get("focus") === "cases" || query.get("tab") === "cases"),
+            );
             this.program.set(null);
-            this.cases.set(null);
             this.saved.set(false);
             this.saveError.set(null);
             this.confirmReopen.set(false);
             this.loadError.set(null);
-            this.casesError.set(null);
             this.loading.set(true);
-            return forkJoin({
-              program: this.api.settings(id),
-              cases:
-                tab === "cases"
-                  ? this.api.cases(id).pipe(
-                      catchError(error => {
-                        this.casesError.set(evaluationError(error));
-                        return of(null);
-                      }),
-                    )
-                  : of(null),
-            }).pipe(
+            return this.api.settings(id).pipe(
               catchError(error => {
                 this.loadError.set(evaluationError(error));
                 return EMPTY;
@@ -213,10 +243,7 @@ export class ProgramLaunchSettingsComponent {
         ),
         takeUntilDestroyed(this.destroy),
       )
-      .subscribe(({ program, cases }) => {
-        this.resetSettings(program);
-        if (cases) this.resetCases(cases);
-      });
+      .subscribe(program => this.resetSettings(program));
   }
 
   private resetSettings(program: ProgramLaunchSettings) {
@@ -232,8 +259,7 @@ export class ProgramLaunchSettingsComponent {
       advertisementImageAddress: program.advertisementImageAddress ?? "",
       presentationAddress: program.presentationAddress ?? "",
       landingUrl: program.landingUrl ?? "",
-      legacyTeamMinSize: program.legacyTeamMinSize?.toString() ?? "",
-      legacyTeamMaxSize: program.legacyTeamMaxSize?.toString() ?? "",
+      imageFraming: program.imageFraming ?? {},
     };
     this.basic.reset(basicValues);
     this.dates.reset({
@@ -246,101 +272,92 @@ export class ProgramLaunchSettingsComponent {
     this.registration.reset({ registrationLink: program.registrationLink ?? "" });
   }
 
-  private resetCases(cases: ProgramLaunchCases) {
-    this.cases.set(cases);
-    this.caseForm.reset({ options: cases.options.join("\n") });
-  }
-
-  private dirty(): boolean {
+  protected dirty(): boolean {
     return (
       this.basic.dirty ||
       this.dates.dirty ||
       this.registration.dirty ||
-      this.caseForm.dirty ||
       !!this.materialsEditor()?.hasUnsavedChanges() ||
       !!this.organizersEditor()?.dirty() ||
       !!this.registrationEditor()?.hasUnsavedChanges() ||
-      !!this.projectFieldsEditor()?.hasUnsavedChanges()
+      !!this.projectFormEditor()?.dirty()
     );
   }
 
-  canDeactivate(): boolean {
+  private isBusy(): boolean {
     return (
-      !this.saving() &&
-      !this.materialsEditor()?.busy() &&
-      !this.organizersEditor()?.busy() &&
-      !this.registrationEditor()?.busy() &&
-      !this.projectFieldsEditor()?.busy() &&
-      (!this.dirty() || window.confirm("Есть несохранённые изменения. Выйти без сохранения?"))
+      this.saving() ||
+      !!this.uploading() ||
+      this.projectFormBusy() ||
+      !!this.materialsEditor()?.busy() ||
+      !!this.organizersEditor()?.busy() ||
+      !!this.registrationEditor()?.busy()
     );
   }
 
+  async canDeactivate(): Promise<boolean> {
+    return (
+      !this.isBusy() &&
+      (this.skipDirtyGuard || !this.dirty() || (await this.requestConfirm()) === "discard")
+    );
+  }
+
+  private requestConfirm(
+    message = "При выходе изменения будут потеряны.",
+    saveAndMove = false,
+  ): Promise<"stay" | "discard" | "save"> {
+    if (this.confirmResolve) return Promise.resolve("stay");
+    this.confirmTrigger =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    this.confirmText.set(message);
+    this.confirmSaveAndMove.set(saveAndMove);
+    return new Promise(resolve => (this.confirmResolve = resolve));
+  }
+
+  resolveConfirm(choice: "stay" | "discard" | "save"): void {
+    const resolve = this.confirmResolve;
+    this.confirmResolve = null;
+    this.confirmText.set(null);
+    const trigger = this.confirmTrigger;
+    this.confirmTrigger = null;
+    if (choice === "stay") trigger?.focus();
+    resolve?.(choice);
+  }
   @HostListener("window:beforeunload", ["$event"])
   beforeUnload(event: BeforeUnloadEvent): void {
-    if (
-      this.dirty() ||
-      this.saving() ||
-      this.materialsEditor()?.busy() ||
-      this.organizersEditor()?.busy() ||
-      this.registrationEditor()?.busy() ||
-      this.projectFieldsEditor()?.busy()
-    )
-      event.preventDefault();
+    if (this.dirty() || this.isBusy()) event.preventDefault();
   }
 
   readonly confirmDiscardInvitation = async () =>
-    window.confirm("Закрыть приглашение без отправки?");
+    (await this.requestConfirm("Изменения приглашения не будут отправлены.")) === "discard";
 
-  readonly confirmDiscardRegistrationField = async () =>
-    window.confirm("Закрыть редактор поля без сохранения?");
+  readonly confirmDiscardRegistrationField = async (message?: string) =>
+    (await this.requestConfirm(message)) === "discard";
 
+  readonly confirmDiscardProjectField = async () =>
+    (await this.requestConfirm("Изменения поля будут потеряны.")) === "discard";
   leaveOrganizers(): void {
     const program = this.program();
     this.program.set(null);
-    this.cases.set(null);
     void this.router.navigateByUrl(
       program && !program.draft ? this.paths.program.detail(program.id) : this.paths.program.list(),
       { replaceUrl: true },
     );
   }
 
-  reload(): void {
-    if (this.canDeactivate()) this.refresh.next(this.refresh.value + 1);
+  async reload(): Promise<void> {
+    if (await this.canDeactivate()) this.refresh.next(this.refresh.value + 1);
   }
 
-  save(reopen = false, goToMaterials = false): void {
+  save(reopen = false): void {
     const program = this.program();
-    if (!program || this.saving() || this.registrationEditor()?.busy()) return;
+    if (!program || this.saving() || this.uploading() || this.registrationEditor()?.busy()) return;
 
     const tab = this.tab();
-    if (tab === "materials" || tab === "organizers" || tab === "project-fields") return;
+    if (tab === "materials" || tab === "organizers" || tab === "project-form") return;
     const form =
-      tab === "cases"
-        ? this.caseForm
-        : tab === "registration"
-          ? this.registration
-          : tab === "dates"
-            ? this.dates
-            : this.basic;
+      tab === "registration" ? this.registration : tab === "dates" ? this.dates : this.basic;
     if (!form.dirty) return;
-    if (tab === "basic") {
-      const min = this.basic.controls.legacyTeamMinSize.value.trim();
-      const max = this.basic.controls.legacyTeamMaxSize.value.trim();
-      if (
-        [min, max].some(
-          value =>
-            value &&
-            (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value)) || Number(value) < 1),
-        )
-      ) {
-        this.saveError.set("Укажите целое число участников от 1.");
-        return;
-      }
-      if (min && max && Number(min) > Number(max)) {
-        this.saveError.set("Максимум участников не может быть меньше минимума.");
-        return;
-      }
-    }
     if (form.invalid) {
       form.markAllAsTouched();
       this.saveError.set(
@@ -354,28 +371,12 @@ export class ProgramLaunchSettingsComponent {
     this.saved.set(false);
     this.saveError.set(null);
     this.confirmReopen.set(false);
-    if (tab === "cases") {
-      const cases = this.cases();
-      if (!cases) return;
-      const options = this.caseForm.controls.options.value
-        .split(/\r?\n/)
-        .map(value => value.trim())
-        .filter(Boolean);
-      this.saveRequest(
-        this.api
-          .updateCases(program.id, options, cases.updatedAt)
-          .pipe(map(value => () => this.resetCases(value))),
-        goToMaterials ? () => this.openMaterials() : undefined,
-      );
-      return;
-    }
     const fields = Object.fromEntries(
       Object.entries(form.controls)
         .filter(([, control]) => control.dirty)
         .map(([field, control]) => {
-          const value = control.value.trim();
-          if (field === "legacyTeamMinSize" || field === "legacyTeamMaxSize")
-            return [field, value ? Number(value) : null];
+          if (field === "imageFraming") return [field, control.value];
+          const value = String(control.value).trim();
           if (tab !== "dates") {
             return [
               field,
@@ -396,11 +397,129 @@ export class ProgramLaunchSettingsComponent {
     );
   }
 
-  openMaterials(): void {
-    void this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: { tab: "materials", return: this.fromLaunch() ? "launch" : null },
+  async materialsRequested(event?: MouseEvent): Promise<void> {
+    if (event && (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey)) return;
+    event?.preventDefault();
+    if (this.tab() === "materials" || this.isBusy()) return;
+    if (!this.dirty()) {
+      this.openMaterials();
+      return;
+    }
+    const projectForm = this.projectFormEditor();
+    const registration = this.registrationEditor();
+    const canSave = projectForm?.canSave() || (!!registration && !this.registration.dirty);
+    const choice = await this.requestConfirm("При выходе изменения будут потеряны.", canSave);
+    if (choice === "discard") {
+      this.openMaterials(true);
+    } else if (choice === "save") {
+      if (projectForm && (await projectForm.save())) this.openMaterials();
+      else if (registration) registration.saveDraftAndContinue();
+    }
+  }
+
+  private skipDirtyGuard = false;
+
+  openMaterials(discard = false): void {
+    this.skipDirtyGuard = discard;
+    void this.router
+      .navigate([], {
+        relativeTo: this.route,
+        queryParams: { tab: "materials", return: this.fromLaunch() ? "launch" : null },
+      })
+      .finally(() => (this.skipDirtyGuard = false));
+  }
+
+  updateVersion(updatedAt: string): void {
+    this.program.update(program => program && { ...program, updatedAt });
+  }
+
+  uploadBrandAsset(event: Event, asset: BrandAsset): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file || this.saving() || this.uploading()) return;
+    if (!file.type.startsWith("image/")) {
+      this.saveError.set("Выберите изображение.");
+      return;
+    }
+    this.saveError.set(null);
+    this.uploading.set(asset.key);
+    this.files
+      .uploadFile(file)
+      .pipe(
+        takeUntilDestroyed(this.destroy),
+        finalize(() => this.uploading.set(null)),
+      )
+      .subscribe({
+        next: ({ url }) => {
+          this.basic.controls[asset.key].setValue(url);
+          this.basic.controls[asset.key].markAsDirty();
+          if (asset.frame) {
+            this.setFrame(asset.frame, { x: 50, y: 50, zoom: 1 });
+            this.openCrop(asset);
+          }
+        },
+        error: error => this.saveError.set(evaluationError(error)),
+      });
+  }
+
+  clearBrandAsset(asset: BrandAsset): void {
+    if (this.uploading() || this.saving()) return;
+    this.basic.controls[asset.key].setValue("");
+    this.basic.controls[asset.key].markAsDirty();
+    if (asset.frame) this.setFrame(asset.frame, { x: 50, y: 50, zoom: 1 });
+  }
+
+  openCrop(asset: BrandAsset): void {
+    const source = this.basic.controls[asset.key].value;
+    if (!asset.frame || !source) return;
+    const saved = this.basic.controls.imageFraming.value;
+    this.cropReady.set(false);
+    this.cropFrame.set({ x: 50, y: 50, zoom: 1, ...saved[asset.frame] });
+    this.crop.set({ source, key: asset.frame });
+  }
+
+  private setFrame(key: ProgramImageKey, frame: ProgramImageFrame): void {
+    const control = this.basic.controls.imageFraming;
+    const fallback = { x: 50, y: 50, zoom: 1 };
+    control.setValue({
+      cover: control.value.cover ?? fallback,
+      mobileCover: control.value.mobileCover ?? fallback,
+      logo: control.value.logo ?? fallback,
+      [key]: frame,
     });
+    control.markAsDirty();
+  }
+
+  applyCrop(): void {
+    const crop = this.crop();
+    if (!crop || !this.cropReady()) return;
+    this.setFrame(crop.key, this.cropFrame());
+    this.crop.set(null);
+  }
+
+  async returnToDraft(): Promise<void> {
+    const program = this.program();
+    if (!program || program.draft || this.dirty() || this.isBusy()) return;
+    this.saving.set(true);
+    this.saveError.set(null);
+    this.api
+      .returnToDraft(program.id, program.updatedAt)
+      .pipe(
+        takeUntilDestroyed(this.destroy),
+        finalize(() => this.saving.set(false)),
+      )
+      .subscribe({
+        next: () => {
+          this.saving.set(false);
+          this.publicationConfirm.set(false);
+          void this.router.navigateByUrl(this.paths.program.launch(program.id));
+        },
+        error: error => {
+          this.publicationConfirm.set(false);
+          this.saveError.set(evaluationError(error));
+        },
+      });
   }
 
   private saveRequest(response: Observable<() => void>, onSuccess?: () => void): void {

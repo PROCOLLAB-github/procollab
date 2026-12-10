@@ -2,7 +2,8 @@
 import { TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 import { ActivatedRoute, convertToParamMap, provideRouter } from "@angular/router";
-import { BehaviorSubject, NEVER } from "rxjs";
+import { BehaviorSubject, NEVER, of } from "rxjs";
+import { ApiService } from "@corelib";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ProgramDetailMainUIInfoService } from "@api/program/facades/detail/ui/program-detail-main-ui-info.service";
 import { ProgramCertificatesUseCase } from "@api/program/use-cases/program-certificates.use-case";
@@ -18,6 +19,7 @@ async function setup(role: Partial<Program>) {
     providers: [
       provideRouter([]),
       ProgramDetailMainUIInfoService,
+      { provide: ApiService, useValue: { get: () => of({ seen: [] }) } },
       {
         provide: ActivatedRoute,
         useValue: { parent: { paramMap: routeParams } },
@@ -44,11 +46,18 @@ describe("Program certificates page", () => {
   it("only requests settings for the manager of the program in the URL", async () => {
     const { fixture, settings, routeParams, program } = await setup({ isUserManager: true });
     expect(settings).toHaveBeenCalledExactlyOnceWith(12);
+    const host = fixture.nativeElement as HTMLElement;
+    expect(
+      host
+        .querySelector("app-program-management-header [aria-current='page']")
+        ?.textContent?.trim(),
+    ).toBe("Участники");
 
     routeParams.next(convertToParamMap({ programId: 24 }));
     fixture.detectChanges();
     expect(settings).toHaveBeenCalledTimes(1);
     expect(fixture.debugElement.query(By.directive(ManagementCertificatesComponent))).toBeNull();
+    expect(host.querySelector("app-program-management-header")).toBeNull();
 
     program.set({ ...Program.default(), id: 24, isUserMember: true, isUserExpert: true });
     fixture.detectChanges();

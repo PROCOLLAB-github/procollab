@@ -41,9 +41,7 @@ describe("Предпросмотр анкеты со страницы предп
     await fixture.whenStable();
     await new Promise(resolve => setTimeout(resolve, 0));
     fixture.detectChanges();
-    const modal = document
-      .querySelector("#program-preview-registration-heading")
-      ?.closest("section");
+    const modal = document.querySelector("#launch-preview-title")?.closest("section");
     const input = modal?.querySelector<HTMLInputElement>("app-registration-fields input");
     expect(input?.disabled).toBe(false);
     input!.value = "МГУ";
@@ -111,9 +109,9 @@ describe("Подготовка программы к запуску", () => {
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     expect(host.textContent).toContain("1 из 3 готово");
-    expect(host.querySelector("app-program-management-help button")?.textContent?.trim()).toBe(
-      "Инструкции",
-    );
+    expect(
+      host.querySelector("app-program-management-header header button")?.textContent?.trim(),
+    ).toBe("Помощь по программе");
     expect(host.textContent).toContain("Укажите начало и окончание программы.");
     expect(host.textContent).toContain("Укажите ссылку на регистрацию.");
     const actions = host.querySelectorAll<HTMLAnchorElement>(".launch__check-action a");
@@ -153,9 +151,11 @@ describe("Подготовка программы к запуску", () => {
     };
     readiness.next(blocked);
     fixture.detectChanges();
-    const caseLink = host.querySelector<HTMLAnchorElement>('[aria-label="Добавить кейсы"]')!;
+    const caseLink = host.querySelector<HTMLAnchorElement>(
+      '[aria-label="Добавить кейсы программы"]',
+    )!;
     const queryParams = new URL(caseLink.href).searchParams;
-    expect(queryParams.get("tab")).toBe("cases");
+    expect(queryParams.get("tab")).toBe("project-form");
     expect(queryParams.get("focus")).toBe("cases");
     expect(queryParams.get("return")).toBe("launch");
     expect(host.textContent).toContain(caseCheck.detail);

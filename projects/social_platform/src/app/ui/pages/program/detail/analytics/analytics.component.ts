@@ -30,7 +30,8 @@ import { ButtonComponent, IconComponent } from "@ui/primitives";
 import { TooltipComponent } from "@ui/primitives/tooltip/tooltip.component";
 import { exportRegions, RegionExportKind } from "@utils/export-regions";
 import { programDeadlines } from "@utils/program-deadlines";
-import { ProgramManagementHelpComponent } from "../../management/program-management-help.component";
+import { ProgramDetailMainUIInfoService } from "@api/program/facades/detail/ui/program-detail-main-ui-info.service";
+import { ProgramManagementHeaderComponent } from "@ui/pages/program/management/management-header.component";
 import { AnalyticsDrilldownComponent } from "./drilldown/analytics-drilldown.component";
 import { AnalyticsRegionChartComponent } from "./region-chart/region-chart.component";
 import { AnalyticsActivityChartComponent } from "./activity-chart/activity-chart.component";
@@ -76,7 +77,7 @@ interface AnalyticsCaseRow extends ProgramAnalyticsCaseMetrics {
     IconComponent,
     MatProgressBarModule,
     TooltipComponent,
-    ProgramManagementHelpComponent,
+    ProgramManagementHeaderComponent,
     AnalyticsDrilldownComponent,
     AnalyticsRegionChartComponent,
     AnalyticsActivityChartComponent,
@@ -88,6 +89,7 @@ interface AnalyticsCaseRow extends ProgramAnalyticsCaseMetrics {
 })
 export class ProgramAnalyticsComponent implements OnInit {
   private readonly analytics = inject(ProgramAnalyticsInfoService);
+  private readonly currentProgram = inject(ProgramDetailMainUIInfoService).program;
   private readonly exports = inject(ExportFileInfoService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly zone = inject(NgZone);
@@ -103,10 +105,10 @@ export class ProgramAnalyticsComponent implements OnInit {
 
   protected readonly data = this.analytics.data;
   protected readonly programId = this.analytics.programId;
-  protected readonly settingsPath = AppRoutes.program.management;
-  protected readonly participantsPath = AppRoutes.program.analyticsParticipants;
-  protected readonly projectsPath = AppRoutes.program.analyticsProjects;
-  protected readonly evaluationPath = AppRoutes.program.evaluationManagement;
+  protected readonly managerProgram = computed(() => {
+    const program = this.currentProgram();
+    return program?.isUserManager && program.id === this.programId() ? program : null;
+  });
   protected readonly certificatesPath = AppRoutes.program.analyticsCertificates;
   protected readonly programName = this.analytics.programName;
   protected readonly pending = this.analytics.pending;

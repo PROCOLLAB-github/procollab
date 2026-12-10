@@ -1,6 +1,7 @@
 /** @format */
 
 import { PartnerProgramFields } from "./partner-program-fields.model";
+import { ProgramImageFraming } from "./program-image-framing.model";
 
 export interface ProgramLaunchBasicSettings {
   name: string;
@@ -8,6 +9,7 @@ export interface ProgramLaunchBasicSettings {
   tag: string;
   description: string | null;
   imageAddress: string | null;
+  imageFraming?: ProgramImageFraming | null;
   coverImageAddress: string | null;
   mobileCoverImageAddress?: string | null;
   advertisementImageAddress: string | null;

@@ -1,0 +1,432 @@
+/** @format */
+
+@use "styles/ui-foundation";
+@use "styles/program-management-controls";
+
+.project-form__panel-title {
+  width: 100%;
+  padding-bottom: 16px;
+  color: var(--accent);
+  border-bottom: 1px solid var(--accent);
+}
+
+.project-form__muted {
+  font-size: 12px;
+  color: var(--grey-for-text);
+}
+
+.project-form__basics {
+  margin-block: 12px;
+  dt { font-weight: 700; }
+
+  dd {
+    margin: 4px 0 12px;
+    color: var(--grey-for-text);
+  }
+}
+
+.project-form__team {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+
+  label {
+    display: grid;
+    gap: 6px;
+  }
+}
+
+.project-form__field-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--medium-grey-for-outline);
+
+  strong {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  p { margin: 3px 0 0; }
+}
+
+.project-form__boolean {
+  display: flex;
+  gap: var(--ui-space-xs);
+  align-items: center;
+  min-height: 32px;
+  cursor: pointer;
+
+  .ui-choice {
+    flex: 0 0 auto;
+    margin: 0;
+  }
+}
+
+.project-form__link {
+  color: var(--accent-text);
+  text-underline-offset: 2px;
+}
+
+.project-form__field-actions {
+  justify-content: flex-start;
+  margin-block: 16px 10px;
+}
+
+.project-form__menu {
+  min-width: 164px;
+  padding: 6px;
+  background: var(--light-white);
+  border: 1px solid var(--medium-grey-for-outline);
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgb(38 27 52 / 14%);
+
+  button {
+    display: block;
+    width: 100%;
+    padding: 8px;
+    color: var(--black);
+    text-align: left;
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    border-radius: 4px;
+
+    &:focus-visible,
+    &:hover { background: var(--white); }
+  }
+}
+
+@media (max-width: 999px) {
+  .project-form__menu button {
+    min-height: 44px;
+  }
+}
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.ui-button.ui-button {
+  @include ui-foundation.button;
+  @include program-management-controls.compact-action($mobile-padding: 12px);
+}
+
+.ui-field {
+  @include ui-foundation.control;
+  @include program-management-controls.field-text;
+
+  width: 100%;
+}
+
+.ui-choice {
+  @include ui-foundation.choice;
+}
+
+.project-form {
+  @include program-management-controls.body-copy;
+
+  display: grid;
+  gap: 20px;
+  color: var(--black);
+}
+
+.project-form h2,
+.project-form__dialog h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.project-form h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+.project-form h4 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.project-form p,
+.project-form__dialog p {
+  margin: 6px 0 0;
+  color: var(--grey-for-text);
+  overflow-wrap: anywhere;
+}
+
+.project-form__heading,
+.project-form__section-heading,
+.project-form__row,
+.project-form__footer,
+.project-form__dialog-heading {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.project-form__heading {
+  align-items: flex-start;
+}
+
+.project-form__heading > div,
+.project-form__row > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.project-form__heading > button {
+  flex-shrink: 0;
+}
+
+.project-form__card {
+  padding: 24px;
+  background: var(--light-white);
+  border-radius: 15px;
+}
+
+.project-form__section-heading {
+  margin-bottom: var(--ui-space-sm);
+}
+
+.project-form__row {
+  padding: 12px 0;
+  border-top: 1px solid var(--medium-grey-for-outline);
+}
+
+.project-form__row:last-of-type {
+  margin-bottom: var(--ui-space-md);
+  border-bottom: 1px solid var(--medium-grey-for-outline);
+}
+
+.project-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+.project-form__row > .project-form__actions {
+  flex-shrink: 0;
+}
+
+.project-form__notice {
+  margin-top: var(--ui-space-md);
+}
+
+.project-form__empty {
+  padding: 12px 0 24px;
+}
+
+.project-form__case-editor {
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+  margin: 12px 0 20px;
+  background: var(--light-gray);
+  border-radius: 12px;
+}
+
+.project-form__footer {
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+.project-form__dialog {
+  @include program-management-controls.body-copy;
+
+  display: grid;
+  gap: 20px;
+  width: 600px;
+  max-width: 100%;
+  color: var(--black);
+}
+
+.project-form__dialog--field {
+  gap: 12px;
+  width: var(--ui-dialog-md);
+
+  > app-dialog-header {
+    --ui-dialog-header-margin-bottom: 0;
+  }
+
+  > p {
+    margin: 0;
+  }
+
+  > .project-form__actions {
+    justify-content: flex-end;
+  }
+}
+
+.project-form__dialog > label {
+  display: grid;
+  gap: 8px;
+}
+
+.project-form__dialog .project-form__checkbox {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.project-form__dialog textarea {
+  resize: vertical;
+  border-radius: var(--ui-radius-card);
+}
+
+.project-form__dialog-heading {
+  align-items: flex-start;
+}
+
+.project-form__dialog-heading button {
+  flex-shrink: 0;
+}
+
+.project-form__note {
+  padding: 16px;
+  background: var(--light-gray);
+  border-radius: 12px;
+}
+
+.project-form__options {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.project-form__options legend {
+  margin-bottom: 12px;
+}
+
+.project-form__option {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.project-form__option .ui-field {
+  flex: 1;
+}
+
+.project-form__option button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.project-form__options > .ui-button {
+  justify-self: start;
+}
+
+.project-form__dialog footer {
+  display: grid;
+  gap: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--medium-grey-for-outline);
+}
+
+.project-form__dialog--preview {
+  gap: 14px;
+
+  > app-dialog-header {
+    --ui-dialog-header-margin-bottom: 0;
+  }
+
+  > p,
+  footer p {
+    margin: 0;
+  }
+
+  footer {
+    gap: 8px;
+    padding-top: 12px;
+  }
+}
+
+.project-form__preview-fields {
+  display: grid;
+  gap: 12px;
+}
+
+.project-form__preview-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.project-form .project-form__error,
+.project-form__preview-field .project-form__error {
+  color: var(--red-dark);
+}
+
+.project-form .ui-alert--error,
+.project-form__dialog .ui-alert--error {
+  padding: 16px;
+  color: var(--red-dark);
+  background: var(--red-light);
+  border-radius: 12px;
+}
+
+.project-form .ui-alert--success,
+.project-form__dialog .ui-alert--success {
+  padding: 16px;
+  color: var(--green-dark);
+  background: var(--green-light);
+  border-radius: 12px;
+}
+
+@media (max-width: 650px) {
+  .project-form__heading,
+  .project-form__row {
+    flex-direction: column;
+    gap: 12px;
+    align-items: flex-start;
+  }
+
+  .project-form__row--visibility {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .project-form__boolean {
+    min-height: 44px;
+  }
+
+  .project-form__card {
+    padding: 16px;
+  }
+
+  .project-form__case-editor {
+    padding: 12px;
+  }
+
+  .project-form__footer > .project-form__actions {
+    width: 100%;
+  }
+
+  .project-form__footer .ui-button {
+    width: 100%;
+  }
+
+  .project-form__dialog {
+    width: 100%;
+  }
+
+  .project-form__dialog footer .project-form__actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+.ui-alert.ui-alert.ui-alert { @include program-management-controls.status-notice; }

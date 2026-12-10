@@ -1,16 +1,13 @@
 <!-- @format -->
-<section
-  class="managed program-launch-controls"
-  aria-label="Мои программы"
-  [attr.aria-busy]="loading()"
->
-  <div class="managed__toolbar">
+<section class="managed" aria-label="Мои программы" [attr.aria-busy]="loading()">
+  <app-program-catalog-toolbar>
     <app-search
       [formControl]="search"
       [openable]="false"
-      placeholder="Поиск по названию программы"
+      placeholder="Поиск"
+      ariaLabel="Поиск по названию программы"
     />
-  </div>
+  </app-program-catalog-toolbar>
   @if (loading()) {
     <p role="status">Загружаем программы…</p>
   } @else if (error()) {
@@ -20,26 +17,7 @@
   } @else if (data(); as data) {
     <div class="managed__list">
       @for (program of data.results; track program.id) {
-        <article class="managed__card">
-          <h2>{{ program.name }}</h2>
-          <p>{{ program.draft ? "Черновик" : "Опубликована" }}</p>
-          @if (program.draft) {
-            <a
-              class="ui-button ui-button--secondary"
-              [routerLink]="paths.program.launch(program.id)"
-              >К подготовке</a
-            >
-          } @else {
-            <a
-              class="ui-button ui-button--secondary"
-              [routerLink]="paths.program.management(program.id)"
-              >К настройкам</a
-            >
-            <a class="ui-button ui-button--text" [routerLink]="paths.program.detail(program.id)"
-              >Открыть программу</a
-            >
-          }
-        </article>
+        <app-program-card [program]="program" [management]="true" />
       } @empty {
         <div class="managed__empty">
           @if (search.value) {

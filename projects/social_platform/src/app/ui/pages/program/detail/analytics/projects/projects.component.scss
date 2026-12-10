@@ -27,11 +27,6 @@
     text-underline-offset: 0.2em;
   }
 
-  &__back {
-    display: inline-block;
-    margin-bottom: var(--ui-space-sm);
-  }
-
   &__list {
     display: grid;
     gap: var(--ui-space-md);
@@ -75,8 +70,8 @@
   }
 
   &__rows {
-    margin: 0;
     padding: 0;
+    margin: 0;
     list-style: none;
 
     > li {
@@ -118,8 +113,8 @@
     display: grid;
     gap: var(--ui-space-md);
     justify-items: start;
-    margin-top: var(--ui-space-sm);
     padding: var(--ui-space-md);
+    margin-top: var(--ui-space-sm);
     overflow-wrap: anywhere;
     background: var(--ui-surface-subtle);
     border-radius: var(--ui-radius-control);

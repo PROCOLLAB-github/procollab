@@ -20,3 +20,4 @@
 export * from "./lib/components";
 export * from "./lib/services/desktop-layout.service";
 export * from "./lib/services/theme.service";
+export * from "./lib/components/primitives/image-framing/image-framing.directive";

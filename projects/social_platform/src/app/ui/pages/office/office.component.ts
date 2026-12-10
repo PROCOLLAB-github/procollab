@@ -16,9 +16,9 @@ import { ProgramSidebarCardComponent } from "./program-sidebar-card/program-side
 import { ButtonComponent } from "@ui/primitives";
 import { DeleteConfirmComponent } from "./delete-confirm/delete-confirm.component";
 import { ModalComponent } from "@ui/primitives/modal/modal.component";
-import { NavComponent } from "./nav/nav.component";
+import { isProgramsSectionActive, NavComponent } from "./nav/nav.component";
 import { SnackbarComponent } from "./snackbar/snackbar.component";
-import { ProfileControlPanelComponent, SidebarComponent } from "@uilib";
+import { NavItem, ProfileControlPanelComponent, SidebarComponent } from "@uilib";
 import { OfficeInfoService } from "@api/office/facades/office-info.service";
 import { OfficeUIInfoService } from "@api/office/facades/ui/office-ui-info.service";
 import { AppRoutes } from "@api/paths/app-routes";
@@ -88,7 +88,23 @@ export class OfficeComponent implements OnInit {
   protected readonly programs = this.programShellInfoService.actualPrograms;
 
   protected readonly navItems = computed(() => {
-    const items = this.officeUIInfoService.navItems();
+    const items: NavItem[] = this.officeUIInfoService.navItems().map(item =>
+      item.link === "program"
+        ? {
+            ...item,
+            link: "program/all",
+            isActiveRoute: isProgramsSectionActive,
+            children: [
+              {
+                name: "я организую",
+                link: "program/managed",
+                icon: "settings",
+                iconViewBox: "0 0 13 13",
+              },
+            ],
+          }
+        : item,
+    );
     return this.profile()?.relations?.hasEvaluationAccess
       ? [...items, { name: "Оценивание", icon: "program", link: "evaluation" }]
       : items;

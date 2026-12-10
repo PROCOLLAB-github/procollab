@@ -13,37 +13,12 @@
     </div>
   }
   @if (snapshot(); as data) {
-    @if (data.connection !== undefined) {
-      <section class="registration__card" aria-labelledby="registration-connection-title">
-        <app-section-header
-          title="Подключение внешней формы"
-          titleId="registration-connection-title"
-        />
-        <p>Подключите форму на вашем сайте, чтобы передавать её ответы в PROCOLLAB.</p>
-        @if (data.connection; as connection) {
-          <div [appAlert]="connection.status === 'connected' ? 'success' : 'info'" role="status">
-            <strong>
-              {{
-                connection.status === "connected" ? "Форма подключена" : "Заявка на рассмотрении"
-              }}
-            </strong>
-            <p>Адрес сайта в заявке — {{ connection.websiteUrl }}</p>
-          </div>
-        }
-        <div class="registration__actions">
-          <button
-            appButton="secondary"
-            type="button"
-            [disabled]="controlsLocked()"
-            (click)="openConnection($event)"
-          >
-            {{ data.connection ? "Открыть заявку" : "Запросить подключение" }}
-          </button>
-        </div>
-      </section>
-    }
     <section class="registration__card">
-      <app-section-header title="Способ регистрации" titleId="registration-mode-title" />
+      <app-section-header
+        title="Способ регистрации"
+        titleId="registration-mode-title"
+        data-program-guide="settings-registration"
+      />
       <div class="registration__modes" role="radiogroup" aria-labelledby="registration-mode-title">
         <label class="registration__choice">
           <input
@@ -137,28 +112,88 @@
         }
         <p>Порядок полей можно изменить в редакторе.</p>
       </section>
+    } @else {
+      <section class="registration__card" aria-labelledby="registration-connection-title">
+        <app-section-header
+          title="Внешняя форма регистрации"
+          titleId="registration-connection-title"
+        />
+        @if (data.connection !== undefined) {
+          @if (data.connection; as connection) {
+            @if (connection.status === "connected") {
+              <div appAlert="success" role="status">
+                <strong>Форма подключена</strong>
+                <p>{{ connection.websiteUrl }}</p>
+              </div>
+            } @else {
+              <div appAlert="warning" role="status">
+                <strong>Запрос отправлен администратору</strong>
+                <p>Заявка на рассмотрении. Адрес сайта — {{ connection.websiteUrl }}</p>
+              </div>
+            }
+          } @else {
+            <div appAlert="warning">
+              <strong>Форма ещё не подключена</strong>
+              <p>Чтобы ответы с сайта создавали участников в PROCOLLAB, нужна интеграция.</p>
+            </div>
+          }
+          <button
+            appButton="secondary"
+            type="button"
+            class="registration__request"
+            [disabled]="controlsLocked()"
+            (click)="openConnection($event)"
+          >
+            {{ data.connection ? "Открыть заявку" : "Запросить подключение" }}
+          </button>
+        }
+        <ng-content select="[registrationExternalLink]" />
+      </section>
     }
     <section class="registration__card">
       <app-section-header title="Страница регистрации" />
       @if (data.programDraft) {
-        <p appAlert="info">Регистрация станет доступна после публикации программы.</p>
-      }
-      @if (!data.published) {
-        <p appAlert="info">Черновик анкеты ещё не опубликован.</p>
+        <div appAlert="info">
+          <strong>Регистрация откроется вместе с программой</strong>
+          @if (draft().mode === "native") {
+            <p>Сохраните анкету и проверьте её в предпросмотре.</p>
+          }
+        </div>
+      } @else if (!data.published) {
+        <div appAlert="warning">
+          <strong>Форма ещё не опубликована</strong>
+          @if (draft().mode === "native") {
+            <p>Настройте анкету и проверьте её в предпросмотре.</p>
+          }
+        </div>
+      } @else if (unpublishedChanges()) {
+        <div appAlert="warning">
+          <strong>Есть неопубликованные изменения</strong>
+          <p>Участникам доступна предыдущая версия формы.</p>
+        </div>
       } @else {
+        <div appAlert="success">
+          <strong>Форма опубликована</strong>
+          @if (activeLink()) {
+            <p>Ссылка ведёт на действующую страницу регистрации.</p>
+          }
+        </div>
+      }
+      @if (data.published) {
         <p>
           Опубликована версия {{ data.publishedVersion }} ·
           {{ data.published.mode === "native" ? "через PROCOLLAB" : "через внешний сайт" }}
         </p>
-        @if (unpublishedChanges()) {
-          <p appAlert="warning">Изменения черновика вступят в силу после публикации.</p>
-        }
       }
       @if (activeLink(); as link) {
         <div class="registration__link">
           <input appField aria-label="Действующая ссылка на регистрацию" readonly [value]="link" />
           <button appButton="secondary" type="button" (click)="copy()">Скопировать ссылку</button>
         </div>
+      } @else if (data.programDraft) {
+        <p>Ссылка появится после публикации программы.</p>
+      } @else if (!data.published) {
+        <p>Ссылка появится после публикации формы.</p>
       }
       <div class="registration__actions registration__page-actions">
         <button
@@ -170,14 +205,6 @@
           Сохранить черновик
         </button>
         @if (draft().mode === "native") {
-          <button
-            appButton="secondary"
-            type="button"
-            [disabled]="controlsLocked() || !dirty() || externalLinkDirty()"
-            (click)="save(false, $event, true)"
-          >
-            Сохранить черновик и перейти к материалам
-          </button>
           <button
             appButton="secondary"
             type="button"
@@ -194,7 +221,11 @@
           [appButtonLoading]="busy()"
           (click)="save(true, $event)"
         >
-          {{ draft().mode === "native" ? "Опубликовать анкету" : "Опубликовать внешний способ" }}
+          @if (data.programDraft) {
+            {{ draft().mode === "native" ? "Сохранить анкету" : "Сохранить внешний способ" }}
+          } @else {
+            {{ draft().mode === "native" ? "Опубликовать форму" : "Опубликовать внешний способ" }}
+          }
         </button>
       </div>
     </section>
@@ -218,7 +249,7 @@
               : dialog() === 'confirmArchive'
                 ? 'Архивировать поля с ответами?'
                 : dialog() === 'connection'
-                  ? 'Заявка на подключение внешней формы'
+                  ? 'Подключение внешней формы'
                   : dialog() === 'importPreview'
                     ? 'Проверка списка'
                     : 'Загрузить список'

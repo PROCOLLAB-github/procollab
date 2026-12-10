@@ -21,12 +21,18 @@ app-program-management-participants .participants {
     margin: 0;
   }
 
-  &__back {
-    display: inline-block;
-    margin-bottom: var(--ui-space-sm);
-    color: var(--ui-accent);
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
+  &__header {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ui-space-sm);
+    align-items: center;
+    justify-content: space-between;
+
+    a {
+      color: var(--ui-accent);
+      text-decoration: underline;
+      text-underline-offset: 0.2em;
+    }
   }
 
   &__search {

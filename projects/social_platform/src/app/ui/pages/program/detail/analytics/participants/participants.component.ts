@@ -20,6 +20,7 @@ import {
 import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, RouterLink } from "@angular/router";
 import { AppRoutes } from "@api/paths/app-routes";
+import { ProgramManagementHeaderComponent } from "@ui/pages/program/management/management-header.component";
 import { ProgramDetailMainUIInfoService } from "@api/program/facades/detail/ui/program-detail-main-ui-info.service";
 import {
   ProgramManagementParticipantAnswers,
@@ -58,6 +59,7 @@ const EXPORT_POLL_INTERVAL_MS = 3000;
     PaginationComponent,
     ParticipantRemovalDialogComponent,
     RouterLink,
+    ProgramManagementHeaderComponent,
     StateComponent,
   ],
   templateUrl: "./participants.component.html",
@@ -80,11 +82,12 @@ export class ProgramManagementParticipantsComponent {
     ),
     { initialValue: null },
   );
-  protected readonly managerProgramId = computed(() => {
+  protected readonly managerProgram = computed(() => {
     const program = this.program();
-    return program?.isUserManager && program.id === this.routeProgramId() ? program.id : null;
+    return program?.isUserManager && program.id === this.routeProgramId() ? program : null;
   });
-  protected readonly analyticsPath = AppRoutes.program.analytics;
+  protected readonly managerProgramId = computed(() => this.managerProgram()?.id ?? null);
+  protected readonly certificatesPath = AppRoutes.program.analyticsCertificates;
   protected readonly accessError = computed(() => {
     const program = this.program();
     const id = this.routeProgramId();

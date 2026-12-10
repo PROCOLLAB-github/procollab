@@ -1,8 +1,13 @@
 /** @format */
+
 @use "styles/ui-foundation";
 @use "styles/responsive";
 
 .field {
+  @media screen and (max-width: 999px) {
+    @include ui-foundation.choice;
+  }
+
   position: relative;
   display: flex;
   align-items: center;
@@ -21,24 +26,23 @@
   &__check {
     color: var(--ui-on-primary);
   }
-}
 
-// Адаптив из dev применяется только ниже desktop breakpoint.
-@media screen and (max-width: 999px) {
-  .field {
-    @include ui-foundation.choice;
-
+  @media screen and (max-width: 999px) {
     &:focus-visible {
       outline: 2px solid var(--accent-dark);
       outline-offset: 3px;
     }
+  }
 
+  @media screen and (max-width: 999px) {
     &:disabled {
       cursor: not-allowed;
       opacity: var(--ui-disabled-opacity);
     }
   }
+}
 
+@media screen and (max-width: 999px) {
   @include responsive.apply-mobile {
     :host {
       display: inline-flex;

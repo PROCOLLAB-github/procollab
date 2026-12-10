@@ -9,6 +9,9 @@ import { AppRoutes } from "@api/paths/app-routes";
 import { ProgramDetailMainUIInfoService } from "@api/program/facades/detail/ui/program-detail-main-ui-info.service";
 import { API_URL, CamelcaseInterceptor } from "@corelib";
 import { Program } from "@domain/program/program.model";
+import { of } from "rxjs";
+import { ApiService } from "@corelib";
+import { ProgramManagementHeaderComponent } from "@ui/pages/program/management/management-header.component";
 import { saveAs } from "file-saver";
 import { ProgramManagementParticipantsComponent } from "./participants.component";
 
@@ -52,6 +55,8 @@ describe("Список участников программы", () => {
           },
         ]),
       ],
+    }).overrideComponent(ProgramManagementHeaderComponent, {
+      add: { providers: [{ provide: ApiService, useValue: { get: () => of({ seen: [] }) } }] },
     });
     http = TestBed.inject(HttpTestingController);
     program = TestBed.inject(ProgramDetailMainUIInfoService).program;
@@ -313,9 +318,11 @@ describe("Список участников программы", () => {
     harness.detectChanges();
     expect(harness.routeNativeElement!.textContent).toContain("Мария Котова");
     expect(harness.routeNativeElement!.textContent).toContain("Почта не указана");
-    expect(harness.routeNativeElement!.querySelector("a")?.getAttribute("href")).toBe(
-      AppRoutes.program.analytics(12),
-    );
+    expect(
+      harness
+        .routeNativeElement!.querySelector("app-program-management-header nav a")
+        ?.getAttribute("href"),
+    ).toBe(AppRoutes.program.analytics(12));
 
     button("Далее").click();
     harness.detectChanges();
