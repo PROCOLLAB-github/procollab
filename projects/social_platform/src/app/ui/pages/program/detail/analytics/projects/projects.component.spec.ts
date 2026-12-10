@@ -9,9 +9,13 @@ import { AppRoutes } from "@api/paths/app-routes";
 import { ProgramDetailMainUIInfoService } from "@api/program/facades/detail/ui/program-detail-main-ui-info.service";
 import { API_URL, CamelcaseInterceptor } from "@corelib";
 import { Program } from "@domain/program/program.model";
+import { saveAs } from "file-saver";
 import { PROGRAM_PROVIDERS } from "@infrastructure/di/program/program.providers";
 import { PROJECT_PROGRAM_PROVIDERS } from "@infrastructure/di/project/project-program.providers";
+import { caseExportFilename } from "@utils/program-case-analytics";
 import { ProgramManagementProjectsComponent } from "./projects.component";
+
+vi.mock("file-saver", () => ({ saveAs: vi.fn() }));
 
 describe("Список проектов программы", () => {
   const caseName = "Кейс & А";
@@ -70,6 +74,7 @@ describe("Список проектов программы", () => {
   let harness: RouterTestingHarness;
 
   beforeEach(async () => {
+    vi.mocked(saveAs).mockClear();
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(withInterceptorsFromDi()),
@@ -104,6 +109,7 @@ describe("Список проектов программы", () => {
 
   const host = () => harness.routeNativeElement!;
   const listUrl = (id: number) => `/api/programs/${id}/projects/`;
+  const exportUrl = (id: number) => `/api/programs/${id}/export-projects/`;
   const fieldsUrl = (id: number) => `/api/programs/partner-program-projects/${id}/fields/`;
 
   function setProgram(id: number, isUserManager = true): void {
@@ -116,17 +122,22 @@ describe("Список проектов программы", () => {
     )!;
   }
 
-  function expectProjects(params: Record<string, string> = {}, id = 12) {
+  function expectProjects(params: Record<string, string> = {}, id = 12, limit = "25") {
     const request = http.expectOne(req => req.method === "GET" && req.url === listUrl(id));
     const query = request.request.params;
     expect(Object.fromEntries(query.keys().map(key => [key, query.get(key)]))).toEqual({
       view: "case_analytics",
       case_scope: "all",
       offset: "0",
-      limit: "25",
+      limit,
+      evaluation: "all",
       ...params,
     });
     return request;
+  }
+
+  function expectExport(id = 12) {
+    return http.expectOne(req => req.method === "GET" && req.url === exportUrl(id));
   }
 
   function expectFilters(id = 12) {
@@ -177,7 +188,25 @@ describe("Список проектов программы", () => {
     harness.detectChanges();
 
     changeSelect(1, "submitted");
-    expectProjects({ ...params, submission: "submitted" }).flush(selected);
+    const submittedParams = { ...params, submission: "submitted" };
+    expectProjects(submittedParams).flush({ ...selected, count: 26, next: "/ignore/" });
+    harness.detectChanges();
+
+    expect(host().textContent).toContain("Сдача проекта");
+    expect(host().textContent).toContain("Оценивание");
+    expect(host().textContent).toContain("Не оценено полностью");
+
+    button("Далее").click();
+    harness.detectChanges();
+    const previousPage = expectProjects({ ...submittedParams, offset: "25" });
+
+    changeSelect(2, "evaluated");
+    expect(previousPage.cancelled).toBe(true);
+    expectProjects({ ...submittedParams, evaluation: "evaluated" }).flush(selected);
+    harness.detectChanges();
+
+    changeSelect(2, "not_evaluated");
+    expectProjects({ ...submittedParams, evaluation: "not_evaluated" }).flush(selected);
     harness.detectChanges();
 
     changeSelect(0, "without_case");
@@ -185,6 +214,7 @@ describe("Список проектов программы", () => {
       search: "Умный город",
       case_scope: "without_case",
       submission: "submitted",
+      evaluation: "not_evaluated",
     }).flush({
       ...allProjects,
       count: 0,
@@ -196,7 +226,7 @@ describe("Список проектов программы", () => {
     expect(host().textContent).toContain("По выбранным условиям проекты не найдены.");
   });
 
-  it("скрывает фильтры без кейсов и сдачи решений и показывает пустой список", async () => {
+  it("скрывает конкурсные фильтры в неконкурсной программе и показывает пустой список", async () => {
     setProgram(12);
     await open();
     expectFilters().flush(filters.slice(0, 1));
@@ -209,7 +239,124 @@ describe("Список проектов программы", () => {
     });
     harness.detectChanges();
     expect(host().querySelectorAll("select")).toHaveLength(0);
+    expect(button("Выгрузить Excel").disabled).toBe(false);
     expect(host().textContent).toContain("В программе пока нет проектов.");
+  });
+
+  it("выгружает Excel по активным фильтрам без пагинации и блокирует повторный запуск", async () => {
+    setProgram(12);
+    await open();
+    expectFilters().flush(filters);
+    expectProjects().flush(allProjects);
+    harness.detectChanges();
+
+    search("город");
+    expectProjects({ search: "город" }).flush(allProjects);
+    harness.detectChanges();
+    changeSelect(0, "selected:" + caseName);
+    const selection = { scope: "selected", case_name: caseName };
+    const selected = { ...allProjects, selection, case_metrics: caseMetrics };
+    const selectedParams = { search: "город", case_scope: "selected", case_name: caseName };
+    expectProjects(selectedParams).flush(selected);
+    harness.detectChanges();
+    changeSelect(1, "submitted");
+    const submittedParams = { ...selectedParams, submission: "submitted" };
+    expectProjects(submittedParams).flush(selected);
+    harness.detectChanges();
+    changeSelect(2, "evaluated");
+    const params = { ...submittedParams, evaluation: "evaluated" };
+    expectProjects(params).flush({ ...selected, count: 26, next: "/ignore/" });
+    harness.detectChanges();
+    button("Далее").click();
+    harness.detectChanges();
+    expectProjects({ ...params, offset: "25" }).flush(selected);
+    harness.detectChanges();
+
+    const exportButton = button("Выгрузить Excel");
+    exportButton.click();
+    exportButton.click();
+    harness.detectChanges();
+    expect(button("Готовим Excel…").disabled).toBe(true);
+    expectProjects(params, 12, "1").flush(selected);
+    const file = expectExport();
+    expect(file.request.responseType).toBe("blob");
+    const query = file.request.params;
+    expect(Object.fromEntries(query.keys().map(key => [key, query.get(key)]))).toEqual({
+      ...params,
+      view: "case_analytics",
+    });
+    const blob = new Blob(["xlsx"]);
+    file.flush(blob);
+    harness.detectChanges();
+
+    expect(saveAs).toHaveBeenCalledExactlyOnceWith(
+      blob,
+      caseExportFilename("", { scope: "selected", caseName }),
+    );
+    expect(button("Выгрузить Excel").disabled).toBe(false);
+  });
+
+  it("показывает ошибку выгрузки и разрешает повторить запрос", async () => {
+    setProgram(12);
+    await open();
+    expectFilters().flush([]);
+    expectProjects().flush(allProjects);
+    harness.detectChanges();
+
+    button("Выгрузить Excel").click();
+    harness.detectChanges();
+    expectProjects({}, 12, "1").flush(allProjects);
+    expectExport().flush(new Blob(), { status: 403, statusText: "Forbidden" });
+    harness.detectChanges();
+    expect(host().querySelector('[role="alert"]')?.textContent).toContain(
+      "Не удалось выгрузить Excel. Попробуйте ещё раз.",
+    );
+    expect(saveAs).not.toHaveBeenCalled();
+
+    expect(button("Выгрузить Excel").disabled).toBe(false);
+    button("Выгрузить Excel").click();
+    harness.detectChanges();
+    expect(host().querySelector('[role="alert"]')).toBeNull();
+    expectProjects({}, 12, "1").flush(allProjects);
+    const file = expectExport();
+    expect(file.request.params.get("evaluation")).toBe("all");
+    file.flush(new Blob(["xlsx"]));
+    expect(saveAs).toHaveBeenCalledTimes(1);
+  });
+
+  it("отменяет загрузку файла и сбрасывает фильтр оценивания при смене программы", async () => {
+    setProgram(12);
+    await open();
+    expectFilters().flush([]);
+    expectProjects().flush(allProjects);
+    harness.detectChanges();
+
+    changeSelect(1, "not_evaluated");
+    expectProjects({ evaluation: "not_evaluated" }).flush(allProjects);
+    harness.detectChanges();
+    button("Выгрузить Excel").click();
+    harness.detectChanges();
+    expectProjects({ evaluation: "not_evaluated" }, 12, "1").flush(allProjects);
+    const oldExport = expectExport();
+
+    await open(13);
+    expect(oldExport.cancelled).toBe(true);
+    expect(saveAs).not.toHaveBeenCalled();
+    http.expectNone(listUrl(13));
+
+    setProgram(13);
+    harness.detectChanges();
+    expectFilters(13).flush([]);
+    expectProjects({}, 13).flush({ ...allProjects, submission_applicable: false });
+    harness.detectChanges();
+    expect(host().querySelectorAll("select")).toHaveLength(0);
+    button("Выгрузить Excel").click();
+    harness.detectChanges();
+    expectProjects({}, 13, "1").flush({ ...allProjects, submission_applicable: false });
+    const file = expectExport(13);
+    expect(file.request.params.keys().sort()).toEqual(["case_scope", "evaluation", "view"]);
+    file.flush(new Blob(["xlsx"]));
+    expect(saveAs).toHaveBeenCalledTimes(1);
   });
 
   it("показывает ошибку списка и повторяет запрос без смены фильтров", async () => {
@@ -698,6 +845,7 @@ describe("Список проектов программы", () => {
     setProgram(12, false);
     await open();
     expect(host().textContent).toContain("доступен только организаторам");
+    expect(button("Выгрузить Excel")).toBeUndefined();
     http.expectNone(req => req.url.startsWith("/api/programs/"));
 
     setProgram(12);

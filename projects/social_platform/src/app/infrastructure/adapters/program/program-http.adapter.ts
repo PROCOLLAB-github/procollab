@@ -98,6 +98,7 @@ export class ProgramHttpAdapter {
     if (filters.search?.trim()) params = params.set("search", filters.search.trim());
     if (filters.submission && filters.submission !== "all")
       params = params.set("submission", filters.submission);
+    if (filters.evaluation) params = params.set("evaluation", filters.evaluation);
     if (filters.presentation && filters.presentation !== "all")
       params = params.set("presentation", filters.presentation);
     return selection.scope === "selected" ? params.set("case_name", selection.caseName) : params;
