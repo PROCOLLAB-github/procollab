@@ -9,6 +9,12 @@
 
   @include ui-foundation.button;
   @include program-management-controls.compact-action;
+
+  &.ui-button--primary {
+    --button-color: var(--ui-primary, var(--ui-accent, var(--accent-dark)));
+
+    border-radius: var(--ui-radius-control, var(--rounded-xxl));
+  }
 }
 
 .program-launch-controls .ui-field {
