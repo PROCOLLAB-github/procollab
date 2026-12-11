@@ -125,7 +125,9 @@ export class DetailInfoService {
         break;
 
       case "project":
-        this.router.navigateByUrl(AppRoutes.projects.detail(this.info().id));
+        this.router.navigate([AppRoutes.projects.detail(this.info().id)], {
+          queryParamsHandling: "preserve",
+        });
         break;
 
       case "program":
@@ -187,7 +189,12 @@ export class DetailInfoService {
       const project = this.projectsDetailUIInfoService.project;
       this.info.set(project());
 
-      this.detailProjectInfoService.applySetIsDisabled(this.info()?.partnerProgram?.isSubmitted);
+      const program = project()?.partnerProgram;
+      const isShared = (program?.programLinkCount ?? 0) > 1;
+      const inProgramContext = !!this.route.snapshot?.queryParamMap?.get("programLinkId");
+      this.detailProjectInfoService.applySetIsDisabled(
+        (!isShared || inProgramContext) && (program?.isSubmitted ?? false),
+      );
 
       // isInProject теперь computed — пересчитается сам когда profile() и info() готовы.
     } else if (this.listType() === "program") {

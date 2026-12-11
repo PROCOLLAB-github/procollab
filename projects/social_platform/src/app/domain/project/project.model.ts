@@ -1,5 +1,7 @@
 /** @format */
 
+import type { ProjectSections } from "@domain/program/program-project-form.model";
+
 import {
   PartnerProgramFields,
   PartnerProgramFieldsValues,
@@ -20,6 +22,8 @@ export class PartnerProgramInfo {
   programId!: number;
   isSubmitted!: boolean;
   canSubmit!: boolean;
+  sections?: ProjectSections;
+  programLinkCount?: number;
   programFields!: PartnerProgramFields[];
   programFieldValues!: PartnerProgramFieldsValues[];
 }

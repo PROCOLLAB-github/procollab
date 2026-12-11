@@ -63,30 +63,91 @@
               </app-section-header>
               @for (field of basicFields; track field.key) {
                 <label
-                  >{{ field.label }}
+                  >{{ field.label }}{{ field.required ? " *" : "" }}
                   <input
                     appField
                     [formControlName]="field.key"
-                    [type]="field.type ?? 'text'"
-                    [attr.maxlength]="field.maxLength ?? null"
+                    [attr.aria-required]="field.required || null"
+                    [attr.maxlength]="field.maxLength"
                   />
                 </label>
               }
               <label
                 >Описание
-                <textarea appField formControlName="description" rows="6"></textarea>
+                <textarea appField formControlName="description" rows="7"></textarea>
               </label>
             </fieldset>
+            @for (asset of brandAssets; track asset.key) {
+              @let source = basic.controls[asset.key].value;
+              <div class="settings__asset">
+                <strong>{{ asset.label }}</strong>
+                <div>
+                  <p>{{ asset.dimensions }}</p>
+                  <p class="settings__muted">{{ asset.hint }}</p>
+                </div>
+                @if (source) {
+                  <div class="settings__actions">
+                    <img
+                      [src]="source"
+                      [class.settings__asset-avatar]="asset.frame === 'logo'"
+                      [appImageFraming]="
+                        asset.frame ? basic.controls.imageFraming.value[asset.frame] : undefined
+                      "
+                      [alt]="asset.label"
+                    />
+                    <button
+                      appButton="icon"
+                      type="button"
+                      [attr.aria-label]="'Изменить изображение: ' + asset.label"
+                      [disabled]="saving() || !!uploading()"
+                      (click)="openCrop(asset)"
+                    >
+                      <i appIcon icon="edit-pen" appSquare="16" aria-hidden="true"></i>
+                    </button>
+                  </div>
+                } @else {
+                  <div
+                    class="settings__dropzone"
+                    [class.settings__dropzone--active]="dropTarget() === asset.key"
+                    (dragover)="dragBrandAsset($event, asset)"
+                    (dragleave)="leaveBrandAsset(asset)"
+                    (drop)="dropBrandAsset($event, asset)"
+                  >
+                    <div>
+                      <p class="settings__dropzone-title">Перетащите изображение сюда</p>
+                      <p class="settings__muted">{{ imageFormats }}</p>
+                    </div>
+                    <input
+                      #file
+                      type="file"
+                      [accept]="imageFileTypes"
+                      hidden
+                      (change)="selectBrandAsset($event, asset)"
+                    />
+                    <button
+                      appButton="secondary"
+                      type="button"
+                      [disabled]="saving() || !!uploading()"
+                      (click)="file.click()"
+                    >
+                      Выбрать файл
+                    </button>
+                    @if (assetError()?.key === asset.key) {
+                      <p appAlert="error" role="alert">{{ assetError()?.text }}</p>
+                    }
+                  </div>
+                }
+              </div>
+            }
             <section class="settings__branding" aria-labelledby="program-branding-title">
               <app-section-header title="Оформление программы" titleId="program-branding-title" />
               <div class="settings__previews">
                 @for (device of ["Компьютер", "Телефон"]; track device) {
                   @let mobile = device === "Телефон";
-                  @let source =
-                    (mobile && basic.controls.mobileCoverImageAddress.value) ||
-                    basic.controls.coverImageAddress.value;
+                  @let mobileCover = mobile && basic.controls.mobileCoverImageAddress.value;
+                  @let source = mobileCover || basic.controls.coverImageAddress.value;
                   <article>
-                    <h3>{{ device }}</h3>
+                    <h4>{{ device }}</h4>
                     <div
                       class="settings__brand-sample"
                       [class.settings__brand-sample--mobile]="mobile"
@@ -96,89 +157,80 @@
                           class="settings__brand-cover"
                           [src]="source"
                           [appImageFraming]="
-                            mobile
+                            mobileCover
                               ? basic.controls.imageFraming.value.mobileCover
                               : basic.controls.imageFraming.value.cover
                           "
                           alt=""
                         />
+                      } @else {
+                        <div class="settings__brand-cover"></div>
                       }
-                      @if (basic.controls.imageAddress.value) {
-                        <div class="settings__brand-logo">
+                      <span class="settings__brand-logo">
+                        @if (basic.controls.imageAddress.value; as logo) {
                           <img
-                            [src]="basic.controls.imageAddress.value"
+                            [src]="logo"
                             [appImageFraming]="basic.controls.imageFraming.value.logo"
                             alt=""
                           />
-                        </div>
-                      }
+                        } @else {
+                          <i appIcon icon="program" appSquare="22" aria-hidden="true"></i>
+                        }
+                      </span>
                       <p>{{ basic.controls.name.value }}</p>
                     </div>
                   </article>
                 }
               </div>
-              @for (asset of brandAssets; track asset.key) {
-                @let source = basic.controls[asset.key].value;
-                <div class="settings__asset">
-                  <div>
-                    <strong>{{ asset.label }}</strong>
-                    <p>{{ asset.dimensions }}</p>
-                  </div>
-                  <div class="settings__actions">
-                    <input
-                      type="file"
-                      accept="image/*"
-                      hidden
-                      #file
-                      (change)="uploadBrandAsset($event, asset)"
-                    />
-                    <button
-                      appButton="secondary"
-                      type="button"
-                      [disabled]="saving() || !!uploading()"
-                      (click)="file.click()"
-                    >
-                      {{ source ? "Заменить файл" : "Выбрать файл" }}
-                    </button>
-                    @if (source && asset.frame) {
-                      <button
-                        appButton="secondary"
-                        type="button"
-                        [disabled]="saving() || !!uploading()"
-                        (click)="openCrop(asset)"
-                      >
-                        Кадрировать
-                      </button>
-                    }
-                    @if (source) {
-                      <button
-                        appButton="text"
-                        type="button"
-                        [disabled]="saving() || !!uploading()"
-                        (click)="clearBrandAsset(asset)"
-                      >
-                        Удалить изображение
-                      </button>
-                    }
-                    @if (uploading() === asset.key) {
-                      <p role="status">Загружаем изображение…</p>
-                    }
-                  </div>
-                </div>
-              }
             </section>
+            <fieldset class="settings__links" [disabled]="saving() || !!uploading()">
+              <label>
+                Презентация или положение
+                <input appField type="url" formControlName="presentationAddress" />
+              </label>
+              <label>
+                Адрес лендинга
+                <input appField type="url" formControlName="landingUrl" maxlength="200" />
+                <small class="settings__muted"
+                  >Откроется по кнопке «Подробнее» на странице программы.</small
+                >
+              </label>
+            </fieldset>
           </form>
         }
         @case ("dates") {
           <form id="program-dates" [formGroup]="dates" (ngSubmit)="save()">
             <fieldset [disabled]="saving() || confirmReopen()" data-program-guide="settings-dates">
-              <app-section-header title="Календарь программы" />
-              <p>Укажите даты и время по Москве (UTC+3).</p>
+              <app-section-header title="Календарь программы" [alignTitleBaseline]="true">
+                <span sectionHeaderTitleAction class="settings__muted">UTC+3</span>
+              </app-section-header>
               @for (field of dateFields; track field.key) {
-                <label
-                  >{{ field.label
-                  }}<input appField [formControlName]="field.key" type="datetime-local"
-                /></label>
+                @let error = dateError(field.key);
+                <div class="settings__date-field">
+                  <div class="settings__field-caption">
+                    <label [for]="field.key">{{ field.label }}</label>
+                    @if (program.isCompetitive && field.key === "datetimeProjectSubmissionEnds") {
+                      <app-tooltip
+                        text="Если оставить поле пустым, прием решений закончится в дату и время окончания регистрации."
+                        [isVisible]="submissionHintVisible()"
+                        [useOverlay]="true"
+                        (show)="submissionHintVisible.set(true)"
+                        (hide)="submissionHintVisible.set(false)"
+                      />
+                    }
+                  </div>
+                  <input
+                    appField
+                    [id]="field.key"
+                    [formControlName]="field.key"
+                    type="datetime-local"
+                    [attr.aria-invalid]="error ? 'true' : null"
+                    [attr.aria-describedby]="error ? field.key + '-error' : null"
+                  />
+                </div>
+                @if (error) {
+                  <p appAlert="error" role="alert" [id]="field.key + '-error'">{{ error }}</p>
+                }
               }
             </fieldset>
           </form>
@@ -218,7 +270,6 @@
         }
         @case ("organizers") {
           <app-management-organizers
-            data-program-guide="settings-organizers"
             [programId]="program.id"
             [confirmDiscard]="confirmDiscardInvitation"
             (accessRemoved)="leaveOrganizers()"
@@ -270,6 +321,14 @@
             [appButtonLoading]="saving()"
           >
             Сохранить изменения
+          </button>
+          <button
+            appButton="secondary"
+            type="button"
+            [disabled]="saving() || !!uploading()"
+            (click)="cancelSettings()"
+          >
+            Отменить
           </button>
         }
         @if (fromLaunch()) {
@@ -351,28 +410,93 @@
 <app-modal
   [open]="crop() !== null"
   labelledBy="program-crop-title"
-  (openChange)="!$event && crop.set(null)"
+  (openChange)="!$event && closeCrop()"
 >
-  <section class="settings__dialog settings__dialog--crop">
-    <app-dialog-header
-      title="Кадрировать изображение"
-      titleId="program-crop-title"
-      (closed)="crop.set(null)"
-    />
-    @if (crop(); as image) {
+  @if (crop(); as image) {
+    <section
+      class="settings__dialog settings__dialog--crop"
+      [class.settings__dialog--crop-compact]="
+        image.asset.frame === 'logo' || image.asset.frame === 'mobileCover'
+      "
+      [attr.aria-busy]="!!uploading()"
+    >
+      <app-dialog-header
+        [title]="image.asset.label"
+        titleId="program-crop-title"
+        [closeDisabled]="!!uploading()"
+        (closed)="closeCrop()"
+      />
       <app-program-image-crop
         [source]="image.source"
-        [kind]="image.key"
+        [kind]="image.asset.frame"
         [frame]="cropFrame()"
+        [disabled]="!!uploading()"
         (frameChanged)="cropFrame.set($event)"
         (ready)="cropReady.set($event)"
       />
-    }
-    <div class="settings__actions">
-      <button appButton="secondary" type="button" (click)="crop.set(null)">Отмена</button>
-      <button appButton="primary" type="button" [disabled]="!cropReady()" (click)="applyCrop()">
-        Применить кадрирование
-      </button>
-    </div>
-  </section>
+      @if (brandError(); as error) {
+        <p appAlert="error" role="alert">{{ error }}</p>
+      }
+      <div
+        class="settings__dropzone settings__dropzone--replacement"
+        [class.settings__dropzone--active]="dropTarget() === image.asset.key"
+        (dragover)="dragBrandAsset($event, image.asset)"
+        (dragleave)="leaveBrandAsset(image.asset)"
+        (drop)="dropBrandAsset($event, image.asset)"
+      >
+        <div>
+          <p class="settings__dropzone-title">Перетащите сюда другое изображение</p>
+          <p class="settings__muted">{{ imageFormats }}</p>
+        </div>
+        <input
+          #file
+          type="file"
+          [accept]="imageFileTypes"
+          hidden
+          (change)="selectBrandAsset($event, image.asset)"
+        />
+        <button
+          appButton="secondary"
+          type="button"
+          [disabled]="saving() || !!uploading()"
+          (click)="file.click()"
+        >
+          Заменить файл
+        </button>
+      </div>
+      <div class="settings__image-footer">
+        <div>
+          @if (!image.file && basic.controls[image.asset.key].value) {
+            <button
+              appButton="text"
+              type="button"
+              [disabled]="!!uploading()"
+              (click)="saveBrandAsset(true)"
+            >
+              Убрать
+            </button>
+          }
+        </div>
+        <div class="settings__actions">
+          <button
+            appButton="secondary"
+            type="button"
+            [disabled]="!!uploading()"
+            (click)="closeCrop()"
+          >
+            Отмена
+          </button>
+          <button
+            appButton="primary"
+            type="button"
+            [appButtonLoading]="!!uploading()"
+            [disabled]="!cropReady() || !!uploading()"
+            (click)="saveBrandAsset()"
+          >
+            Сохранить
+          </button>
+        </div>
+      </div>
+    </section>
+  }
 </app-modal>

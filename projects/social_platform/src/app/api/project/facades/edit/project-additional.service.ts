@@ -1,11 +1,25 @@
 /** @format */
 
-import { computed, DestroyRef, inject, Injectable, signal } from "@angular/core";
-import { FormBuilder, FormControl, FormGroup, Validators } from "@angular/forms";
+import { computed, DestroyRef, inject, Injectable, Injector, signal } from "@angular/core";
+import { FormBuilder, FormGroup } from "@angular/forms";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { defer, map, Observable, of, Subject, Subscription, switchMap, takeUntil, tap } from "rxjs";
+import {
+  defer,
+  finalize,
+  map,
+  Observable,
+  of,
+  Subject,
+  Subscription,
+  switchMap,
+  takeUntil,
+  tap,
+} from "rxjs";
+import { FileService } from "@corelib";
+import { programFieldControl, programFieldHref } from "@utils/program-field-controls";
 import { LoggerService } from "@core/lib/services/logger/logger.service";
 import {
+  parseProgramLinkId,
   ProgramLinkField,
   ProgramLinkFields,
   ProgramLinkFieldsError,
@@ -22,18 +36,11 @@ import {
   programLinkFieldsErrorMessage,
 } from "../../program-link-fields-error";
 
-/** Parse positive integer IDs only, never a project/program ID in place of a relation. */
-function linkId(value: unknown): number | null {
-  if (typeof value !== "string" && typeof value !== "number") return null;
-  if (!/^[1-9]\d*$/.test(String(value))) return null;
-  const id = Number(value);
-  return Number.isSafeInteger(id) ? id : null;
-}
-
 /** Owns the canonical relation context, stable form and cancellable fields lifecycle. */
 @Injectable()
 export class ProjectAdditionalService {
   private readonly fb = inject(FormBuilder);
+  private readonly injector = inject(Injector);
   private readonly getFields = inject(GetProgramLinkFieldsUseCase);
   private readonly updateFields = inject(UpdateProgramLinkFieldsUseCase);
   private readonly submitProject = inject(SubmitCompetitiveProjectUseCase);
@@ -58,6 +65,7 @@ export class ProjectAdditionalService {
       ? state.data
       : null;
   });
+  readonly sections = computed(() => this.activeSnapshot()?.sections);
   readonly isCompetitive = computed(() => this.activeSnapshot()?.isCompetitive === true);
   readonly submissionOpen = computed(() => this.activeSnapshot()?.submissionOpen === true);
   readonly submissionDeadline = computed(() => this.activeSnapshot()?.submissionDeadline ?? null);
@@ -66,6 +74,8 @@ export class ProjectAdditionalService {
   readonly pending = computed(() => this.fieldsState().status === "loading");
   readonly loadFailed = computed(() => this.fieldsState().status === "failure");
   readonly saveError = signal<string | null>(null);
+  readonly uploadError = signal<string | null>(null);
+  readonly uploading = signal<string | null>(null);
   readonly caseError = signal<string | null>(null);
   readonly isSend$ = signal<AsyncState<void>>(initial());
   readonly errorAssignProjectToProgramModalMessage = signal<{ non_field_errors: string[] } | null>(
@@ -88,7 +98,7 @@ export class ProjectAdditionalService {
 
   /** Query ID wins over the legacy single-link fallback. Changes cancel old work immediately. */
   setContext(projectId: number | null, routeLink: unknown, fallbackLink?: number): void {
-    const activeLink = linkId(routeLink) ?? linkId(fallbackLink);
+    const activeLink = parseProgramLinkId(routeLink) ?? parseProgramLinkId(fallbackLink);
     const key = JSON.stringify([projectId, activeLink, activeLink === null ? routeLink : null]);
     if (key === this.contextKey) return;
     this.contextKey = key;
@@ -115,6 +125,7 @@ export class ProjectAdditionalService {
 
   private clearForm(): void {
     this.formChanges.next();
+    this.uploadError.set(null);
     for (const name of Object.keys(this.additionalForm.controls)) {
       this.additionalForm.removeControl(name, { emitEvent: false });
     }
@@ -168,24 +179,12 @@ export class ProjectAdditionalService {
     this.submitted.set(snapshot.submitted);
     for (const field of snapshot.fields) {
       const isCase = field.name === PROGRAM_CASE_FIELD_NAME;
-      let value = edits && field.name in edits ? edits[field.name] : field.value;
-      if (field.fieldType === "checkbox" || field.fieldType === "radio") {
-        value =
-          value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
-      } else value ??= "";
+      let value = (edits && field.name in edits ? edits[field.name] : field.value) ?? "";
       if (isCase && !snapshot.submitted && value !== "" && !field.options.includes(String(value))) {
         value = "";
         this.caseError.set("Выбранный кейс больше недоступен. Выберите актуальный кейс.");
       }
-      const validators = field.isRequired || isCase ? [Validators.required] : [];
-      if (isCase)
-        validators.push(control => {
-          if (typeof control.value !== "string" || !control.value.trim()) return { required: true };
-          return field.options.includes(control.value) ? null : { caseUnavailable: true };
-        });
-      if (field.fieldType === "text") validators.push(Validators.maxLength(500));
-      if (field.fieldType === "textarea") validators.push(Validators.maxLength(300));
-      const control = new FormControl(value, validators);
+      const control = programFieldControl(field, value);
       this.additionalForm.addControl(field.name, control, { emitEvent: false });
       if (isCase)
         control.valueChanges
@@ -201,7 +200,7 @@ export class ProjectAdditionalService {
 
   toggleAdditionalFormValues(fieldType: string, fieldName: string): void {
     if (this.submitted()) return;
-    if (fieldType === "checkbox" || fieldType === "radio") {
+    if (fieldType === "checkbox") {
       const control = this.additionalForm.get(fieldName);
       control?.setValue(!control.value);
     }
@@ -209,6 +208,52 @@ export class ProjectAdditionalService {
 
   setBooleanValue(fieldName: string, value: boolean): void {
     if (!this.submitted()) this.additionalForm.get(fieldName)?.setValue(value);
+  }
+
+  uploadFieldFile(fieldName: string, file: File): void {
+    const control = this.additionalForm.get(fieldName);
+    if (
+      !control ||
+      control.disabled ||
+      this.uploading() ||
+      !this.activeSnapshot() ||
+      this.isSend$().status === "loading" ||
+      !this.partnerProgramFields().some(
+        field => field.name === fieldName && field.fieldType === "file",
+      )
+    )
+      return;
+
+    this.uploadError.set(null);
+    this.uploading.set(fieldName);
+    this.injector
+      .get(FileService)
+      .uploadFile(file)
+      .pipe(
+        takeUntil(this.formChanges),
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.uploading.set(null)),
+      )
+      .subscribe({
+        next: result => {
+          if (!programFieldHref(result.url)) {
+            this.uploadError.set("Сервер не вернул ссылку на файл. Повторите загрузку.");
+            return;
+          }
+          control.setValue(result.url);
+          control.markAsDirty();
+        },
+        error: () => this.uploadError.set("Не удалось загрузить файл. Выберите его ещё раз."),
+      });
+  }
+
+  clearFieldFile(fieldName: string): void {
+    const control = this.additionalForm.get(fieldName);
+    if (!control || control.disabled || this.uploading() || this.isSend$().status === "loading")
+      return;
+    this.uploadError.set(null);
+    control.setValue("");
+    control.markAsDirty();
   }
 
   validateRequiredFields(): boolean {
@@ -220,7 +265,15 @@ export class ProjectAdditionalService {
   /** Empty case is omitted from partial draft PUT; generic serialization stays unchanged. */
   private valuesForSave(): ProjectNewAdditionalProgramFields[] {
     return this.partnerProgramFields().flatMap(field => {
-      const value = this.additionalForm.get(field.name)?.value;
+      const control = this.additionalForm.get(field.name);
+      const value = control?.value;
+      if (control?.hasError("choiceUnavailable") && value === field.value) return [];
+      if (field.fieldType === "url") {
+        const address = String(value ?? "").trim();
+        if (address && !programFieldHref(address)) return [];
+        return [ProjectNewAdditionalProgramFields.fromField(field, address)];
+      }
+      if (field.fieldType === "file" && value && !programFieldHref(value)) return [];
       if (field.name === PROGRAM_CASE_FIELD_NAME && (value == null || String(value).trim() === ""))
         return [];
       return [ProjectNewAdditionalProgramFields.fromField(field, String(value))];
@@ -243,6 +296,21 @@ export class ProjectAdditionalService {
         this.saveError.set(programLinkFieldsErrorMessage(error));
         this.isSend$.set(failure(blocked));
         return of(fail(error));
+      }
+      if (this.uploading()) {
+        this.saveError.set("Дождитесь загрузки файла перед сохранением.");
+        return of(fail<ProgramLinkFieldsError>({ kind: "context" }));
+      }
+      const invalidUrl = this.partnerProgramFields().some(field => {
+        if (field.fieldType !== "url") return false;
+        const control = this.additionalForm.get(field.name);
+        if (!control?.hasError("url") || control.value === field.value) return false;
+        control.markAsTouched();
+        return true;
+      });
+      if (invalidUrl) {
+        this.saveError.set("Введите корректную ссылку, начинающуюся с http:// или https://.");
+        return of(fail<ProgramLinkFieldsError>({ kind: "unknown" }));
       }
       if (submit && this.validateRequiredFields()) {
         return of(

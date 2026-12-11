@@ -18,6 +18,7 @@ export interface ManagementFormField extends PartnerProgramFields {
   editableType: boolean;
   isVisible?: boolean;
   standard?: boolean;
+  canDelete?: boolean;
 }
 export interface ManagementProjectForm {
   updatedAt: string;

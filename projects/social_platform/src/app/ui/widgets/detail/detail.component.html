@@ -491,6 +491,7 @@
 
               <app-button
                 [routerLink]="AppRoutes.projects.team(info().id)"
+                queryParamsHandling="preserve"
                 [appearance]="isTeamPage() ? 'inline' : 'outline'"
                 size="medium"
                 customTypographyClass="text-body-12"
@@ -509,6 +510,7 @@
                           : AppRoutes.projects.edit(info().id)
                       "
                       [queryParams]="isEditDisable() ? {} : { editingStep: 'main' }"
+                      queryParamsHandling="merge"
                     >
                       <app-button
                         appearance="outline"
@@ -603,9 +605,10 @@
                     </div>
                   </app-modal>
                 }
-              } @else {
+              } @else if (info().partnerProgram?.sections?.vacancies !== false) {
                 <app-button
                   [routerLink]="AppRoutes.projects.vacancies(info().id)"
+                  queryParamsHandling="preserve"
                   [appearance]="isVacanciesPage() ? 'inline' : 'outline'"
                   size="medium"
                   customTypographyClass="text-body-12"
@@ -1317,6 +1320,7 @@
 
               <app-button
                 [routerLink]="AppRoutes.projects.team(info().id)"
+                queryParamsHandling="preserve"
                 [appearance]="isTeamPage() ? 'inline' : 'outline'"
                 size="medium"
                 customTypographyClass="text-body-12"
@@ -1335,6 +1339,7 @@
                           : AppRoutes.projects.edit(info().id)
                       "
                       [queryParams]="isEditDisable() ? {} : { editingStep: 'main' }"
+                      queryParamsHandling="merge"
                     >
                       <app-button
                         appearance="outline"
@@ -1429,9 +1434,10 @@
                     </div>
                   </app-modal>
                 }
-              } @else {
+              } @else if (info().partnerProgram?.sections?.vacancies !== false) {
                 <app-button
                   [routerLink]="AppRoutes.projects.vacancies(info().id)"
+                  queryParamsHandling="preserve"
                   [appearance]="isVacanciesPage() ? 'inline' : 'outline'"
                   size="medium"
                   customTypographyClass="text-body-12"

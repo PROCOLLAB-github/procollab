@@ -88,8 +88,44 @@ export class ProjectsEditInfoService {
   private readonly deleteProjectUseCase = inject(DeleteProjectUseCase);
   private readonly updateFormUseCase = inject(UpdateFormUseCase);
 
-  // Текущий шаг редактирования
+  private readonly explicitLink = signal(false);
+  readonly sections = computed(
+    () =>
+      this.projectAdditionalService.sections() ??
+      (this.explicitLink() ? undefined : this.invitationProject()?.partnerProgram?.sections),
+  );
+  private readonly sharedProject = computed(
+    () => (this.invitationProject()?.partnerProgram?.programLinkCount ?? 0) > 1,
+  );
+  readonly projectLinkQuery = computed(() => {
+    const programLinkId = this.explicitLink() ? this.activeProgramLinkId() : null;
+    return programLinkId ? { programLinkId } : {};
+  });
+  readonly programFieldsInMain = computed(
+    () =>
+      this.sections()?.programData === false &&
+      (this.projectAdditionalService.partnerProgramFields().length > 0 ||
+        this.projectAdditionalService.pending() ||
+        this.projectAdditionalService.loadFailed()),
+  );
+  readonly additionalUploading = this.projectAdditionalService.uploading;
   readonly editingStep = this.projectStepService.currentStep;
+
+  isStepVisible(step: EditStep): boolean {
+    const sections = this.sections();
+    switch (step) {
+      case "contacts":
+        return sections?.partners !== false;
+      case "achievements":
+        return sections?.achievements !== false;
+      case "vacancies":
+        return sections?.vacancies !== false;
+      case "additional":
+        return (this.explicitLink() || !this.sharedProject()) && sections?.programData !== false;
+      default:
+        return true;
+    }
+  }
 
   // Получаем сигналы из сервиса
   readonly achievements = this.projectFormService.achievements;
@@ -279,10 +315,11 @@ export class ProjectsEditInfoService {
     const payload = { ...rawPayload };
     // Редактирование проверенной связи не является командой привязки/отвязки.
     // Сохраняем control и отдельный сценарий привязки, не изменяя исходные данные формы.
-    if (this.activeProgramLinkId()) delete payload.partnerProgramId;
+    if (this.activeProgramLinkId() || this.sharedProject()) delete payload.partnerProgramId;
     const projectId = Number(this.route.snapshot.paramMap.get("projectId"));
 
-    if (this.projectVacancyUIService.isDirty()) {
+    if (!this.isStepVisible("achievements")) delete payload.achievements;
+    if (this.isStepVisible("vacancies") && this.projectVacancyUIService.isDirty()) {
       this.projectVacancyService.submitVacancy(projectId);
     }
 
@@ -297,8 +334,10 @@ export class ProjectsEditInfoService {
 
           return this.saveOrEditGoals(projectId);
         }),
-        switchMap(() => this.savePartners(projectId)),
-        switchMap(() => this.saveOrEditResources(projectId)),
+        switchMap(() => (this.isStepVisible("contacts") ? this.savePartners(projectId) : of(null))),
+        switchMap(() =>
+          this.isStepVisible("contacts") ? this.saveOrEditResources(projectId) : of(null),
+        ),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
@@ -402,10 +441,13 @@ export class ProjectsEditInfoService {
         if (this.profileId() !== id) this.projectTeamUIService.applyCloseInviteModal();
         this.profileId.set(id);
         this.invitationProject.set(matches ? project : null);
+        this.explicitLink.set(!!query["programLinkId"]);
         this.projectAdditionalService.setContext(
           matches ? id : null,
           query["programLinkId"],
-          project?.partnerProgram?.programLinkId,
+          this.explicitLink() || this.sharedProject()
+            ? undefined
+            : project?.partnerProgram?.programLinkId,
         );
         this.isProjectAssignToProgram.set(this.projectAdditionalService.hasProgramLink());
       });
@@ -453,12 +495,16 @@ export class ProjectsEditInfoService {
 
   /** Проверка до запросов и повторно после асинхронного сохранения полей программы. */
   private validateProjectForms(isDraft: boolean): boolean {
+    const ignoreAchievements = !this.isStepVisible("achievements") && this.achievements.enabled;
+    if (ignoreAchievements) this.achievements.disable({ emitEvent: false });
     const projectValid = this.validationService.getFormValidation(this.projectForm);
+    if (ignoreAchievements) this.achievements.enable({ emitEvent: false });
     const additionalValid =
       isDraft ||
       this.projectAdditionalService.submitted() ||
       this.validationService.getFormValidation(this.additionalForm);
-    const vacancyInvalid = this.projectVacancyUIService.applyValidateForm();
+    const vacancyInvalid =
+      this.isStepVisible("vacancies") && this.projectVacancyUIService.applyValidateForm();
     if (projectValid && additionalValid && !vacancyInvalid) return true;
 
     this.projectForm.markAllAsTouched();
@@ -469,9 +515,11 @@ export class ProjectsEditInfoService {
     this.snackBarService.error("Проверьте обязательные поля и исправьте ошибки перед сохранением.");
     this.projectStepService.setStepFromRoute(
       !additionalValid
-        ? "additional"
+        ? this.isStepVisible("additional")
+          ? "additional"
+          : "main"
         : !projectValid
-          ? this.achievements.invalid
+          ? this.isStepVisible("achievements") && this.achievements.invalid
             ? "achievements"
             : "main"
           : "vacancies",
@@ -541,7 +589,13 @@ export class ProjectsEditInfoService {
     this.snackBarService.success("данные успешно сохранены");
     this.submitMode.set(null);
     this.projFormIsSubmitting$.set(success(undefined));
-    this.router.navigateByUrl(AppRoutes.projects.detail(projectId));
+    const queryParams = this.projectLinkQuery();
+    const detailRoute = AppRoutes.projects.detail(projectId);
+    this.router.navigateByUrl(
+      queryParams.programLinkId
+        ? this.router.createUrlTree([detailRoute], { queryParams })
+        : detailRoute,
+    );
   }
 
   private handleProjectSubmitError(error?: unknown): void {
@@ -559,8 +613,11 @@ export class ProjectsEditInfoService {
   }
 
   private additionalContextReady(): boolean {
+    if (this.additionalUploading()) return false;
     if (!this.projectAdditionalService.hasProgramLink() || this.activeProgramLinkId()) return true;
-    this.projectStepService.setStepFromRoute("additional");
+    this.projectStepService.setStepFromRoute(
+      this.isStepVisible("additional") ? "additional" : "main",
+    );
     this.projFormIsSubmitting$.set(failure("additional_fields_unavailable"));
     return false;
   }
@@ -602,7 +659,9 @@ export class ProjectsEditInfoService {
           if (result.error.kind === "submission_closed") {
             this.projectsEditUIInfoService.applyOpenSendDescisionLateModal();
           }
-          this.projectStepService.setStepFromRoute("additional");
+          this.projectStepService.setStepFromRoute(
+            this.isStepVisible("additional") ? "additional" : "main",
+          );
           return;
         }
         fieldsSaved = true;

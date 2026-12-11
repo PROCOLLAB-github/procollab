@@ -54,7 +54,7 @@
           <button
             type="button"
             appButton="secondary"
-            [attr.aria-disabled]="read() || saving()"
+            [disabled]="read() || saving()"
             (click)="markRead()"
           >
             {{

@@ -23,7 +23,7 @@
         </ul>
       </div>
     }
-    @if (project()!.resources.length) {
+    @if (project()!.partnerProgram?.sections?.partners !== false && project()!.resources.length) {
       <div class="lists project__section">
         <div class="lists__section">
           <h3 class="text-body-12 lists__title">в поиске</h3>
@@ -64,7 +64,9 @@
         }
       </div>
     }
-    @if (project()!.achievements.length) {
+    @if (
+      project()!.partnerProgram?.sections?.achievements !== false && project()!.achievements.length
+    ) {
       <div class="lists project__section">
         <div class="lists__section">
           <h3 class="text-body-12 lists__title">достижения</h3>

@@ -46,6 +46,7 @@ describe("Program release settings", () => {
     const transport = {
       get: vi.fn((path: string) => of(path.endsWith("project-form/") ? projectForm : { seen: [] })),
     };
+    const files = { uploadFile: vi.fn(() => of({ url: "https://event.example/new.png" })) };
     const materials = { list: vi.fn(() => of([])) };
     const registration = {
       settings: vi.fn(() =>
@@ -85,7 +86,7 @@ describe("Program release settings", () => {
         { provide: ApiService, useValue: transport },
         { provide: ProjectFormService, useValue: { projectForm: vi.fn(() => of(projectForm)) } },
         { provide: ProgramManagementMaterialsService, useValue: materials },
-        { provide: FileService, useValue: {} },
+        { provide: FileService, useValue: files },
         { provide: ProgramLaunchUseCase, useValue: api },
         { provide: ProgramOrganizersUseCase, useValue: organizers },
         {
@@ -106,6 +107,7 @@ describe("Program release settings", () => {
       fixture,
       component: fixture.componentInstance,
       api,
+      files,
       materials,
       organizers,
       registration,
@@ -177,6 +179,59 @@ describe("Program release settings", () => {
       expectedUpdatedAt: "program-version",
       datetimeFinished: "2030-07-04T17:30:00.000Z",
     });
+  });
+
+  it("uploads a staged image only on explicit save and keeps edits to other fields", async () => {
+    const { component, fixture, api, files } = setup("basic");
+    const input = fixture.nativeElement.querySelector("input[type=file]") as HTMLInputElement;
+    const file = new File(["image"], "banner.png", { type: "image/png" });
+    Object.defineProperty(input, "files", { configurable: true, value: [file] });
+    const objectUrl = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:program-cover");
+    const releaseUrl = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    try {
+      input.dispatchEvent(new Event("change"));
+      expect(objectUrl).toHaveBeenCalledWith(file);
+      expect(files.uploadFile).not.toHaveBeenCalled();
+      expect(api.updateSettings).not.toHaveBeenCalled();
+      component.closeCrop();
+      expect(releaseUrl).toHaveBeenCalledWith("blob:program-cover");
+      expect(component.crop()).toBeNull();
+
+      input.dispatchEvent(new Event("change"));
+      component.cropReady.set(true);
+      component.cropFrame.set({ x: 70, y: 30, zoom: 2 });
+      component.basic.controls.name.setValue("Несохранённое название");
+      component.basic.controls.name.markAsDirty();
+      api.updateSettings
+        .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 409 })))
+        .mockReturnValueOnce(
+          of({
+            ...program,
+            updatedAt: "next-version",
+            coverImageAddress: "https://event.example/new.png",
+            imageFraming: { cover: { x: 70, y: 30, zoom: 2 } },
+          }),
+        );
+      await component.saveBrandAsset();
+      expect(component.brandError()).toBeTruthy();
+      expect(component.crop()?.source).toBe("blob:program-cover");
+      await component.saveBrandAsset();
+      expect(files.uploadFile).toHaveBeenCalledExactlyOnceWith(file);
+      expect(api.updateSettings).toHaveBeenLastCalledWith(8, "basic", {
+        expectedUpdatedAt: "program-version",
+        coverImageAddress: "https://event.example/new.png",
+        imageFraming: { cover: { x: 70, y: 30, zoom: 2 } },
+      });
+      expect(component.basic.controls.name.value).toBe("Несохранённое название");
+      expect(component.basic.controls.name.dirty).toBe(true);
+      expect(component.basic.controls.coverImageAddress.value).toBe(
+        "https://event.example/new.png",
+      );
+      expect(component.crop()).toBeNull();
+    } finally {
+      objectUrl.mockRestore();
+      releaseUrl.mockRestore();
+    }
   });
 
   it("rejects other registration protocols and keeps the editor contents after a conflicted save", () => {

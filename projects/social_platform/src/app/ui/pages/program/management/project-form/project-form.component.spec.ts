@@ -155,6 +155,55 @@ describe("Organizer cases and common fields", () => {
       },
     ]);
   });
+  it("shows links and files in the Dev template and keeps hidden fields with answers", async () => {
+    const { fixture, component, pending } = await setup();
+    const data: ManagementProjectForm = {
+      ...initial(),
+      sections: { partners: false, achievements: false, vacancies: false, programData: true },
+      supportedTypes: ["text", "textarea", "select", "checkbox", "file", "url"],
+      fields: [
+        {
+          id: 11,
+          name: "prototype",
+          label: "Ссылка на прототип",
+          fieldType: "url",
+          isRequired: false,
+          isVisible: true,
+          canDelete: false,
+          helpText: "",
+          options: [],
+          answersCount: 1,
+          editableType: true,
+        },
+      ],
+    };
+    pending.next(data);
+    await fixture.whenStable();
+    expect(component.fieldTypes()).toEqual(["text", "textarea", "select", "file", "url"]);
+    component.deleteField(component.fields()[0]);
+    expect(component.fields()).toHaveLength(1);
+    component.openPreview();
+    const link = component.previewForm.controls["prototype"];
+    expect(link.hasError("required")).toBe(true);
+    link.setValue("ftp://event.example");
+    component.previewSubmit();
+    expect(link.hasError("url")).toBe(true);
+    component.previewOpen.set(false);
+    component.toggleFieldVisibility(component.fields()[0]);
+    component.toggleSection("partners");
+    component.openPreview();
+    expect(component.previewForm.get("prototype")).toBeNull();
+    api.saveProjectForm.mockReturnValue(of(data));
+    expect(await component.save()).toBe(true);
+    expect(api.saveProjectForm).toHaveBeenCalledWith(
+      8,
+      expect.objectContaining({
+        sections: { ...data.sections, partners: true },
+        fields: [expect.objectContaining({ id: 11, isVisible: false, isRequired: false })],
+      }),
+    );
+  });
+
   it("keeps the minimum and maximum in the form when the range is reversed", async () => {
     const { fixture, component, pending } = await setup();
     pending.next({

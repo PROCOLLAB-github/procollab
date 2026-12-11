@@ -119,14 +119,14 @@
                   <button type="button" cdkMenuItem (cdkMenuItemTriggered)="editField(field)">
                     Изменить
                   </button>
-                  @if (!field.standard && !field.answersCount) {
+                  @if (canDelete(field)) {
                     <button type="button" cdkMenuItem (cdkMenuItemTriggered)="deleteField(field)">
                       Удалить поле
                     </button>
                   }
                   @if (
                     field.isVisible !== undefined &&
-                    (field.standard || field.answersCount || field.isVisible === false)
+                    (!canDelete(field) || field.isVisible === false)
                   ) {
                     <button
                       type="button"
@@ -314,10 +314,10 @@
     /></label>
     <label for="field-type"
       >Тип поля<select appField id="field-type" formControlName="fieldType">
-        @for (type of snapshot()?.supportedTypes; track type) {
+        @for (type of fieldTypes(); track type) {
           <option [value]="type">{{ typeLabels[type] }}</option>
         }
-        @if (!snapshot()?.supportedTypes?.includes(editor.controls.fieldType.value)) {
+        @if (!fieldTypes().includes(editor.controls.fieldType.value)) {
           <option [value]="editor.controls.fieldType.value">
             {{ typeLabels[editor.controls.fieldType.value] }}
           </option>
@@ -450,16 +450,42 @@
                     }
                   </select>
                 }
-                @case ("file") {
+                @case ("url") {
                   <input
-                    type="file"
+                    appField
+                    type="url"
+                    placeholder="https://"
                     [id]="id"
-                    #previewFile
+                    [formControl]="control"
                     [attr.aria-invalid]="invalid ? 'true' : null"
                     [attr.aria-describedby]="hint"
-                    (change)="control.setValue(previewFile.files?.item(0)?.name || '')"
-                    (blur)="control.markAsTouched()"
                   />
+                }
+                @case ("file") {
+                  <div class="project-form__actions">
+                    @if (control.value) {
+                      <span>{{ control.value }}</span>
+                      <button type="button" appButton="text" (click)="control.setValue('')">
+                        Убрать файл
+                      </button>
+                    }
+                    <input
+                      type="file"
+                      #previewFile
+                      hidden
+                      (change)="choosePreviewFile(previewFile, control)"
+                    />
+                    <button
+                      type="button"
+                      appButton="secondary"
+                      [id]="id"
+                      [attr.aria-invalid]="invalid ? 'true' : null"
+                      [attr.aria-describedby]="hint"
+                      (click)="previewFile.click()"
+                    >
+                      {{ control.value ? "Заменить файл" : "Выбрать файл" }}
+                    </button>
+                  </div>
                 }
                 @default {
                   <input

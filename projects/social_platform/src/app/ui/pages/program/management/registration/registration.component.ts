@@ -280,7 +280,9 @@ export class ManagementRegistrationComponent {
           this.dialog.set(null);
           queueMicrotask(() => this.trigger?.focus());
           this.snackbar.success(
-            connection.status === "connected" ? "Форма подключена." : "Заявка отправлена.",
+            connection.status === "connected"
+              ? "Форма подключена."
+              : "Запрос отправлен администратору.",
           );
         },
         error: error => this.dialogError.set(evaluationError(error)),
@@ -400,12 +402,15 @@ export class ManagementRegistrationComponent {
         next: data => {
           this.apply(data);
           if (publish) this.confirmedFieldIds.clear();
+          const native = draft.mode === "native";
+          const savedDraft = native ? "Анкета сохранена и проверена." : "Внешний способ сохранён.";
+          const published = native ? "Форма опубликована." : "Внешний способ опубликован.";
           this.snackbar.success(
-            publish && data.programDraft
-              ? "Настройки регистрации сохранены. Регистрация откроется вместе с программой."
-              : publish
-                ? "Настройки регистрации опубликованы."
-                : "Черновик сохранён.",
+            !publish
+              ? "Черновик сохранён."
+              : data.programDraft
+                ? `${savedDraft} Регистрация откроется вместе с программой.`
+                : `${published} Ссылку можно отправлять участникам.`,
           );
           this.busy.set(false);
           if (goToMaterials) this.materials.emit();

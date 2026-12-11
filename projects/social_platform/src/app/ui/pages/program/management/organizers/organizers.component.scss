@@ -41,20 +41,6 @@
   color: var(--grey-for-text);
 }
 
-.organizers__heading {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  align-items: center;
-  justify-content: space-between;
-  min-width: 0;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--accent);
-}
-
-.organizers__heading > button {
-  flex-shrink: 0;
-}
 
 .organizers__filters {
   display: grid;
@@ -152,6 +138,8 @@
 }
 
 .organizers__dialog {
+  --ui-dialog-header-margin-bottom: 0;
+
   width: 100%;
   max-width: 512px;
 }

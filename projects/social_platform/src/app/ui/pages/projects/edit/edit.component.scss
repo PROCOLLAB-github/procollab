@@ -60,6 +60,11 @@
     }
   }
 
+  &__inner--program-fields {
+    flex-direction: column;
+    gap: 24px;
+  }
+
   &__inner > fieldset:not(:last-child) {
     margin-bottom: 20px;
   }

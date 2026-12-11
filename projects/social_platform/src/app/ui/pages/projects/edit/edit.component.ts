@@ -9,6 +9,8 @@ import {
   AfterViewInit,
   ChangeDetectionStrategy,
   Component,
+  computed,
+  effect,
   inject,
   OnDestroy,
   OnInit,
@@ -145,8 +147,24 @@ export class ProjectEditComponent implements OnInit, AfterViewInit, OnDestroy {
   protected readonly projFormIsSubmittingAsDraft =
     this.projectsEditInfoService.projFormIsSubmittingAsDraft;
 
-  protected readonly navProjectItems = navProjectItems;
+  protected readonly navProjectItems = computed(() =>
+    navProjectItems.filter(item => this.projectsEditInfoService.isStepVisible(item.step)),
+  );
+  protected readonly programFieldsInMain = this.projectsEditInfoService.programFieldsInMain;
+  protected readonly additionalTabVisible = computed(() =>
+    this.projectsEditInfoService.isStepVisible("additional"),
+  );
+  protected readonly additionalUploading = this.projectsEditInfoService.additionalUploading;
+  protected readonly projectLinkQuery = this.projectsEditInfoService.projectLinkQuery;
   protected readonly errorMessage = ErrorMessage;
+
+  constructor() {
+    effect(() => {
+      if (!this.projectsEditInfoService.isStepVisible(this.editingStep())) {
+        this.projectStepService.setStepFromRoute("main");
+      }
+    });
+  }
 
   ngOnInit(): void {
     this.projectsEditInfoService.initializationEditInfo();

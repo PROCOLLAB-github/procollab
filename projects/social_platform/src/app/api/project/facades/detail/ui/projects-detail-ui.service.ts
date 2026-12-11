@@ -8,7 +8,9 @@ import { Project } from "@domain/project/project.model";
 @Injectable({ providedIn: "root" })
 export class ProjectsDetailUIInfoService {
   readonly collaborators = computed(() => this.project()?.collaborators);
-  readonly vacancies = computed(() => this.project()?.vacancies);
+  readonly vacancies = computed(() =>
+    this.project()?.partnerProgram?.sections?.vacancies === false ? [] : this.project()?.vacancies,
+  );
   readonly leaderId = computed(() => this.project()?.leader);
   readonly projectId = computed(() => this.project()?.id);
   readonly goals = computed(() => this.project()?.goals);

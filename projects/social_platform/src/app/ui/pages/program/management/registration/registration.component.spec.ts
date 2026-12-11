@@ -262,6 +262,22 @@ describe("Редактор анкеты регистрации", () => {
     expect(component.activeLink()).toBe("https://event.test/register");
     expect(fixture.nativeElement.textContent).not.toContain("Запросить подключение");
   });
+  it("показывает подключённую ссылку, которую подтвердил администратор", () => {
+    const externalUrl = "https://event.test/approved-form";
+    const { fixture } = setup(false, {
+      ...snapshot,
+      draft: { ...snapshot.draft, mode: "external" },
+      externalStatus: "connected",
+      externalUrl,
+      connection: { ...pendingConnection, status: "connected" },
+    });
+    const status = fixture.nativeElement.querySelector(
+      'section[aria-labelledby="registration-connection-title"] [role="status"]',
+    ) as HTMLElement;
+    expect(status.textContent).toContain("Форма подключена");
+    expect(status.textContent).toContain(externalUrl);
+    expect(status.textContent).not.toContain(pendingConnection.websiteUrl);
+  });
   it("отдельно сохраняет черновик и публикует анкету черновой программы", () => {
     const { component, api, fixture } = setup(false, { ...snapshot, programDraft: true });
     const element = fixture.nativeElement as HTMLElement;

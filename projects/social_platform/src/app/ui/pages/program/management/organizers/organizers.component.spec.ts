@@ -68,10 +68,10 @@ function setup() {
 describe("Организаторы программы", () => {
   it("показывает счетчик и приглашение в общем заголовке, а диапазон — в пагинации", () => {
     const { fixture, component } = setup();
-    const title = fixture.nativeElement.querySelector(".organizers__heading h2") as HTMLElement;
+    const title = fixture.nativeElement.querySelector("#organizers-heading") as HTMLElement;
     expect(title.textContent).toContain("Организаторы · 2");
     const invite = fixture.nativeElement.querySelector(
-      ".organizers__heading button",
+      ".organizers__card button[sectionHeaderAction]",
     ) as HTMLButtonElement;
     expect(invite.textContent?.trim()).toBe("Пригласить");
     expect(fixture.nativeElement.textContent).not.toContain("Приглашений:");

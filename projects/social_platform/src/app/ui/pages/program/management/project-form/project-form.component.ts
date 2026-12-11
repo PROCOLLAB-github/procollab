@@ -48,7 +48,7 @@ import {
 import { PartnerProgramFields } from "@domain/program/partner-program-fields.model";
 import { ModalComponent } from "@ui/primitives/modal/modal.component";
 import { ProjectFormService } from "./project-form.service";
-import { PROGRAM_FIELD_TYPE_LABELS, previewFieldControl } from "./project-form-preview";
+import { PROGRAM_FIELD_TYPE_LABELS, programFieldControl } from "@utils/program-field-controls";
 import { SnackbarService } from "@domain/shared/snackbar.service";
 
 @Component({
@@ -131,6 +131,19 @@ export class ManagementProjectFormComponent {
     options: this.fb.array<FormControl<string>>([]),
   });
   readonly typeLabels = PROGRAM_FIELD_TYPE_LABELS;
+  readonly fieldTypes = computed(() => {
+    const snapshot = this.snapshot();
+    if (!snapshot) return [];
+    if (!snapshot.sections) return snapshot.supportedTypes;
+    const types: PartnerProgramFields["fieldType"][] = [
+      "text",
+      "textarea",
+      "select",
+      "file",
+      "url",
+    ];
+    return types.filter(type => snapshot.supportedTypes.includes(type));
+  });
   readonly previewOpen = signal(false);
   readonly previewFields = signal<PartnerProgramFields[]>([]);
   readonly previewForm = new FormRecord<FormControl>({});
@@ -148,7 +161,8 @@ export class ManagementProjectFormComponent {
   readonly canSave = computed(
     () =>
       !!this.snapshot() &&
-      this.dirty() &&
+      (this.dirty() ||
+        this.fields().some(field => !field.isRequired && this.requiredInForm(field))) &&
       !this.loading() &&
       !this.saving() &&
       !this.conflict() &&
@@ -181,7 +195,10 @@ export class ManagementProjectFormComponent {
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.editorDirty.set(this.editor.dirty));
   }
-  private writeBody(source?: ManagementProjectForm): ManagementProjectFormWrite {
+  private writeBody(
+    source?: ManagementProjectForm,
+    applyRequired = false,
+  ): ManagementProjectFormWrite {
     const snapshot = source ?? this.snapshot();
     return {
       expectedUpdatedAt: snapshot?.updatedAt ?? "",
@@ -194,7 +211,7 @@ export class ManagementProjectFormComponent {
         id: f.id > 0 ? f.id : null,
         label: f.label,
         fieldType: f.fieldType,
-        isRequired: f.isRequired,
+        isRequired: applyRequired ? this.requiredInForm(f) : f.isRequired,
         ...(f.isVisible === undefined ? {} : { isVisible: f.isVisible }),
         helpText: f.helpText,
         options: f.options,
@@ -334,7 +351,7 @@ export class ManagementProjectFormComponent {
     if (!editing) return;
     const data = this.editor.getRawValue();
     const changesType = editing === "new" || data.fieldType !== editing.fieldType;
-    if (changesType && !this.snapshot()?.supportedTypes.includes(data.fieldType)) {
+    if (changesType && !this.fieldTypes().includes(data.fieldType)) {
       this.editorError.set("Выберите доступный тип поля.");
       return;
     }
@@ -371,6 +388,7 @@ export class ManagementProjectFormComponent {
             answersCount: 0,
             editableType: true,
             isRequired: true,
+            ...(this.snapshot()?.sections ? { isVisible: true } : {}),
           }
         : editing),
       ...data,
@@ -384,8 +402,21 @@ export class ManagementProjectFormComponent {
     this.editing.set(null);
     this.editorDirty.set(false);
   }
+  canDelete(field: ManagementFormField): boolean {
+    return field.canDelete ?? (!field.answersCount && !field.standard);
+  }
+  private requiredInForm(field: ManagementFormField): boolean {
+    return (
+      field.isRequired ||
+      (!!this.snapshot()?.sections &&
+        (field.editableType ||
+          (field.standard === true && this.fieldTypes().includes(field.fieldType))) &&
+        field.isVisible !== false &&
+        (this.sections().programData || field.name === "project_description"))
+    );
+  }
   deleteField(field: ManagementFormField): void {
-    if (field.answersCount || field.standard || this.saving()) return;
+    if (!this.canDelete(field) || this.saving()) return;
     this.removed.set({ field, index: this.fields().findIndex(row => row.id === field.id) });
     this.fields.update(fields => fields.filter(f => f.id !== field.id));
   }
@@ -433,7 +464,7 @@ export class ManagementProjectFormComponent {
     try {
       const data = await firstValueFrom(
         this.api
-          .saveProjectForm(programId, this.writeBody())
+          .saveProjectForm(programId, this.writeBody(undefined, true))
           .pipe(takeUntilDestroyed(this.destroyRef)),
       );
       if (this.programId() !== programId) return false;
@@ -467,18 +498,25 @@ export class ManagementProjectFormComponent {
             },
           ]
         : []),
-      ...this.fields().filter(
-        field =>
-          field.isVisible !== false &&
-          (this.sections().programData || field.name === "project_description"),
-      ),
+      ...this.fields()
+        .filter(
+          field =>
+            field.isVisible !== false &&
+            (this.sections().programData || field.name === "project_description"),
+        )
+        .map(field => ({ ...field, isRequired: this.requiredInForm(field) })),
     ];
     for (const name of Object.keys(this.previewForm.controls)) this.previewForm.removeControl(name);
-    for (const field of fields) this.previewForm.addControl(field.name, previewFieldControl(field));
+    for (const field of fields) this.previewForm.addControl(field.name, programFieldControl(field));
     this.previewFields.set(fields);
     this.previewInvalid.set(false);
     this.previewMessage.set(null);
     this.previewOpen.set(true);
+  }
+  choosePreviewFile(input: HTMLInputElement, control: FormControl): void {
+    const file = input.files?.[0];
+    if (file) control.setValue(file.name);
+    input.value = "";
   }
   previewDraft(): void {
     this.previewForm.markAsUntouched();
@@ -499,7 +537,9 @@ export class ManagementProjectFormComponent {
   previewError(control: FormControl): string | null {
     if (!control.touched) return null;
     if (control.hasError("required")) return "Заполните обязательное поле.";
-    if (control.hasError("choiceUnavailable")) return "Выберите один из доступных вариантов.";
+    if (control.hasError("caseUnavailable")) return "Выберите один из доступных вариантов.";
+    if (control.hasError("url"))
+      return "Введите ссылку, которая начинается с http:// или https://.";
     if (control.hasError("maxlength")) return "Сократите ответ.";
     return null;
   }

@@ -15,6 +15,9 @@
           @if (saveError(); as message) {
             <p class="text-body-12 error" role="alert">{{ message }}</p>
           }
+          @if (uploadError(); as message) {
+            <p class="text-body-12 error" role="alert">{{ message }}</p>
+          }
           @if (submitted()) {
             <p class="text-body-12" role="status">
               Проект уже сдан. Дополнительные сведения изменить нельзя.
@@ -25,6 +28,12 @@
               <label class="text-bold-body-14 field-label">дополнительные сведения</label>
               <fieldset>
                 @switch (field.fieldType) {
+                  @case ("url") {
+                    <ng-container *ngTemplateOutlet="addressField; context: { $implicit: field }" />
+                  }
+                  @case ("file") {
+                    <ng-container *ngTemplateOutlet="addressField; context: { $implicit: field }" />
+                  }
                   @case ("text") {
                     @if (additionalForm.get(field.name); as control) {
                       <label
@@ -102,58 +111,10 @@
                     }
                   }
                   @case ("radio") {
-                    @if (submitted()) {
-                      <p class="text-body-12">
-                        {{ field.label }}:
-                        {{ additionalForm.get(field.name)?.value ? "Да" : "Нет" }}
-                      </p>
-                    } @else {
-                      @if (additionalForm.get(field.name); as control) {
-                        <app-switch
-                          [checked]="additionalForm.get(field.name)?.value"
-                          (checkedChange)="setBooleanValue(field.name, $event)"
-                        ></app-switch>
-                      }
-                      <label
-                        style="cursor: pointer"
-                        class="field-label"
-                        (click)="toggleAdditionalFormValues(field.fieldType, field.name)"
-                        [for]="field.name"
-                        >{{ field.label }}</label
-                      >
-                    }
+                    <ng-container *ngTemplateOutlet="choiceField; context: { $implicit: field }" />
                   }
                   @case ("select") {
-                    <label
-                      style="cursor: pointer"
-                      class="field-label"
-                      (click)="toggleAdditionalFormValues(field.fieldType, field.name)"
-                      [for]="field.name"
-                      >{{ field.label }}</label
-                    >
-                    @if (additionalForm.get(field.name); as control) {
-                      @if (submitted() && control.value && !field.options.includes(control.value)) {
-                        <p class="text-body-12" data-testid="saved-field-value">
-                          {{ control.value }}
-                        </p>
-                      } @else {
-                        <app-select
-                          size="big"
-                          [id]="field.name"
-                          formControlName="{{ field.name }}"
-                          [placeholder]="
-                            field.name === caseFieldName
-                              ? 'Выберите кейс'
-                              : field.helpText || field.label
-                          "
-                          [error]="
-                            (control | controlError) ||
-                            (field.name === caseFieldName && !!caseError())
-                          "
-                          [options]="field.options | toSelectOptions"
-                        ></app-select>
-                      }
-                    }
+                    <ng-container *ngTemplateOutlet="choiceField; context: { $implicit: field }" />
                   }
                 }
                 @if (additionalForm.get(field.name); as control) {
@@ -240,6 +201,9 @@
               title="{{ message }}"
             />
           }
+          @if (uploadError(); as message) {
+            <p class="text-body-12 error" role="alert">{{ message }}</p>
+          }
           @if (submitted()) {
             <p class="text-body-12" role="status">
               Проект уже сдан. Дополнительные сведения изменить нельзя.
@@ -250,6 +214,12 @@
               <label class="text-bold-body-14 field-label">дополнительные сведения</label>
               <fieldset>
                 @switch (field.fieldType) {
+                  @case ("url") {
+                    <ng-container *ngTemplateOutlet="addressField; context: { $implicit: field }" />
+                  }
+                  @case ("file") {
+                    <ng-container *ngTemplateOutlet="addressField; context: { $implicit: field }" />
+                  }
                   @case ("text") {
                     @if (additionalForm.get(field.name); as control) {
                       <label
@@ -327,58 +297,10 @@
                     }
                   }
                   @case ("radio") {
-                    @if (submitted()) {
-                      <p class="text-body-12">
-                        {{ field.label }}:
-                        {{ additionalForm.get(field.name)?.value ? "Да" : "Нет" }}
-                      </p>
-                    } @else {
-                      @if (additionalForm.get(field.name); as control) {
-                        <app-switch
-                          [checked]="additionalForm.get(field.name)?.value"
-                          (checkedChange)="setBooleanValue(field.name, $event)"
-                        ></app-switch>
-                      }
-                      <label
-                        style="cursor: pointer"
-                        class="field-label"
-                        (click)="toggleAdditionalFormValues(field.fieldType, field.name)"
-                        [for]="field.name"
-                        >{{ field.label }}</label
-                      >
-                    }
+                    <ng-container *ngTemplateOutlet="choiceField; context: { $implicit: field }" />
                   }
                   @case ("select") {
-                    <label
-                      style="cursor: pointer"
-                      class="field-label"
-                      (click)="toggleAdditionalFormValues(field.fieldType, field.name)"
-                      [for]="field.name"
-                      >{{ field.label }}</label
-                    >
-                    @if (additionalForm.get(field.name); as control) {
-                      @if (submitted() && control.value && !field.options.includes(control.value)) {
-                        <p class="text-body-12" data-testid="saved-field-value">
-                          {{ control.value }}
-                        </p>
-                      } @else {
-                        <app-select
-                          size="big"
-                          [id]="field.name"
-                          formControlName="{{ field.name }}"
-                          [placeholder]="
-                            field.name === caseFieldName
-                              ? 'Выберите кейс'
-                              : field.helpText || field.label
-                          "
-                          [error]="
-                            (control | controlError) ||
-                            (field.name === caseFieldName && !!caseError())
-                          "
-                          [options]="field.options | toSelectOptions"
-                        ></app-select>
-                      }
-                    }
+                    <ng-container *ngTemplateOutlet="choiceField; context: { $implicit: field }" />
                   }
                 }
                 @if (additionalForm.get(field.name); as control) {
@@ -441,3 +363,88 @@
     </div>
   </div>
 }
+
+<ng-template #addressField let-field>
+  @if (fieldControl(field.name); as control) {
+    <label class="field-label" [for]="field.name">{{ field.label }}</label>
+    @if (field.helpText) {
+      <p class="text-body-12" [id]="field.name + '-hint'">{{ field.helpText }}</p>
+    }
+    @if (control.value; as value) {
+      @if (fieldHref(value); as href) {
+        @if (field.fieldType === "file" || submitted()) {
+          <p>
+            <a [href]="href" target="_blank" rel="noopener noreferrer">
+              {{ field.fieldType === "file" ? "Открыть файл" : value }}
+            </a>
+          </p>
+        }
+      } @else if (submitted() || field.fieldType === "file") {
+        <p data-testid="saved-field-value">{{ value }}</p>
+      }
+    }
+    @if (!submitted() && field.fieldType === "url") {
+      <input
+        class="project__address-input"
+        type="url"
+        inputmode="url"
+        [id]="field.name"
+        placeholder="https://"
+        [formControl]="control"
+        [attr.aria-invalid]="control.touched && control.invalid"
+        [attr.aria-describedby]="field.helpText ? field.name + '-hint' : null"
+      />
+      @if (control | controlError: "url") {
+        <p class="text-body-10 error" role="alert">
+          Введите ссылку, начинающуюся с http:// или https://.
+        </p>
+      }
+    }
+    @if (!submitted() && field.fieldType === "file") {
+      <input
+        type="file"
+        [id]="field.name"
+        [disabled]="!!uploading() || isSendingDecision()"
+        [attr.aria-describedby]="field.helpText ? field.name + '-hint' : null"
+        (change)="onFileSelected(field.name, $event)"
+      />
+      @if (uploading() === field.name) {
+        <p class="text-body-12" role="status">Загружаем файл…</p>
+      }
+      @if (control.value) {
+        <app-button
+          size="medium"
+          appearance="outline"
+          [disabled]="!!uploading() || isSendingDecision()"
+          (click)="clearFile(field.name)"
+          >Убрать файл</app-button
+        >
+      }
+    }
+  }
+</ng-template>
+
+<ng-template #choiceField let-field>
+  @if (fieldControl(field.name); as control) {
+    <label class="field-label" [for]="field.name">{{ field.label }}</label>
+    @if (submitted() && control.value && !field.options.includes(control.value)) {
+      <p class="text-body-12" data-testid="saved-field-value">{{ control.value }}</p>
+    } @else {
+      <app-select
+        size="big"
+        [id]="field.name"
+        [formControl]="control"
+        [placeholder]="
+          field.name === caseFieldName ? 'Выберите кейс' : field.helpText || field.label
+        "
+        [error]="(control | controlError) || (field.name === caseFieldName && !!caseError())"
+        [options]="field.options | toSelectOptions"
+      ></app-select>
+    }
+    @if (control | controlError: "choiceUnavailable") {
+      <p class="text-body-10 error" role="alert">
+        Выбранный вариант больше недоступен. Выберите другой.
+      </p>
+    }
+  }
+</ng-template>

@@ -33,6 +33,7 @@ export interface ProgramLaunchSettings extends ProgramLaunchBasicSettings, Progr
   draft: boolean;
   updatedAt: string;
   programFormat?: string | null;
+  isCompetitive?: boolean;
 }
 
 export interface ProgramLaunchCases {

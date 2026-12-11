@@ -110,3 +110,18 @@
     gap: 12px;
   }
 }
+
+.program-answers {
+  margin: 0;
+  padding: 12px;
+  overflow-wrap: anywhere;
+
+  dt {
+    font-weight: 600;
+  }
+
+  dd {
+    margin: 4px 0 12px;
+    white-space: pre-wrap;
+  }
+}

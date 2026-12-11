@@ -19,8 +19,13 @@ export class ProjectHttpAdapter {
     return this.apiService.get<ProjectListDto>(`${this.PROJECTS_URL}/`, params);
   }
 
-  fetchOne(id: number): Observable<ProjectDto> {
-    return this.apiService.get<ProjectDto>(`${this.PROJECTS_URL}/${id}/`);
+  fetchOne(id: number, programLinkId?: number): Observable<ProjectDto> {
+    const path = `${this.PROJECTS_URL}/${id}/`;
+    if (programLinkId === undefined) return this.apiService.get<ProjectDto>(path);
+    return this.apiService.get<ProjectDto>(
+      path,
+      new HttpParams({ fromObject: { program_link_id: programLinkId } }),
+    );
   }
 
   fetchCount(): Observable<ProjectCountDto> {

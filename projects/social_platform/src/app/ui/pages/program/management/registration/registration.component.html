@@ -52,7 +52,11 @@
           <span class="registration__mode-copy">
             <span id="registration-mode-external-label">Через внешний сайт</span>
             <small id="registration-mode-external-description">
-              Участники перейдут по сохранённой внешней ссылке.
+              {{
+                data.connection === undefined
+                  ? "Участники перейдут по сохранённой внешней ссылке."
+                  : "Подключение формы выполняет администратор."
+              }}
             </small>
           </span>
         </label>
@@ -123,20 +127,30 @@
             @if (connection.status === "connected") {
               <div appAlert="success" role="status">
                 <strong>Форма подключена</strong>
-                <p>{{ connection.websiteUrl }}</p>
+                @if (data.externalUrl) {
+                  <p>{{ data.externalUrl }}</p>
+                }
               </div>
             } @else {
               <div appAlert="warning" role="status">
                 <strong>Запрос отправлен администратору</strong>
-                <p>Заявка на рассмотрении. Адрес сайта — {{ connection.websiteUrl }}</p>
+                <p>Заявка на рассмотрении. После подключения здесь появится адрес формы.</p>
+                <p>{{ connection.websiteUrl }}</p>
               </div>
             }
           } @else {
             <div appAlert="warning">
               <strong>Форма ещё не подключена</strong>
-              <p>Чтобы ответы с сайта создавали участников в PROCOLLAB, нужна интеграция.</p>
+              <p>
+                Чтобы ответы с сайта создавали участников на платформе, требуется настройка
+                интеграции.
+              </p>
             </div>
           }
+          <p>
+            Для лендинга можно использовать встроенную форму PROCOLLAB. Выберите этот способ
+            регистрации, чтобы получить ссылку после публикации.
+          </p>
           <button
             appButton="secondary"
             type="button"
@@ -157,13 +171,18 @@
           <strong>Регистрация откроется вместе с программой</strong>
           @if (draft().mode === "native") {
             <p>Сохраните анкету и проверьте её в предпросмотре.</p>
+          } @else {
+            <p>Сохраните внешний способ регистрации.</p>
           }
+          <p>Саму программу можно опубликовать из подготовки к запуску.</p>
         </div>
       } @else if (!data.published) {
         <div appAlert="warning">
           <strong>Форма ещё не опубликована</strong>
           @if (draft().mode === "native") {
             <p>Настройте анкету и проверьте её в предпросмотре.</p>
+          } @else {
+            <p>Проверьте ссылку и опубликуйте внешний способ регистрации.</p>
           }
         </div>
       } @else if (unpublishedChanges()) {
@@ -187,7 +206,7 @@
       }
       @if (activeLink(); as link) {
         <div class="registration__link">
-          <input appField aria-label="Действующая ссылка на регистрацию" readonly [value]="link" />
+          <input appField aria-label="Ссылка на регистрацию" readonly [value]="link" />
           <button appButton="secondary" type="button" (click)="copy()">Скопировать ссылку</button>
         </div>
       } @else if (data.programDraft) {
@@ -344,9 +363,8 @@
           [formGroup]="connectionForm"
           (ngSubmit)="requestConnection()"
         >
-          <p>Администратор PROCOLLAB рассмотрит заявку.</p>
           <label>
-            Адрес сайта с формой
+            Ссылка на сайт мероприятия *
             <input
               appField
               type="url"
@@ -354,16 +372,6 @@
               required
               maxlength="200"
               placeholder="https://"
-              [readOnly]="busy()"
-            />
-          </label>
-          <label>
-            Контакт для связи (необязательно)
-            <input
-              appField
-              formControlName="contact"
-              maxlength="500"
-              placeholder="Email, телефон или Telegram"
               [readOnly]="busy()"
             />
           </label>
@@ -377,6 +385,18 @@
               [readOnly]="busy()"
             ></textarea>
           </label>
+          <label>
+            Контакт (необязательно)
+            <input
+              appField
+              type="text"
+              formControlName="contact"
+              maxlength="500"
+              placeholder="Email, телефон или Telegram"
+              [readOnly]="busy()"
+            />
+          </label>
+          <p>Администратор получит запрос в уведомлениях на платформе и рассмотрит его.</p>
         </form>
       } @else if (dialog() === "archive") {
         <p appAlert="warning">
@@ -430,7 +450,7 @@
             [disabled]="controlsLocked() || (!!snapshot()?.connection && connectionForm.pristine)"
             [appButtonLoading]="busy()"
           >
-            {{ snapshot()?.connection ? "Отправить изменения" : "Отправить заявку" }}
+            {{ snapshot()?.connection ? "Отправить изменения" : "Отправить запрос" }}
           </button>
         } @else if (dialog() === "archive") {
           <button appButton="secondary" type="button" (click)="close()">Отмена</button

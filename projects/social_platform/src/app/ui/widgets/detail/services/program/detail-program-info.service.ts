@@ -73,7 +73,12 @@ export class DetailProgramInfoService {
         switchMap(filtersResult => {
           const fields = filtersResult.ok ? filtersResult.value.programFields : [];
           const newFieldsFormValues = fields
-            .filter(field => field.fieldType !== "file" && field.name !== PROGRAM_CASE_FIELD_NAME)
+            .filter(
+              field =>
+                field.fieldType !== "file" &&
+                field.fieldType !== "url" &&
+                field.name !== PROGRAM_CASE_FIELD_NAME,
+            )
             .map(field =>
               ProjectNewAdditionalProgramFields.fromField(field, this.placeholderFor(field)),
             );

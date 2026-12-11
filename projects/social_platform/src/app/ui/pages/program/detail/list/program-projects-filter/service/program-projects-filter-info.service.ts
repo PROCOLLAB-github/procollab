@@ -179,7 +179,7 @@ export class ProgramProjectsFilterInfoService {
 
   private shouldAddToQueryParams(
     value: any,
-    fieldType?: "text" | "textarea" | "checkbox" | "select" | "radio" | "file",
+    fieldType?: PartnerProgramFields["fieldType"],
   ): boolean {
     if (fieldType === "checkbox" || fieldType === "radio") {
       return value === true;

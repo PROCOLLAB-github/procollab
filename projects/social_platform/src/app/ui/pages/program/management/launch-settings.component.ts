@@ -20,6 +20,7 @@ import {
   defer,
   EMPTY,
   finalize,
+  firstValueFrom,
   map,
   Observable,
   switchMap,
@@ -31,14 +32,15 @@ import {
   ButtonDirective,
   DialogHeaderComponent,
   FieldDirective,
+  IconComponent,
   ImageFramingDirective,
   SectionHeaderComponent,
 } from "@uilib";
 import { ModalComponent } from "@ui/primitives/modal/modal.component";
+import { TooltipComponent } from "@ui/primitives/tooltip/tooltip.component";
 import {
   ProgramImageFrame,
   ProgramImageFraming,
-  ProgramImageKey,
 } from "@domain/program/program-image-framing.model";
 import { ProgramImageCropComponent } from "./branding-preview/program-image-crop.component";
 import { AppRoutes } from "@api/paths/app-routes";
@@ -56,41 +58,50 @@ import { ManagementOrganizersComponent } from "./organizers/organizers.component
 import { ManagementRegistrationComponent } from "./registration/registration.component";
 
 const BASIC_FIELDS = [
-  { key: "name", label: "Название программы", maxLength: 255 },
-  { key: "city", label: "Город", maxLength: 255 },
-  { key: "tag", label: "Метка программы", maxLength: 255 },
-  { key: "presentationAddress", label: "Ссылка на положение о программе", type: "url" },
-  { key: "landingUrl", label: "Ссылка на сайт программы", type: "url" },
-] as const satisfies readonly {
-  key: keyof ProgramLaunchBasicSettings;
-  label: string;
-  type?: string;
-  maxLength?: number;
-}[];
+  { key: "name", label: "Название программы", maxLength: 255, required: true },
+  { key: "city", label: "Город", maxLength: 255, required: false },
+] as const;
 
 const BRAND_ASSETS = [
   {
     key: "coverImageAddress",
     frame: "cover",
     label: "Обложка программы",
-    dimensions: "1800 × 320 px",
+    dimensions: "Рекомендуемый размер: 1800 × 320 px (примерно 5,6:1).",
+    hint: "Показывается в шапке программы на компьютере.",
   },
   {
     key: "mobileCoverImageAddress",
     frame: "mobileCover",
     label: "Обложка для телефона",
-    dimensions: "960 × 400 px",
+    dimensions: "Рекомендуемый размер: 960 × 400 px (примерно 2,4:1).",
+    hint: "Если отдельной обложки нет, используется основная.",
   },
-  { key: "imageAddress", frame: "logo", label: "Аватар программы", dimensions: "512 × 512 px" },
+  {
+    key: "imageAddress",
+    frame: "logo",
+    label: "Аватар программы",
+    dimensions: "Рекомендуемый размер: 512 × 512 px (1:1).",
+    hint: "В карточке программы и в шапке ее страницы.",
+  },
   {
     key: "advertisementImageAddress",
     frame: null,
     label: "Баннер регистрации",
-    dimensions: "Ширина 1800 px",
+    dimensions: "Рекомендуемая ширина: 1800 px.",
+    hint: "Высоту можно выбрать любую. Баннер видят будущие участники программы.",
   },
 ] as const;
 type BrandAsset = (typeof BRAND_ASSETS)[number];
-
+interface BrandEdit {
+  asset: BrandAsset;
+  source: string;
+  file?: File;
+  uploadedUrl?: string;
+}
+const DEFAULT_IMAGE_FRAME: ProgramImageFrame = { x: 50, y: 50, zoom: 1 };
+const IMAGE_MIME_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+const IMAGE_MAX_SIZE_MB = 10;
 const DATE_FIELDS = [
   { key: "datetimeStarted", label: "Начало программы" },
   { key: "datetimeRegistrationEnds", label: "Окончание регистрации" },
@@ -135,11 +146,13 @@ function toMoscowInput(value: string | null): string {
     A11yModule,
     DialogHeaderComponent,
     ImageFramingDirective,
+    IconComponent,
     ModalComponent,
     ProgramImageCropComponent,
     SectionHeaderComponent,
     ManagementOrganizersComponent,
     ManagementRegistrationComponent,
+    TooltipComponent,
   ],
   templateUrl: "./launch-settings.component.html",
   styleUrl: "./launch-settings.component.scss",
@@ -157,9 +170,14 @@ export class ProgramLaunchSettingsComponent {
   private readonly files = inject(FileService);
   readonly registrationEditor = viewChild(ManagementRegistrationComponent);
   readonly uploading = signal<BrandAsset["key"] | null>(null);
-  readonly crop = signal<{ source: string; key: ProgramImageKey } | null>(null);
-  readonly cropFrame = signal<ProgramImageFrame>({ x: 50, y: 50, zoom: 1 });
+  readonly crop = signal<BrandEdit | null>(null);
+  readonly cropFrame = signal<ProgramImageFrame>(DEFAULT_IMAGE_FRAME);
   readonly cropReady = signal(false);
+  readonly brandError = signal<string | null>(null);
+  readonly dropTarget = signal<BrandAsset["key"] | null>(null);
+  readonly assetError = signal<{ key: BrandAsset["key"]; text: string } | null>(null);
+  readonly imageFileTypes = IMAGE_MIME_TYPES.join(",") + ",.jpg,.jpeg,.png,.webp,.gif";
+  readonly imageFormats = `JPG, PNG, WebP или GIF · до ${IMAGE_MAX_SIZE_MB} МБ`;
   readonly confirmText = signal<string | null>(null);
   readonly confirmSaveAndMove = signal(false);
   readonly publicationConfirm = signal(false);
@@ -171,13 +189,9 @@ export class ProgramLaunchSettingsComponent {
 
   readonly paths = AppRoutes;
   readonly tabs = SETTINGS_TABS;
-  readonly basicFields: readonly {
-    key: (typeof BASIC_FIELDS)[number]["key"];
-    label: string;
-    type?: string;
-    maxLength?: number;
-  }[] = BASIC_FIELDS;
+  readonly basicFields = BASIC_FIELDS;
   readonly dateFields = DATE_FIELDS;
+  readonly submissionHintVisible = signal(false);
   readonly brandAssets = BRAND_ASSETS;
   readonly tab = signal<SettingsTab>("basic");
   readonly fromLaunch = signal(false);
@@ -213,7 +227,10 @@ export class ProgramLaunchSettingsComponent {
   });
 
   constructor() {
-    this.destroy.onDestroy(() => this.resolveConfirm("stay"));
+    this.destroy.onDestroy(() => {
+      this.resolveConfirm("stay");
+      this.releaseImagePreview();
+    });
     combineLatest([this.route.paramMap, this.route.queryParamMap, this.refresh])
       .pipe(
         switchMap(([params, query]) =>
@@ -226,6 +243,8 @@ export class ProgramLaunchSettingsComponent {
               tab === "project-form" &&
                 (query.get("focus") === "cases" || query.get("tab") === "cases"),
             );
+            this.closeCrop();
+            this.assetError.set(null);
             this.program.set(null);
             this.saved.set(false);
             this.saveError.set(null);
@@ -274,6 +293,7 @@ export class ProgramLaunchSettingsComponent {
 
   protected dirty(): boolean {
     return (
+      !!this.crop()?.file ||
       this.basic.dirty ||
       this.dates.dirty ||
       this.registration.dirty ||
@@ -349,6 +369,26 @@ export class ProgramLaunchSettingsComponent {
     if (await this.canDeactivate()) this.refresh.next(this.refresh.value + 1);
   }
 
+  cancelSettings(): void {
+    const program = this.program();
+    if (!program || this.isBusy()) return;
+    this.resetSettings(program);
+    this.saveError.set(null);
+    this.saved.set(false);
+    this.confirmReopen.set(false);
+  }
+
+  dateError(key: (typeof DATE_FIELDS)[number]["key"]): string | null {
+    const values = this.dates.getRawValue();
+    const timestamp = (value: string) => (value ? Date.parse(`${value}:00+03:00`) : Number.NaN);
+    const finish = timestamp(values.datetimeFinished);
+    if (key === "datetimeFinished" && finish <= timestamp(values.datetimeStarted))
+      return "Окончание программы должно быть позже начала.";
+    if (key === "datetimeRegistrationEnds" && timestamp(values.datetimeRegistrationEnds) > finish)
+      return "Регистрация должна завершиться не позже окончания программы.";
+    return null;
+  }
+
   save(reopen = false): void {
     const program = this.program();
     if (!program || this.saving() || this.uploading() || this.registrationEditor()?.busy()) return;
@@ -358,6 +398,10 @@ export class ProgramLaunchSettingsComponent {
     const form =
       tab === "registration" ? this.registration : tab === "dates" ? this.dates : this.basic;
     if (!form.dirty) return;
+    if (tab === "dates" && this.dateFields.some(field => this.dateError(field.key))) {
+      this.dates.markAllAsTouched();
+      return;
+    }
     if (form.invalid) {
       form.markAllAsTouched();
       this.saveError.set(
@@ -433,69 +477,124 @@ export class ProgramLaunchSettingsComponent {
     this.program.update(program => program && { ...program, updatedAt });
   }
 
-  uploadBrandAsset(event: Event, asset: BrandAsset): void {
+  selectBrandAsset(event: Event, asset: BrandAsset): void {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = "";
-    if (!file || this.saving() || this.uploading()) return;
-    if (!file.type.startsWith("image/")) {
-      this.saveError.set("Выберите изображение.");
-      return;
-    }
-    this.saveError.set(null);
-    this.uploading.set(asset.key);
-    this.files
-      .uploadFile(file)
-      .pipe(
-        takeUntilDestroyed(this.destroy),
-        finalize(() => this.uploading.set(null)),
-      )
-      .subscribe({
-        next: ({ url }) => {
-          this.basic.controls[asset.key].setValue(url);
-          this.basic.controls[asset.key].markAsDirty();
-          if (asset.frame) {
-            this.setFrame(asset.frame, { x: 50, y: 50, zoom: 1 });
-            this.openCrop(asset);
-          }
-        },
-        error: error => this.saveError.set(evaluationError(error)),
-      });
+    if (file) this.previewBrandAsset(file, asset);
   }
 
-  clearBrandAsset(asset: BrandAsset): void {
+  dragBrandAsset(event: DragEvent, asset: BrandAsset): void {
+    event.preventDefault();
     if (this.uploading() || this.saving()) return;
-    this.basic.controls[asset.key].setValue("");
-    this.basic.controls[asset.key].markAsDirty();
-    if (asset.frame) this.setFrame(asset.frame, { x: 50, y: 50, zoom: 1 });
+    this.dropTarget.set(asset.key);
+  }
+
+  leaveBrandAsset(asset: BrandAsset): void {
+    if (this.dropTarget() === asset.key) this.dropTarget.set(null);
+  }
+
+  dropBrandAsset(event: DragEvent, asset: BrandAsset): void {
+    event.preventDefault();
+    this.leaveBrandAsset(asset);
+    const file = event.dataTransfer?.files[0];
+    if (file) this.previewBrandAsset(file, asset);
+  }
+
+  private previewBrandAsset(file: File, asset: BrandAsset): void {
+    if (this.uploading() || this.saving()) return;
+    const supported = file.type
+      ? IMAGE_MIME_TYPES.includes(file.type)
+      : /\.(jpe?g|png|webp|gif)$/i.test(file.name);
+    const error = !supported
+      ? "Выберите изображение в формате JPG, PNG, WebP или GIF."
+      : file.size > IMAGE_MAX_SIZE_MB * 1024 * 1024
+        ? `Файл больше ${IMAGE_MAX_SIZE_MB} МБ.`
+        : null;
+    if (error) {
+      if (this.crop()) this.brandError.set(error);
+      else this.assetError.set({ key: asset.key, text: error });
+      return;
+    }
+    this.releaseImagePreview();
+    this.assetError.set(null);
+    this.brandError.set(null);
+    this.cropReady.set(false);
+    this.cropFrame.set(DEFAULT_IMAGE_FRAME);
+    this.crop.set({ asset, file, source: URL.createObjectURL(file) });
   }
 
   openCrop(asset: BrandAsset): void {
     const source = this.basic.controls[asset.key].value;
-    if (!asset.frame || !source) return;
-    const saved = this.basic.controls.imageFraming.value;
+    if (!source || this.uploading() || this.saving()) return;
+    this.releaseImagePreview();
+    this.brandError.set(null);
     this.cropReady.set(false);
-    this.cropFrame.set({ x: 50, y: 50, zoom: 1, ...saved[asset.frame] });
-    this.crop.set({ source, key: asset.frame });
-  }
-
-  private setFrame(key: ProgramImageKey, frame: ProgramImageFrame): void {
-    const control = this.basic.controls.imageFraming;
-    const fallback = { x: 50, y: 50, zoom: 1 };
-    control.setValue({
-      cover: control.value.cover ?? fallback,
-      mobileCover: control.value.mobileCover ?? fallback,
-      logo: control.value.logo ?? fallback,
-      [key]: frame,
+    this.cropFrame.set({
+      ...DEFAULT_IMAGE_FRAME,
+      ...(asset.frame ? this.basic.controls.imageFraming.value[asset.frame] : undefined),
     });
-    control.markAsDirty();
+    this.crop.set({ asset, source });
   }
 
-  applyCrop(): void {
-    const crop = this.crop();
-    if (!crop || !this.cropReady()) return;
-    this.setFrame(crop.key, this.cropFrame());
+  closeCrop(): void {
+    if (this.uploading()) return;
+    this.releaseImagePreview();
     this.crop.set(null);
+    this.brandError.set(null);
+    this.dropTarget.set(null);
+  }
+
+  private releaseImagePreview(): void {
+    const edit = this.crop();
+    if (edit?.file) URL.revokeObjectURL(edit.source);
+  }
+
+  async saveBrandAsset(remove = false): Promise<void> {
+    const edit = this.crop();
+    const program = this.program();
+    if (!edit || !program || this.saving() || this.uploading() || (!remove && !this.cropReady()))
+      return;
+    const { asset } = edit;
+    this.saved.set(false);
+    this.brandError.set(null);
+    this.uploading.set(asset.key);
+    let succeeded = false;
+    try {
+      let url = remove ? null : (edit.uploadedUrl ?? edit.source);
+      if (!remove && edit.file && !edit.uploadedUrl) {
+        const response = await firstValueFrom(
+          this.files.uploadFile(edit.file).pipe(takeUntilDestroyed(this.destroy)),
+        );
+        url = response.url;
+        this.crop.set({ ...edit, uploadedUrl: url });
+      }
+      const imageFraming = asset.frame
+        ? {
+            ...this.basic.controls.imageFraming.value,
+            [asset.frame]: remove ? DEFAULT_IMAGE_FRAME : this.cropFrame(),
+          }
+        : undefined;
+      const updated = await firstValueFrom(
+        this.api
+          .updateSettings(program.id, "basic", {
+            expectedUpdatedAt: program.updatedAt,
+            [asset.key]: url,
+            ...(imageFraming ? { imageFraming } : {}),
+          })
+          .pipe(takeUntilDestroyed(this.destroy)),
+      );
+      this.program.set(updated);
+      this.basic.controls[asset.key].setValue(updated[asset.key] ?? "");
+      this.basic.controls.imageFraming.setValue(updated.imageFraming ?? {});
+      this.saved.set(true);
+      succeeded = true;
+    } catch (error) {
+      if (!this.destroy.destroyed) this.brandError.set(evaluationError(error));
+    } finally {
+      this.uploading.set(null);
+      if (succeeded) this.closeCrop();
+    }
   }
 
   async returnToDraft(): Promise<void> {

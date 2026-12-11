@@ -3,7 +3,11 @@
 @if (releaseDesktop()) {
   <div>
     <div class="project__top">
-      <div class="project__back" [routerLink]="AppRoutes.projects.detail(profileId())">
+      <div
+        class="project__back"
+        [routerLink]="AppRoutes.projects.detail(profileId())"
+        [queryParams]="projectLinkQuery()"
+      >
         <i appIcon icon="left-arrow" appSquare="24"></i>
         <h1 class="project__title">редактировать проект</h1>
       </div>
@@ -21,7 +25,7 @@
           customTypographyClass="text-body-12"
           appearance="outline"
           [loader]="projFormIsSubmittingAsDraft()"
-          [disabled]="coverReset.pending()"
+          [disabled]="coverReset.pending() || !!additionalUploading()"
           (click)="saveProjectAsDraft()"
         >
           сохранить черновик
@@ -31,7 +35,7 @@
           customTypographyClass="text-body-12"
           [loader]="projFormIsSubmittingAsPublished()"
           (click)="saveProjectAsPublished()"
-          [disabled]="onEditClicked() || coverReset.pending()"
+          [disabled]="onEditClicked() || coverReset.pending() || !!additionalUploading()"
           [style.opacity]="onEditClicked() ? '0.5' : '1'"
         >
           {{ isCompetitive() && !submitted() ? "отправить заявку" : "сохранить" }}
@@ -42,18 +46,24 @@
     <main class="project">
       <form [formGroup]="projectForm" class="project__form">
         <app-project-navigation
-          [navItems]="navProjectItems"
+          [navItems]="navProjectItems()"
           style="width: 100%"
           (stepChange)="navigateStep($event)"
         ></app-project-navigation>
 
-        <div class="project__inner">
+        <div
+          class="project__inner"
+          [class.project__inner--program-fields]="editingStep() === 'main' && programFieldsInMain()"
+        >
           @if (editingStep() === "main") {
             @defer {
               <app-project-main-step
                 style="width: 100%"
                 [projSubmitInitiated]="projSubmitInitiated()"
               ></app-project-main-step>
+            }
+            @if (programFieldsInMain()) {
+              <app-project-additional-step style="width: 100%" />
             }
           } @else if (editingStep() === "contacts") {
             @defer {
@@ -102,7 +112,7 @@
             поля позже :&#41;
 
             {{
-              fromProgram() || isProjectAssignToProgram()
+              (fromProgram() || isProjectAssignToProgram()) && additionalTabVisible()
                 ? 'также проверь вкладку "данные для конкурсов"'
                 : ""
             }}
@@ -259,7 +269,11 @@
 } @else {
   <div>
     <div class="project__top">
-      <div class="project__back" [routerLink]="AppRoutes.projects.detail(profileId())">
+      <div
+        class="project__back"
+        [routerLink]="AppRoutes.projects.detail(profileId())"
+        [queryParams]="projectLinkQuery()"
+      >
         <i appIcon icon="left-arrow" appSquare="24"></i>
         <h1 class="project__title">редактировать проект</h1>
       </div>
@@ -269,7 +283,7 @@
           customTypographyClass="text-body-12"
           appearance="outline"
           [loader]="projFormIsSubmittingAsDraft()"
-          [disabled]="coverReset.pending()"
+          [disabled]="coverReset.pending() || !!additionalUploading()"
           (click)="saveProjectAsDraft()"
         >
           сохранить черновик
@@ -279,7 +293,7 @@
           customTypographyClass="text-body-12"
           [loader]="projFormIsSubmittingAsPublished()"
           (click)="saveProjectAsPublished()"
-          [disabled]="onEditClicked() || coverReset.pending()"
+          [disabled]="onEditClicked() || coverReset.pending() || !!additionalUploading()"
           [style.opacity]="onEditClicked() ? '0.5' : '1'"
         >
           {{ isCompetitive() && !submitted() ? "отправить заявку" : "сохранить" }}
@@ -298,18 +312,24 @@
     <main class="project">
       <form appFormLayout [formGroup]="projectForm" class="project__form">
         <app-project-navigation
-          [navItems]="navProjectItems"
+          [navItems]="navProjectItems()"
           style="width: 100%"
           (stepChange)="navigateStep($event)"
         ></app-project-navigation>
 
-        <div class="project__inner">
+        <div
+          class="project__inner"
+          [class.project__inner--program-fields]="editingStep() === 'main' && programFieldsInMain()"
+        >
           @if (editingStep() === "main") {
             @defer {
               <app-project-main-step
                 style="width: 100%"
                 [projSubmitInitiated]="projSubmitInitiated()"
               ></app-project-main-step>
+            }
+            @if (programFieldsInMain()) {
+              <app-project-additional-step style="width: 100%" />
             }
           } @else if (editingStep() === "contacts") {
             @defer {
@@ -358,7 +378,7 @@
             поля позже :&#41;
 
             {{
-              fromProgram() || isProjectAssignToProgram()
+              (fromProgram() || isProjectAssignToProgram()) && additionalTabVisible()
                 ? 'также проверь вкладку "данные для конкурсов"'
                 : ""
             }}
