@@ -10,6 +10,7 @@ import type { ProgramCreateComponent } from "@ui/pages/program/create/create.com
 import { DeatilComponent } from "@ui/widgets/detail/detail.component";
 import { ProgramDetailMainComponent } from "@ui/pages/program/detail/main/main.component";
 import { ProgramDetailMainUIInfoService } from "@api/program/facades/detail/ui/program-detail-main-ui-info.service";
+import { ProgramDetailResolver } from "@ui/pages/program/detail/detail.resolver";
 import { programPreviewResolver } from "@ui/pages/program/launch/preview.resolver";
 import type { ProgramLaunchComponent } from "@ui/pages/program/launch/launch.component";
 /** Конфигурация маршрутов для модуля "Программы". */
@@ -21,6 +22,20 @@ export const PROGRAM_ROUTES: Routes = [
       { provide: ProgramLaunchRepositoryPort, useClass: ProgramLaunchHttpAdapter },
     ],
     children: [
+      {
+        path: ":programId/management/participants",
+        providers: [ProgramDetailMainUIInfoService],
+        resolve: { data: ProgramDetailResolver },
+        loadComponent: () =>
+          import("@ui/pages/program/detail/analytics/participants/participants.component").then(
+            m => m.ProgramManagementParticipantsComponent,
+          ),
+      },
+      {
+        path: ":programId/analytics/participants",
+        pathMatch: "full",
+        redirectTo: ":programId/management/participants",
+      },
       {
         path: ":programId/management/settings",
         loadComponent: () =>

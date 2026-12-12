@@ -1,6 +1,7 @@
 /** @format */
 
 import { PROGRAM_DETAIL_ROUTES } from "./detail.routes";
+import { PROGRAM_ROUTES } from "./program.routes";
 
 describe("PROGRAM_DETAIL_ROUTES", () => {
   it("регистрирует analytics как вложенную вкладку detail программы", () => {
@@ -10,13 +11,15 @@ describe("PROGRAM_DETAIL_ROUTES", () => {
     expect(analyticsRoute?.component).toBeDefined();
   });
 
-  it("регистрирует список участников отдельно от публичной вкладки members", () => {
+  it("открывает список участников вне публичной обложки и сохраняет старую закладку", () => {
+    const routes = PROGRAM_ROUTES[0].children!;
+    expect(
+      routes.find(route => route.path === ":programId/management/participants")?.loadComponent,
+    ).toBeDefined();
+    expect(
+      routes.find(route => route.path === ":programId/analytics/participants")?.redirectTo,
+    ).toBe(":programId/management/participants");
     const detailRoute = PROGRAM_DETAIL_ROUTES.find(route => route.path === "");
-    const participantsRoute = detailRoute?.children?.find(
-      route => route.path === "analytics/participants",
-    );
-
-    expect(participantsRoute?.loadComponent).toBeDefined();
     expect(detailRoute?.children?.find(route => route.path === "members")?.component).toBeDefined();
   });
 

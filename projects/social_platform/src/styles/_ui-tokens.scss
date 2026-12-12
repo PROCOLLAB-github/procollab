@@ -95,6 +95,7 @@ app-program,
 app-program-create,
 app-program-launch,
 app-program-launch-settings,
+app-program-management-participants,
 app-program-preview-toolbar
 ) {
   --ui-accent: var(--accent);
@@ -184,6 +185,7 @@ app-program-preview-toolbar
   app-program-create,
   app-program-launch,
   app-program-launch-settings,
+app-program-management-participants,
   app-program-preview-toolbar) {
     --program-type-page-size: 16px;
     --program-type-page-line: 21px;

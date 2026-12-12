@@ -17,12 +17,18 @@ import {
   viewChild,
   ViewEncapsulation,
 } from "@angular/core";
-import { toSignal } from "@angular/core/rxjs-interop";
+import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
+import { CdkMenuModule } from "@angular/cdk/menu";
+import { FormBuilder, ReactiveFormsModule } from "@angular/forms";
 import { ActivatedRoute, RouterLink } from "@angular/router";
 import { AppRoutes } from "@api/paths/app-routes";
 import { ProgramManagementHeaderComponent } from "@ui/pages/program/management/management-header.component";
 import { ProgramDetailMainUIInfoService } from "@api/program/facades/detail/ui/program-detail-main-ui-info.service";
 import {
+  ParticipantActivity,
+  ParticipantListFilters,
+  ParticipantListQuery,
+  ParticipantOrder,
   ProgramManagementParticipantAnswers,
   ProgramManagementParticipantExport,
   ProgramManagementParticipantsPage,
@@ -30,10 +36,23 @@ import {
   ProgramParticipantRemovalTarget,
 } from "@api/program/program-management-participants.service";
 import { AsyncState, failure, initial, loading, success } from "@domain/shared/async-state";
-import { ButtonDirective, FieldDirective, PaginationComponent, StateComponent } from "@uilib";
+import {
+  AlertDirective,
+  ButtonDirective,
+  ChoiceDirective,
+  DialogHeaderComponent,
+  FieldDirective,
+  IconComponent,
+  PaginationComponent,
+  StateComponent,
+  TableDirective,
+} from "@uilib";
+import { ModalComponent } from "@ui/primitives/modal/modal.component";
+import { RowActionsComponent } from "@ui/primitives/row-actions/row-actions.component";
 import { saveAs } from "file-saver";
 import {
   catchError,
+  debounceTime,
   EMPTY,
   expand,
   finalize,
@@ -49,18 +68,32 @@ import {
 import { ParticipantRemovalDialogComponent } from "./participant-removal-dialog.component";
 
 const EXPORT_POLL_INTERVAL_MS = 3000;
+const DEFAULT_ORDER = "activity_desc";
+const ACTIVITY_ORDER = [
+  { value: "activity_desc", label: "Сначала активные", icon: "sort-activity-desc" },
+  { value: "activity_asc", label: "Сначала неактивные", icon: "sort-activity-asc" },
+] as const;
 
 @Component({
   selector: "app-program-management-participants",
   imports: [
+    AlertDirective,
     ButtonDirective,
+    CdkMenuModule,
+    ChoiceDirective,
     DatePipe,
+    DialogHeaderComponent,
     FieldDirective,
+    IconComponent,
+    ModalComponent,
     PaginationComponent,
     ParticipantRemovalDialogComponent,
-    RouterLink,
     ProgramManagementHeaderComponent,
+    ReactiveFormsModule,
+    RouterLink,
+    RowActionsComponent,
     StateComponent,
+    TableDirective,
   ],
   templateUrl: "./participants.component.html",
   styleUrl: "./participants.component.scss",
@@ -70,11 +103,12 @@ const EXPORT_POLL_INTERVAL_MS = 3000;
 export class ProgramManagementParticipantsComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly injector = inject(Injector);
+  private readonly fb = inject(FormBuilder).nonNullable;
   private readonly pageTitle = viewChild.required<ElementRef<HTMLElement>>("pageTitle");
   private readonly program = inject(ProgramDetailMainUIInfoService).program;
   private readonly participants = inject(ProgramManagementParticipantsService);
   private readonly routeProgramId = toSignal(
-    this.route.parent!.paramMap.pipe(
+    this.route.paramMap.pipe(
       map(params => {
         const id = Number(params.get("programId"));
         return Number.isInteger(id) && id > 0 ? id : null;
@@ -87,7 +121,7 @@ export class ProgramManagementParticipantsComponent {
     return program?.isUserManager && program.id === this.routeProgramId() ? program : null;
   });
   protected readonly managerProgramId = computed(() => this.managerProgram()?.id ?? null);
-  protected readonly certificatesPath = AppRoutes.program.analyticsCertificates;
+  protected readonly paths = AppRoutes;
   protected readonly accessError = computed(() => {
     const program = this.program();
     const id = this.routeProgramId();
@@ -105,8 +139,42 @@ export class ProgramManagementParticipantsComponent {
   });
   protected readonly query = linkedSignal({
     source: this.routeProgramId,
-    computation: () => ({ limit: this.pageSize, offset: 0, search: "" }),
+    computation: (): ParticipantListQuery => ({
+      limit: this.pageSize,
+      offset: 0,
+      search: "",
+      order: DEFAULT_ORDER,
+    }),
   });
+  private readonly searchChanges = new Subject<string>();
+  protected readonly totalCount = linkedSignal({
+    source: this.routeProgramId,
+    computation: () => 0,
+  });
+  protected readonly regionOptions = linkedSignal({
+    source: this.routeProgramId,
+    computation: (): string[] => [],
+  });
+  protected readonly filterOpen = linkedSignal({
+    source: this.routeProgramId,
+    computation: () => false,
+  });
+  protected readonly filters = this.fb.group({
+    region: "all",
+    activity: this.fb.control<ParticipantActivity>("all"),
+    from: "",
+    to: "",
+  });
+  protected readonly filterError = signal<string | null>(null);
+  protected readonly filterCount = computed(
+    () => Number(!!this.query().regionScope) + Number(!!this.query().activity),
+  );
+  protected readonly hasFilters = computed(() => this.filterCount() > 0 || !!this.query().search);
+  protected readonly orderOptions = ACTIVITY_ORDER;
+  protected readonly orderLabel = computed(
+    () => ACTIVITY_ORDER[this.query().order === "activity_desc" ? 0 : 1].label,
+  );
+  protected readonly answerActions = [{ id: "answers", label: "Ответы анкеты" }];
   private readonly pageScope = computed(() => ({
     programId: this.managerProgramId(),
     query: this.query(),
@@ -139,6 +207,10 @@ export class ProgramManagementParticipantsComponent {
   private readonly exportSearchChanged = new Subject<void>();
   private readonly requestingExport = signal(false);
   protected readonly downloadingExport = signal(false);
+  protected readonly canExport = computed(() => {
+    const page = this.pageState();
+    return page.status === "success" && page.data.count > 0 && !this.exportBusy();
+  });
   protected readonly exportJob = signal<ProgramManagementParticipantExport | null>(null);
   protected readonly exportStatusError = signal<string | null>(null);
   protected readonly exportActionError = signal<string | null>(null);
@@ -171,6 +243,9 @@ export class ProgramManagementParticipantsComponent {
   });
 
   constructor() {
+    this.searchChanges.pipe(debounceTime(300), takeUntilDestroyed()).subscribe(value => {
+      if (value === this.searchInput()) this.applySearch(value.trim());
+    });
     effect(onCleanup => {
       const programId = this.managerProgramId();
       this.exportProgramId = programId;
@@ -198,6 +273,8 @@ export class ProgramManagementParticipantsComponent {
             this.query.set({ ...query, offset: lastOffset });
             return;
           }
+          this.totalCount.set(page.totalCount ?? page.count);
+          this.regionOptions.set(page.regionOptions ?? []);
           this.pageState.set(success(page));
         },
         error: error =>
@@ -227,24 +304,82 @@ export class ProgramManagementParticipantsComponent {
     });
   }
 
-  protected search(event: Event): void {
-    event.preventDefault();
-    const search = this.searchInput().trim();
-    this.searchInput.set(search);
-    this.applySearch(search);
+  protected updateSearch(value: string): void {
+    this.searchInput.set(value);
+    this.searchChanges.next(value);
   }
 
-  protected clearSearch(): void {
-    this.searchInput.set("");
-    if (this.query().search) this.applySearch("");
+  protected search(event: Event): void {
+    event.preventDefault();
+    this.applySearch(this.searchInput().trim());
   }
 
   private applySearch(search: string): void {
-    if (search !== this.query().search) {
-      this.exportSearchRevision++;
-      this.exportSearchChanged.next();
+    this.applyQuery({ ...this.scope(), search });
+  }
+
+  protected clearFilters(): void {
+    this.searchInput.set("");
+    this.applyQuery({ search: "", order: this.query().order });
+  }
+
+  private scope(): ParticipantListFilters {
+    const { search, order, regionScope, region, activity, activityFrom, activityTo } = this.query();
+    return { search, order, regionScope, region, activity, activityFrom, activityTo };
+  }
+
+  private applyQuery(filters: ParticipantListFilters): void {
+    if (JSON.stringify(filters) === JSON.stringify(this.scope())) return;
+    this.exportSearchRevision++;
+    this.exportSearchChanged.next();
+    this.query.set({ ...filters, limit: this.pageSize, offset: 0 });
+  }
+
+  protected sort(order: ParticipantOrder): void {
+    this.applyQuery({ ...this.scope(), order });
+  }
+
+  protected openFilters(): void {
+    const query = this.query();
+    this.filters.reset({
+      region:
+        query.regionScope === "selected" ? "region:" + query.region : (query.regionScope ?? "all"),
+      activity: query.activity ?? "all",
+      from: query.activityFrom ?? "",
+      to: query.activityTo ?? "",
+    });
+    this.filterError.set(null);
+    this.filterOpen.set(true);
+  }
+
+  protected resetFilterDraft(): void {
+    this.filters.reset();
+    this.filterError.set(null);
+  }
+
+  protected applyFilters(): void {
+    const { region, activity, from, to } = this.filters.getRawValue();
+    if (activity === "period") {
+      if (!from && !to) {
+        this.filterError.set("Укажите начало или конец периода.");
+        return;
+      }
+      if (from && to && from > to) {
+        this.filterError.set("Конец периода раньше начала.");
+        return;
+      }
     }
-    this.query.set({ limit: this.pageSize, offset: 0, search });
+    const selectedRegion = region.startsWith("region:");
+    this.applyQuery({
+      search: this.query().search,
+      order: this.query().order,
+      regionScope: selectedRegion ? "selected" : region === "without_region" ? region : undefined,
+      region: selectedRegion ? region.slice(7) : undefined,
+      activity: activity === "all" ? undefined : activity,
+      activityFrom: activity === "period" ? from || undefined : undefined,
+      activityTo: activity === "period" ? to || undefined : undefined,
+    });
+    this.filterOpen.set(false);
   }
 
   protected changePage(step: -1 | 1): void {
@@ -327,10 +462,8 @@ export class ProgramManagementParticipantsComponent {
     );
   }
 
-  protected toggleAnswers(registrationId: number): void {
-    this.selectedRegistration.update(selected =>
-      selected === registrationId ? null : registrationId,
-    );
+  protected closeAnswers(): void {
+    this.selectedRegistration.set(null);
   }
 
   protected retryAnswers(): void {
@@ -339,12 +472,12 @@ export class ProgramManagementParticipantsComponent {
 
   protected createExport(): void {
     const programId = this.managerProgramId();
-    if (programId === null || programId !== this.exportProgramId || this.exportBusy()) return;
+    if (programId === null || programId !== this.exportProgramId || !this.canExport()) return;
 
     this.exportActionError.set(null);
     const searchRevision = this.exportSearchRevision;
     let requestedJobId: string | undefined;
-    const request = this.participants.createExport(programId, this.query().search).pipe(
+    const request = this.participants.createExport(programId, this.scope()).pipe(
       tap(job => {
         requestedJobId = job.id;
       }),

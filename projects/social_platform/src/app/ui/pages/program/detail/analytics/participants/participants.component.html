@@ -1,6 +1,6 @@
 <!-- @format -->
 
-<main class="participants" aria-labelledby="program-participants-title">
+<main class="participants program-launch-controls" aria-labelledby="program-participants-title">
   @if (managerProgram(); as program) {
     <app-program-management-header
       [programId]="program.id"
@@ -10,57 +10,42 @@
       active="participants"
     />
   }
-  <header class="participants__header">
-    <h1 #pageTitle id="program-participants-title" class="text-heading-3" tabindex="-1">
-      Список участников
-    </h1>
-    @if (managerProgram(); as program) {
-      <a [routerLink]="certificatesPath(program.id)" data-program-guide="certificates-entry">
-        Сертификаты
-      </a>
-    }
-  </header>
 
   @if (accessError(); as message) {
+    <h2 #pageTitle id="program-participants-title">Участники</h2>
     <app-state kind="error" [title]="message" />
-  } @else if (managerProgramId()) {
-    <section class="participants__list" aria-label="Зарегистрированные участники">
-      <form
-        class="participants__search"
-        data-program-guide="participants-search"
-        (submit)="search($event)"
-        role="search"
-        aria-label="Поиск участников"
-      >
-        <label for="program-participants-search">Поиск по имени или электронной почте</label>
-        <div class="participants__search-controls">
-          <input
-            #searchField
-            id="program-participants-search"
-            appField
-            type="search"
-            [value]="searchInput()"
-            (input)="searchInput.set(searchField.value)"
-            autocomplete="off"
-          />
-          <button type="submit" appButton="primary">Найти</button>
-          @if (searchInput() || query().search) {
-            <button type="button" appButton="secondary" (click)="clearSearch()">Сбросить</button>
-          }
+  } @else if (managerProgram(); as program) {
+    <section class="participants__list" aria-labelledby="program-participants-title">
+      <header class="participants__header">
+        <h2 #pageTitle id="program-participants-title" tabindex="-1">
+          Участники · {{ totalCount() }}
+        </h2>
+        <div class="participants__header-actions">
+          <a
+            appButton="secondary"
+            [routerLink]="paths.program.analyticsCertificates(program.id)"
+            data-program-guide="certificates-entry"
+            >Сертификаты</a
+          >
+          <button
+            type="button"
+            appButton="icon"
+            class="participants__export-trigger"
+            aria-label="Выгрузить участников в Excel"
+            title="Выгрузить участников в Excel"
+            data-program-guide="participants-export"
+            [disabled]="!canExport()"
+            (click)="createExport()"
+          >
+            <i appIcon icon="download" appSquare="18" aria-hidden="true"></i>
+          </button>
         </div>
-      </form>
+      </header>
 
       <div class="participants__export">
-        <button
-          type="button"
-          appButton="secondary"
-          aria-label="Выгрузить участников по текущему поиску в Excel"
-          data-program-guide="participants-export"
-          [disabled]="exportBusy()"
-          (click)="createExport()"
-        >
-          Выгрузить в Excel
-        </button>
+        <p role="status" class="participants__export-status">
+          {{ exportStatusError() || exportActionError() || exportMessage() }}
+        </p>
         @if (exportStatusError()) {
           <button type="button" appButton="secondary" (click)="refreshExport()">
             Обновить статус
@@ -68,7 +53,7 @@
         } @else if (exportJob()?.status === "ready") {
           <button
             type="button"
-            appButton="primary"
+            appButton="secondary"
             [appButtonLoading]="downloadingExport()"
             [disabled]="exportBusy()"
             (click)="downloadExport()"
@@ -76,13 +61,75 @@
             Скачать Excel
           </button>
         }
-        <p role="status" class="participants__export-status">
-          {{ exportStatusError() || exportActionError() || exportMessage() }}
-        </p>
       </div>
 
-      <p role="status" class="participants__removal-status">{{ removalMessage() }}</p>
+      <div class="participants__toolbar">
+        <form class="participants__search" (submit)="search($event)" role="search">
+          <label for="program-participants-search" class="participants__sr"
+            >Поиск по имени или почте</label
+          >
+          <input
+            #searchField
+            id="program-participants-search"
+            appField
+            type="search"
+            data-program-guide="participants-search"
+            [value]="searchInput()"
+            (input)="updateSearch(searchField.value)"
+            maxlength="200"
+            placeholder="Имя или почта"
+            autocomplete="off"
+          />
+        </form>
+        <div class="participants__toolbar-actions">
+          <button
+            type="button"
+            appButton="secondary"
+            aria-haspopup="dialog"
+            [attr.aria-expanded]="filterOpen()"
+            data-program-guide="participants-filters"
+            (click)="openFilters()"
+          >
+            <i appIcon icon="filter" appSquare="16" aria-hidden="true"></i>
+            Фильтры{{ filterCount() ? " · " + filterCount() : "" }}
+          </button>
+          <button
+            type="button"
+            appButton="secondary"
+            [title]="orderLabel()"
+            [attr.aria-label]="orderLabel()"
+            [cdkMenuTriggerFor]="orderMenu"
+          >
+            <span class="participants__order-full">{{ orderLabel() }}</span>
+            <span class="participants__order-compact" aria-hidden="true">
+              {{ query().order === "activity_desc" ? "Активные ↑" : "Неактивные ↑" }}
+            </span>
+            <i appIcon icon="chevron-down" appSquare="16" aria-hidden="true"></i>
+          </button>
+        </div>
+      </div>
 
+      <ng-template #orderMenu>
+        <div cdkMenu class="participants-order-menu" aria-label="Сортировка участников">
+          <p>По дате последней активности</p>
+          @for (option of orderOptions; track option.value) {
+            <button
+              type="button"
+              cdkMenuItemRadio
+              [cdkMenuItemChecked]="query().order === option.value"
+              (cdkMenuItemTriggered)="sort(option.value)"
+            >
+              <i appIcon [icon]="option.icon" appSquare="16" aria-hidden="true"></i>
+              <span>{{ option.label }}</span>
+              @if (query().order === option.value) {
+                <i appIcon icon="check" appSquare="12" aria-hidden="true"></i>
+              }
+            </button>
+          }
+        </div>
+      </ng-template>
+
+      <p role="status" class="participants__removal-status">{{ removalMessage() }}</p>
       @let page = pageState();
       @if (page.status === "failure") {
         <app-state kind="error" [title]="page.error">
@@ -90,21 +137,112 @@
         </app-state>
       } @else if (page.status === "success") {
         @if (page.data.results.length) {
+          @if (hasFilters()) {
+            <p class="participants__meta" role="status">Найдено: {{ page.data.count }}</p>
+          }
           @let selectedCount = selectedRemovalIds().size;
-          <div class="participants__selection">
+          <div class="participants__selection participants__mobile-selection">
             <label>
               <input
-                #selectPage
+                #selectMobile
+                appChoice
                 type="checkbox"
                 [checked]="selectedCount === page.data.results.length"
                 [indeterminate]="selectedCount > 0 && selectedCount < page.data.results.length"
-                (change)="selectPageForRemoval(selectPage.checked)"
+                (change)="selectPageForRemoval(selectMobile.checked)"
               />
-              Выбрать всех на странице
+              Все участники на странице
             </label>
-            @if (selectedCount) {
-              <span role="status">Выбрано регистраций: {{ selectedCount }}</span>
-            }
+          </div>
+          <table appTable class="participants__table">
+            <caption class="participants__sr">
+              Участники программы
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col" class="participants__selection">
+                  <input
+                    #selectPage
+                    appChoice
+                    type="checkbox"
+                    aria-label="Выбрать всех на странице"
+                    [checked]="selectedCount === page.data.results.length"
+                    [indeterminate]="selectedCount > 0 && selectedCount < page.data.results.length"
+                    (change)="selectPageForRemoval(selectPage.checked)"
+                  />
+                </th>
+                <th scope="col">№</th>
+                <th scope="col">Участник</th>
+                <th scope="col">Почта</th>
+                <th scope="col">Регион</th>
+                <th scope="col">Дата регистрации</th>
+                <th
+                  scope="col"
+                  title="Время по Москве"
+                  [attr.aria-sort]="query().order === 'activity_desc' ? 'descending' : 'ascending'"
+                >
+                  Дата последней активности
+                </th>
+                <th scope="col"><span class="participants__sr">Действия</span></th>
+              </tr>
+            </thead>
+            <tbody class="participants__rows">
+              @for (person of page.data.results; track person.id; let i = $index) {
+                @let name = person.fullName || "Имя не указано";
+                @let selected = selectedRemovalIds().has(person.id);
+                <tr [class.participants__row-selected]="selected">
+                  <td class="participants__row-pick">
+                    <input
+                      #selectRegistration
+                      appChoice
+                      type="checkbox"
+                      [checked]="selected"
+                      [attr.aria-label]="'Выбрать участника: ' + name"
+                      (change)="toggleRemovalSelection(person.id, selectRegistration.checked)"
+                    />
+                  </td>
+                  <td data-label="№">{{ query().offset + i + 1 }}</td>
+                  <td class="participants__name" data-label="Участник">
+                    @if (person.userId) {
+                      <a
+                        [routerLink]="paths.profile.detail(person.userId)"
+                        [attr.title]="'Открыть профиль: ' + name"
+                        >{{ name }}</a
+                      >
+                    } @else {
+                      <strong>{{ name }}</strong>
+                    }
+                  </td>
+                  <td data-label="Почта">{{ person.email || "Не указана" }}</td>
+                  <td data-label="Регион">{{ person.region || "—" }}</td>
+                  <td data-label="Дата регистрации">
+                    <time [attr.datetime]="person.registeredAt">{{
+                      person.registeredAt | date: "dd.MM.yyyy" : "+0300"
+                    }}</time>
+                  </td>
+                  <td data-label="Последняя активность">
+                    @if (person.lastActivity; as lastActivity) {
+                      <time [attr.datetime]="lastActivity">{{
+                        lastActivity | date: "dd.MM.yyyy HH:mm" : "+0300"
+                      }}</time>
+                    } @else {
+                      —
+                    }
+                  </td>
+                  <td class="participants__row-actions">
+                    <app-row-actions
+                      data-program-guide="participants-actions"
+                      [label]="'Действия участника: ' + name"
+                      [actions]="answerActions"
+                      (action)="selectedRegistration.set(person.id)"
+                    />
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          <div class="participants__bulk" [hidden]="!selectedCount">
+            <strong role="status">Выбрано участников: {{ selectedCount }}</strong>
             <button
               type="button"
               appButton="secondary"
@@ -113,102 +251,25 @@
             >
               Удалить из программы
             </button>
+            <button
+              type="button"
+              appButton="icon"
+              aria-label="Снять весь выбор"
+              (click)="selectPageForRemoval(false)"
+            >
+              <i appIcon icon="cross" appSquare="12" aria-hidden="true"></i>
+            </button>
           </div>
-          <ul class="participants__rows">
-            @for (participant of page.data.results; track participant.id) {
-              @let expanded = selectedRegistration() === participant.id;
-              <li>
-                <div class="participants__row">
-                  <div class="participants__identity">
-                    <label class="participants__identity-label">
-                      <input
-                        #selectRegistration
-                        type="checkbox"
-                        [checked]="selectedRemovalIds().has(participant.id)"
-                        [attr.aria-label]="
-                          'Выбрать регистрацию — ' +
-                          (participant.fullName || 'имя не указано') +
-                          (participant.email ? ', ' + participant.email : '')
-                        "
-                        (change)="
-                          toggleRemovalSelection(participant.id, selectRegistration.checked)
-                        "
-                      />
-                      <strong>{{ participant.fullName || "Имя не указано" }}</strong>
-                    </label>
-                    <span>{{ participant.email || "Почта не указана" }}</span>
-                  </div>
-                  <div class="participants__date">
-                    <span>Регистрация</span>
-                    <time [attr.datetime]="participant.registeredAt">{{
-                      participant.registeredAt | date: "dd.MM.yyyy"
-                    }}</time>
-                  </div>
-                  <button
-                    type="button"
-                    appButton="secondary"
-                    [attr.aria-expanded]="expanded"
-                    [attr.aria-controls]="
-                      expanded ? 'registration-answers-' + participant.id : null
-                    "
-                    [attr.aria-label]="
-                      (expanded ? 'Свернуть ответы' : 'Ответы анкеты') +
-                      (participant.fullName ? ' — ' + participant.fullName : '')
-                    "
-                    (click)="toggleAnswers(participant.id)"
-                  >
-                    {{ expanded ? "Свернуть ответы" : "Ответы анкеты" }}
-                  </button>
-                </div>
-
-                @if (expanded) {
-                  <section
-                    class="participants__answers"
-                    [id]="'registration-answers-' + participant.id"
-                    aria-label="Ответы анкеты"
-                  >
-                    @let detail = answerState();
-                    @if (detail.status === "failure") {
-                      <app-state kind="error" [compact]="true" [title]="detail.error">
-                        <button type="button" appButton="secondary" (click)="retryAnswers()">
-                          Повторить
-                        </button>
-                      </app-state>
-                    } @else if (detail.status === "success") {
-                      @if (detail.data.answers.length) {
-                        <dl>
-                          @for (answer of detail.data.answers; track $index) {
-                            <div>
-                              <dt>
-                                {{ answer.label?.trim() || answer.key?.trim() || "Ответ анкеты" }}
-                              </dt>
-                              <dd>{{ answer.text }}</dd>
-                            </div>
-                          }
-                        </dl>
-                      } @else {
-                        <app-state [compact]="true" title="Сохранённых ответов нет." />
-                      }
-                    } @else {
-                      <app-state kind="loading" [compact]="true" title="Загружаем ответы анкеты…" />
-                    }
-                  </section>
-                }
-              </li>
-            }
-          </ul>
+        } @else if (hasFilters()) {
+          <app-state icon="search" title="Ничего не найдено">
+            <button type="button" appButton="secondary" (click)="clearFilters()">
+              Сбросить поиск и фильтры
+            </button>
+          </app-state>
         } @else {
           <app-state
-            [attr.data-program-guide]="
-              !query().offset && !query().search ? 'participants-empty' : null
-            "
-            [title]="
-              query().offset > 0
-                ? 'На этой странице больше нет участников.'
-                : query().search
-                  ? 'По вашему запросу участники не найдены.'
-                  : 'В программе пока нет зарегистрированных участников.'
-            "
+            data-program-guide="participants-empty"
+            title="В программе пока нет участников"
           />
         }
         @if (page.data.count > pageSize || query().offset > 0) {
@@ -221,13 +282,119 @@
           >
         }
       } @else {
-        <app-state kind="loading" title="Загружаем список участников…" />
+        <p role="status">Обновляем список…</p>
       }
     </section>
   } @else {
-    <app-state kind="loading" title="Загружаем программу…" />
+    <app-state kind="loading" title="Загружаем данные программы…" />
   }
 </main>
+
+<app-modal
+  [open]="filterOpen()"
+  (openChange)="!$event && filterOpen.set(false)"
+  labelledBy="participant-filters-title"
+>
+  <form
+    class="participants-dialog participants-filters program-launch-controls"
+    [formGroup]="filters"
+    (ngSubmit)="applyFilters()"
+  >
+    <app-dialog-header
+      title="Фильтры участников"
+      titleId="participant-filters-title"
+      closeLabel="Закрыть фильтры"
+      (closed)="filterOpen.set(false)"
+    />
+    <label>
+      Регионы участников
+      <select appField formControlName="region">
+        <option value="all">Все регионы</option>
+        <option value="without_region">Регион не указан</option>
+        @if (
+          filters.controls.region.value.startsWith("region:") &&
+          !regionOptions().includes(filters.controls.region.value.slice(7))
+        ) {
+          <option [value]="filters.controls.region.value">
+            {{ filters.controls.region.value.slice(7) }}
+          </option>
+        }
+        @for (region of regionOptions(); track region) {
+          <option [value]="'region:' + region">{{ region }}</option>
+        }
+      </select>
+    </label>
+    <label>
+      Последняя активность
+      <select appField formControlName="activity">
+        <option value="all">За все время</option>
+        <option value="period">Выбрать период</option>
+        <option value="active">Только активные</option>
+        <option value="inactive">Неактивные</option>
+      </select>
+    </label>
+    @if (filters.controls.activity.value === "period") {
+      <div class="participants-filters__period">
+        <label
+          >С (МСК)<input
+            type="date"
+            appField
+            formControlName="from"
+            [attr.max]="filters.controls.to.value || null"
+        /></label>
+        <label
+          >По (МСК)<input
+            type="date"
+            appField
+            formControlName="to"
+            [attr.min]="filters.controls.from.value || null"
+        /></label>
+      </div>
+    }
+    @if (filterError(); as error) {
+      <p appAlert="error" role="alert">{{ error }}</p>
+    }
+    <footer>
+      <button type="button" appButton="secondary" (click)="resetFilterDraft()">Сбросить</button>
+      <button type="submit" appButton="primary">Применить</button>
+    </footer>
+  </form>
+</app-modal>
+
+<app-modal
+  [open]="selectedRegistration() !== null"
+  (openChange)="!$event && closeAnswers()"
+  labelledBy="participant-answers-title"
+>
+  <section class="participants-dialog participants-answers program-launch-controls">
+    <app-dialog-header
+      title="Ответы анкеты"
+      titleId="participant-answers-title"
+      (closed)="closeAnswers()"
+    />
+    @let detail = answerState();
+    @if (detail.status === "failure") {
+      <app-state kind="error" [compact]="true" [title]="detail.error">
+        <button type="button" appButton="secondary" (click)="retryAnswers()">Повторить</button>
+      </app-state>
+    } @else if (detail.status === "success") {
+      @if (detail.data.answers.length) {
+        <dl>
+          @for (answer of detail.data.answers; track $index) {
+            <div>
+              <dt>{{ answer.label?.trim() || answer.key?.trim() || "Ответ анкеты" }}</dt>
+              <dd>{{ answer.text }}</dd>
+            </div>
+          }
+        </dl>
+      } @else {
+        <app-state [compact]="true" title="Сохранённых ответов нет." />
+      }
+    } @else {
+      <app-state kind="loading" [compact]="true" title="Загружаем ответы анкеты…" />
+    }
+  </section>
+</app-modal>
 
 @if (removalRequest(); as request) {
   <app-participant-removal-dialog

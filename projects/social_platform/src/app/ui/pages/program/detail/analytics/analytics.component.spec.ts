@@ -222,7 +222,7 @@ describe("ProgramAnalyticsComponent", () => {
     );
     expect(destinations).toEqual([
       "/office/program/12/analytics",
-      "/office/program/12/analytics/participants",
+      "/office/program/12/management/participants",
       "/office/program/12/analytics/projects",
       "/office/program/12/analytics/evaluation?tab=criteria",
       "/office/program/12/management/settings",

@@ -66,13 +66,7 @@ export const PROGRAM_DETAIL_ROUTES: Routes = [
         canDeactivate: [component => component.canLeave()],
         runGuardsAndResolvers: "paramsOrQueryParamsChange",
       },
-      {
-        path: "analytics/participants",
-        loadComponent: () =>
-          import("@ui/pages/program/detail/analytics/participants/participants.component").then(
-            c => c.ProgramManagementParticipantsComponent,
-          ),
-      },
+
       {
         path: "analytics/projects",
         loadComponent: () =>
