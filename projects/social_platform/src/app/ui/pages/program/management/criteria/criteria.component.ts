@@ -29,7 +29,14 @@ import {
   ManagementCriterion,
 } from "@domain/program/program-criteria.model";
 import { ProjectRatingCriterion } from "@domain/project/project-rating-criterion";
-import { AlertDirective, ButtonDirective, FieldDirective } from "@uilib";
+import {
+  AlertDirective,
+  ButtonDirective,
+  DialogHeaderComponent,
+  FieldDirective,
+  SectionHeaderComponent,
+  StateComponent,
+} from "@uilib";
 import { ModalComponent } from "@ui/primitives/modal/modal.component";
 import { evaluationCriteriaForm } from "@utils/evaluation-criterion-control";
 import { AssessmentFormComponent } from "../../rating/assessment-form/assessment-form.component";
@@ -43,6 +50,9 @@ import { AssessmentFormComponent } from "../../rating/assessment-form/assessment
     FieldDirective,
     ModalComponent,
     AssessmentFormComponent,
+    DialogHeaderComponent,
+    SectionHeaderComponent,
+    StateComponent,
   ],
   templateUrl: "./criteria.component.html",
   styleUrl: "./criteria.component.scss",

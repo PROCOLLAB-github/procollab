@@ -1,20 +1,22 @@
 <!-- @format -->
 
 <section class="materials" aria-labelledby="program-materials-title" [attr.aria-busy]="loading()">
-  <header class="materials__header">
-    <div>
-      <h2 id="program-materials-title">Материалы программы</h2>
-      <p>Документы и полезные ссылки для участников.</p>
-    </div>
+  <app-section-header
+    title="Материалы программы"
+    titleId="program-materials-title"
+    description="Документы и полезные ссылки для участников."
+  >
     <button
+      sectionHeaderAction
       appButton="primary"
       type="button"
-      [disabled]="loading() || !!loadError()"
+      data-program-guide="settings-materials"
+      [disabled]="busy() || loading() || !!loadError()"
       (click)="openEditor('new')"
     >
       Добавить материал
     </button>
-  </header>
+  </app-section-header>
 
   @if (loading()) {
     <p role="status">Загружаем материалы…</p>
@@ -45,31 +47,20 @@
               </h3>
               <p>{{ material.file ? "Файл · " : "" }}{{ sourceLabel(material) }}</p>
             </div>
-            <div class="materials__actions">
-              <button
-                appButton="secondary"
-                type="button"
-                [attr.aria-label]="'Изменить материал «' + material.title + '»'"
-                [disabled]="loading() || !!loadError()"
-                (click)="openEditor(material)"
-              >
-                Изменить
-              </button>
-              <button
-                appButton="danger"
-                type="button"
-                [attr.aria-label]="'Удалить материал «' + material.title + '»'"
-                [disabled]="loading() || !!loadError()"
-                (click)="openDelete(material)"
-              >
-                Удалить
-              </button>
-            </div>
+            <app-row-actions
+              [label]="'Действия материала: ' + material.title"
+              [actions]="materialActions"
+              [disabled]="busy() || loading() || !!loadError()"
+              (action)="materialAction(material, $event.id)"
+            />
           </li>
         }
       </ul>
     } @else if (!loading() && !loadError()) {
-      <p class="materials__empty">В программе пока нет материалов.</p>
+      <app-state
+        title="В программе пока нет материалов"
+        description="Добавьте файл или ссылку, чтобы участники могли открыть их со страницы программы."
+      />
     }
   }
 </section>

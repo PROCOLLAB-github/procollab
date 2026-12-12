@@ -1,0 +1,51 @@
+<!-- @format -->
+
+<main class="program-projects">
+  @if (managerProgram(); as program) {
+    <app-program-management-header
+      [programId]="program.id"
+      [name]="program.name"
+      [draft]="program.draft === true"
+      [status]="programStatus()"
+      active="projects"
+    />
+  }
+
+  <section
+    class="program-projects__list program-projects__result"
+    aria-labelledby="project-evaluation-title"
+  >
+    <a [routerLink]="listPath()" [queryParams]="listParams()">К выбранному проекту</a>
+    <h2 id="project-evaluation-title">Оценка проекта</h2>
+    @if (missingProgram()) {
+      <app-state kind="error" title="Программа не найдена." />
+    } @else if (invalidLink()) {
+      <app-state kind="error" title="Проект не найден." />
+    } @else if (denied()) {
+      <app-state kind="error" title="Детали оценки доступны только организаторам программы." />
+    } @else {
+      @let state = evaluation();
+      @switch (state.status) {
+        @case ("success") {
+          <h3>{{ state.data.name.trim() || "Проект без названия" }}</h3>
+          @if (!state.data.submitted && managerProgram()?.isCompetitive) {
+            <p appAlert="warning">Команда ещё не сдала решение.</p>
+          }
+          @if (state.data.result; as result) {
+            <app-result-project-scores [project]="result" [criteria]="state.data.criteria" />
+          } @else {
+            <app-state [compact]="true" title="Оценок пока нет." />
+          }
+        }
+        @case ("failure") {
+          <app-state kind="error" [title]="state.error">
+            <button type="button" appButton="secondary" (click)="retry()">Повторить</button>
+          </app-state>
+        }
+        @default {
+          <app-state kind="loading" title="Загружаем детали оценки…" />
+        }
+      }
+    }
+  </section>
+</main>

@@ -2,16 +2,16 @@
 @use "styles/program-management-controls";
 
 :host {
+  @include program-management-controls.body-copy;
+
   position: relative;
   display: block;
   min-width: 0;
-  font-size: var(--ui-font-small);
-  line-height: 1.5;
   color: var(--black);
 }
 
 .ui-button.ui-button {
-  @include program-management-controls.compact-action;
+  @include program-management-controls.compact-action($mobile-padding: 12px);
 
   &.ui-button--secondary:focus-visible {
     color: var(--black);
@@ -28,10 +28,7 @@ p {
 }
 
 h2 {
-  font-size: var(--ui-font-h3);
-  font-weight: 600;
-  line-height: 24px;
-  overflow-wrap: anywhere;
+  @include program-management-controls.section-title;
 }
 
 h3,
@@ -160,9 +157,9 @@ h4 {
 
     p {
       position: absolute;
-      z-index: 5;
       top: 100%;
       right: 0;
+      z-index: 5;
       width: 200px;
       padding: 8px 12px;
       margin: 4px 0 0;
@@ -179,25 +176,7 @@ h4 {
   }
 
   &__download.ui-button.ui-button {
-    color: var(--accent);
-    background: transparent;
-    border: 1px solid var(--medium-grey-for-outline);
-    border-radius: 8px;
-
-    &:disabled {
-      opacity: 0.35;
-    }
-
-    &:hover:not(:disabled) {
-      background: var(--accent-light);
-      border-color: var(--medium-grey-for-outline);
-    }
-
-    @media (max-width: 999px) {
-      width: 44px;
-      min-width: 44px;
-      min-height: 44px;
-    }
+    @include program-management-controls.export-trigger;
   }
 
   &__muted,

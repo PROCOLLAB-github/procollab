@@ -42,7 +42,7 @@
 
 .ui-button.ui-button {
   @include ui-foundation.button;
-  @include program-management-controls.compact-action;
+  @include program-management-controls.compact-action($mobile-padding: 12px);
 
   &.ui-button--secondary:focus-visible {
     color: var(--black);
@@ -184,10 +184,10 @@
     bottom: calc(100% + 4px);
     left: 50%;
     display: grid;
+    place-items: center;
     width: 26px;
     height: 26px;
     padding: 0;
-    place-items: center;
     color: var(--accent-text);
     touch-action: none;
     cursor: grab;

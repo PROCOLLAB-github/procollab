@@ -94,3 +94,14 @@ export function programDeadlines(
     usesRegistrationDeadline: stage.usesRegistrationDeadline,
   }));
 }
+
+export function programManagementStatus(
+  registrationEnd: string | null | undefined,
+  finish: string | null | undefined,
+  now = Date.now(),
+): string {
+  if (finish && Date.parse(finish) <= now) return "Завершена";
+  return registrationEnd && Date.parse(registrationEnd) > now
+    ? "Регистрация открыта"
+    : "Опубликована";
+}

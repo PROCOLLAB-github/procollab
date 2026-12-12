@@ -221,21 +221,17 @@ describe("ProgramAnalyticsComponent", () => {
       link.getAttribute("href"),
     );
     expect(destinations).toEqual([
-      "/office/program/12/analytics",
+      "/office/program/12/management/analytics",
       "/office/program/12/management/participants",
-      "/office/program/12/analytics/projects",
-      "/office/program/12/analytics/evaluation?tab=criteria",
+      "/office/program/12/management/projects",
+      "/office/program/12/management/settings?tab=criteria",
       "/office/program/12/management/settings",
     ]);
     expect(heading.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe("Обзор");
-    expect(host.querySelector(".analytics__certificates-link")?.getAttribute("href")).toBe(
-      "/office/program/12/analytics/certificates",
-    );
 
     program.set({ ...Program.default(), id: 12, isUserMember: true, isUserExpert: true });
     fixture.detectChanges();
     expect(host.querySelector("app-program-management-header")).toBeNull();
-    expect(host.querySelector(".analytics__certificates-link")).toBeNull();
   });
 
   describe("cases from manager overview", () => {
@@ -455,7 +451,7 @@ describe("ProgramAnalyticsComponent", () => {
     expect(root.textContent).not.toContain("Участников на проект");
     expect(
       root.querySelector('[data-testid="summary-participants-per-project"]')?.textContent,
-    ).toContain("3");
+    ).toContain("2,6");
     expect(root.querySelector('[data-testid="summary-team"]')).toBeNull();
     expect(root.querySelector('[data-testid="summary-regions"]')).toBeNull();
     expect(root.querySelector('[data-testid="project-regions"]')?.textContent).toContain("Москва");
@@ -809,7 +805,7 @@ describe("ProgramAnalyticsComponent", () => {
       (fixture.nativeElement as HTMLElement)
         .querySelector('[data-testid="summary-participants-per-project"] .summary-card__value')
         ?.textContent?.trim();
-    expect(participantsPerProjectValue()).toBe("4");
+    expect(participantsPerProjectValue()).toBe("3,5");
 
     data.set({
       ...base,
@@ -820,7 +816,7 @@ describe("ProgramAnalyticsComponent", () => {
       },
     });
     fixture.detectChanges();
-    expect(participantsPerProjectValue()).toBe("3");
+    expect(participantsPerProjectValue()).toBe("3,0");
 
     data.set({
       ...base,
@@ -831,7 +827,7 @@ describe("ProgramAnalyticsComponent", () => {
       },
     });
     fixture.detectChanges();
-    expect(participantsPerProjectValue()).toBe("0");
+    expect(participantsPerProjectValue()).toBe("0,0");
   });
 
   it("строит воронки только из participantFunnel и solutionFunnel", () => {

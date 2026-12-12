@@ -378,9 +378,10 @@ export class ProgramManagementHeaderComponent {
       case "certificates":
         return routes.analyticsCertificates(id);
       case "evaluation":
+        return routes.evaluationManagement(id);
       case "experts":
       case "results":
-        return routes.evaluationManagement(id);
+        return routes.management(id, section);
       default:
         return routes.management(id);
     }
@@ -403,11 +404,8 @@ export class ProgramManagementHeaderComponent {
     const step = tour.steps[index];
     if (!step || this.navigating() || !this.topics().includes(tour)) return;
     const programId = this.programId();
-    const section =
-      step.tab === "criteria" || step.tab === "allocation" ? "evaluation" : step.section;
-    const tab = step.section === "experts" || step.section === "results" ? step.section : step.tab;
-    const destination = this.router.createUrlTree([this.tabPath(section)], {
-      queryParams: tab ? { tab } : undefined,
+    const destination = this.router.createUrlTree([this.tabPath(step.section)], {
+      queryParams: step.tab ? { tab: step.tab } : undefined,
     });
 
     if (this.tourState.isAt(destination)) {

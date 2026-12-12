@@ -31,8 +31,12 @@ fieldset {
   grid-template-columns: minmax(120px, 150px) minmax(0, 1fr);
   column-gap: 20px;
   align-items: start;
-  background: var(--light-white);
-  border-radius: 15px;
+
+  > form {
+    padding: 20px;
+    background: var(--light-white);
+    border-radius: 15px;
+  }
 
   > :not(.settings__tabs) {
     grid-column: 2;
@@ -76,8 +80,8 @@ fieldset {
 
   .settings__tabs {
     display: flex;
-    grid-row: auto;
     flex-wrap: wrap;
+    grid-row: auto;
     gap: 4px 8px;
   }
 
@@ -94,12 +98,31 @@ fieldset {
     }
   }
 }
+
 .settings__dialog {
   width: min(100%, 560px);
 }
 
 .settings__dialog--crop {
   width: min(100%, 740px);
+}
+
+.settings__publication-menu {
+  display: grid;
+  gap: 8px;
+  max-width: 250px;
+  padding: 8px;
+  background: var(--light-white);
+  border: 1px solid var(--medium-grey-for-outline);
+  border-radius: 8px;
+
+  button {
+    padding: 8px;
+    color: var(--accent-text);
+    text-align: start;
+    background: transparent;
+    border: 0;
+  }
 }
 
 .settings__actions {
@@ -217,6 +240,7 @@ p {
     object-fit: cover;
   }
 }
+
 .settings__asset {
   gap: 8px;
   margin-top: 20px;
@@ -279,6 +303,7 @@ p {
   padding: 12px;
   margin-block-start: 16px;
 }
+
 .settings__dropzone-title {
   font-weight: 600;
 }

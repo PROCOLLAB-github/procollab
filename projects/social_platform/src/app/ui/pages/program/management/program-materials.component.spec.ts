@@ -30,9 +30,9 @@ describe("Материалы программы", () => {
     updatedAt: "second",
   };
 
-  function setup() {
+  function setup(materials = [link, doc]) {
     const api = {
-      list: vi.fn(() => of([link, doc])),
+      list: vi.fn(() => of(materials)),
       create: vi.fn(() => of(link)),
       update: vi.fn(() => of(doc)),
       delete: vi.fn(() => of(undefined)),
@@ -64,8 +64,25 @@ describe("Материалы программы", () => {
       input.dispatchEvent(new Event("input", { bubbles: true }));
       fixture.detectChanges();
     }
-    return { api, uploadFile, fixture, host, findButton, dialog, fill };
+    function chooseMaterialAction(title: string, action: string) {
+      host.querySelector<HTMLButtonElement>(`[aria-label="Действия материала: ${title}"]`)!.click();
+      fixture.detectChanges();
+      const item = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(
+        button => button.textContent?.trim() === action,
+      );
+      expect(item).toBeDefined();
+      item?.click();
+    }
+    return { api, uploadFile, fixture, host, findButton, dialog, fill, chooseMaterialAction };
   }
+
+  it("explains how to add the first material", () => {
+    const { host, findButton } = setup([]);
+    expect(host.querySelector("app-state")?.textContent).toContain(
+      "Добавьте файл или ссылку, чтобы участники могли открыть их со страницы программы.",
+    );
+    expect(findButton(host, "Добавить материал").disabled).toBe(false);
+  });
 
   it("shows links and files and creates a link after validating its protocol", async () => {
     const { api, fixture, host, findButton, dialog, fill } = setup();
@@ -97,7 +114,7 @@ describe("Материалы программы", () => {
   });
 
   it("keeps the edited title and replacement file after a conflict and retries with the current revision", async () => {
-    const { api, uploadFile, fixture, host, findButton, dialog, fill } = setup();
+    const { api, uploadFile, fixture, findButton, dialog, fill, chooseMaterialAction } = setup();
     const fresh = { ...doc, title: "Изменено в админке", updatedAt: "third" };
     api.update.mockReturnValueOnce(
       throwError(
@@ -109,7 +126,7 @@ describe("Материалы программы", () => {
       ),
     );
     api.list.mockReturnValue(of([link, fresh]));
-    host.querySelector<HTMLButtonElement>('[aria-label="Изменить материал «Положение»"]')!.click();
+    chooseMaterialAction("Положение", "Изменить");
     const editor = await dialog();
     expect(editor.textContent).toContain("rules.pdf");
     fill(editor.querySelector("#program-material-title")!, "Моё название");
@@ -171,8 +188,8 @@ describe("Материалы программы", () => {
   });
 
   it("requires a confirmation to delete, then refreshes the list without the deleted material", async () => {
-    const { api, host, fixture, findButton, dialog } = setup();
-    host.querySelector<HTMLButtonElement>('[aria-label="Удалить материал «Положение»"]')!.click();
+    const { api, host, fixture, findButton, dialog, chooseMaterialAction } = setup();
+    chooseMaterialAction("Положение", "Удалить");
     const confirmation = await dialog();
     expect(confirmation.textContent).toContain("Исходный файл сохранится");
     expect(api.delete).not.toHaveBeenCalled();

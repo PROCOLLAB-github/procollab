@@ -73,7 +73,7 @@ describe("ProgramCardComponent", () => {
         "/office/program/7",
       );
       expect(element().querySelector(".program-card__actions a")?.getAttribute("href")).toBe(
-        "/office/program/7/analytics",
+        "/office/program/7/management/analytics",
       );
     },
   );

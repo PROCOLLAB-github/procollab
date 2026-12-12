@@ -22,6 +22,7 @@ import { CdkMenuModule } from "@angular/cdk/menu";
 import { FormBuilder, ReactiveFormsModule } from "@angular/forms";
 import { ActivatedRoute, RouterLink } from "@angular/router";
 import { AppRoutes } from "@api/paths/app-routes";
+import { programManagementStatus } from "@utils/program-deadlines";
 import { ProgramManagementHeaderComponent } from "@ui/pages/program/management/management-header.component";
 import { ProgramDetailMainUIInfoService } from "@api/program/facades/detail/ui/program-detail-main-ui-info.service";
 import {
@@ -122,6 +123,7 @@ export class ProgramManagementParticipantsComponent {
   });
   protected readonly managerProgramId = computed(() => this.managerProgram()?.id ?? null);
   protected readonly paths = AppRoutes;
+  protected readonly registrationStatus = programManagementStatus;
   protected readonly accessError = computed(() => {
     const program = this.program();
     const id = this.routeProgramId();

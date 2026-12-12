@@ -8,7 +8,6 @@ import { ProgramDetailMainComponent } from "@ui/pages/program/detail/main/main.c
 import { ProgramProjectsResolver } from "@ui/pages/program/detail/list/projects.resolver";
 import { ProgramMembersResolver } from "@ui/pages/program/detail/list/members.resolver";
 import { ProgramDetailMainUIInfoService } from "@api/program/facades/detail/ui/program-detail-main-ui-info.service";
-import { ProgramAnalyticsComponent } from "@ui/pages/program/detail/analytics/analytics.component";
 
 /** Маршруты детальной страницы программы: информация, проекты и участники. */
 export const PROGRAM_DETAIL_ROUTES: Routes = [
@@ -56,35 +55,6 @@ export const PROGRAM_DETAIL_ROUTES: Routes = [
             c => c.ProjectAssessmentComponent,
           ),
         canDeactivate: [component => component.canLeave()],
-      },
-      {
-        path: "analytics/evaluation",
-        loadComponent: () =>
-          import("@ui/pages/program/management/evaluation-management.component").then(
-            c => c.EvaluationManagementComponent,
-          ),
-        canDeactivate: [component => component.canLeave()],
-        runGuardsAndResolvers: "paramsOrQueryParamsChange",
-      },
-
-      {
-        path: "analytics/projects",
-        loadComponent: () =>
-          import("@ui/pages/program/detail/analytics/projects/projects.component").then(
-            c => c.ProgramManagementProjectsComponent,
-          ),
-      },
-      {
-        path: "analytics/certificates",
-        loadComponent: () =>
-          import("@ui/pages/program/detail/analytics/certificates/certificates-page.component").then(
-            c => c.ProgramCertificatesPageComponent,
-          ),
-        canDeactivate: [component => component.canLeave()],
-      },
-      {
-        path: "analytics",
-        component: ProgramAnalyticsComponent,
       },
     ],
   },

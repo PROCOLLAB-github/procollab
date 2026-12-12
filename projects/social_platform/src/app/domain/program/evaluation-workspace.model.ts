@@ -11,6 +11,7 @@ export interface ExpertRow {
   assigned: number | null;
   completed: number | null;
   remaining: number | null;
+  isOrganizer?: boolean;
   allCases?: boolean;
   caseNames?: (string | null)[];
 }

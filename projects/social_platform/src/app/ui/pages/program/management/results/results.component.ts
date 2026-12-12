@@ -10,7 +10,6 @@ import {
   signal,
   untracked,
 } from "@angular/core";
-import { NgTemplateOutlet } from "@angular/common";
 import { CdkMenuModule } from "@angular/cdk/menu";
 import { ConnectedPosition } from "@angular/cdk/overlay";
 import { PluralizePipe } from "@corelib";
@@ -20,6 +19,9 @@ import { Subject, finalize, switchMap, catchError, of, tap, takeUntil } from "rx
 import { saveAs } from "file-saver";
 import {
   AlertDirective,
+  DialogHeaderComponent,
+  SectionHeaderComponent,
+  StateComponent,
   ButtonDirective,
   ChoiceDirective,
   FieldDirective,
@@ -36,12 +38,17 @@ import { TransientNoticeComponent } from "@ui/primitives/transient-notice/transi
   selector: "app-management-results",
   imports: [
     TransientNoticeComponent,
+    DialogHeaderComponent,
+    SectionHeaderComponent,
+    StateComponent,
     CdkMenuModule,
     IconComponent,
     PluralizePipe,
     ReactiveFormsModule,
-    NgTemplateOutlet,
     AlertDirective,
+    DialogHeaderComponent,
+    SectionHeaderComponent,
+    StateComponent,
     ButtonDirective,
     ChoiceDirective,
     FieldDirective,
@@ -54,6 +61,7 @@ import { TransientNoticeComponent } from "@ui/primitives/transient-notice/transi
 })
 export class ManagementResultsComponent {
   readonly programId = input.required<number>();
+  readonly submissionApplicable = input(true);
   private readonly api = inject(EvaluationUseCase);
   private readonly destroyRef = inject(DestroyRef);
   private readonly fb = inject(FormBuilder).nonNullable;
@@ -96,9 +104,6 @@ export class ManagementResultsComponent {
     value == null
       ? "—"
       : value.toLocaleString("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  readonly numericCriteria = computed(
-    () => this.snapshot()?.criteria.filter(c => c.type === "int" || c.type === "float") ?? [],
-  );
   readonly matchingGroups = computed(() => {
     const key = this.caseValue(),
       query = this.searchValue().trim().toLocaleLowerCase("ru");

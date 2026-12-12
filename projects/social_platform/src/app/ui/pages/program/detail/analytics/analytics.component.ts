@@ -3,7 +3,7 @@
 import { CdkMenuModule } from "@angular/cdk/menu";
 /** @format */
 
-import { ButtonDirective, StateComponent } from "@uilib";
+import { ButtonDirective, SectionHeaderComponent, StateComponent } from "@uilib";
 /** @format */
 
 import {
@@ -19,7 +19,6 @@ import {
 import { MatProgressBarModule } from "@angular/material/progress-bar";
 import { DOCUMENT } from "@angular/common";
 import { RouterLink } from "@angular/router";
-import { AppRoutes } from "@api/paths/app-routes";
 import { ExportFileInfoService } from "@api/export-file/facades/export-file-info.service";
 import { ProgramCaseSelection } from "@domain/program/program-case-analytics.model";
 import { ProgramAnalyticsInfoService } from "@api/program/facades/detail/program-analytics-info.service";
@@ -29,7 +28,7 @@ import { isFailure, isLoading } from "@domain/shared/async-state";
 import { ButtonComponent, IconComponent } from "@ui/primitives";
 import { TooltipComponent } from "@ui/primitives/tooltip/tooltip.component";
 import { exportRegions, RegionExportKind } from "@utils/export-regions";
-import { programDeadlines } from "@utils/program-deadlines";
+import { programDeadlines, programManagementStatus } from "@utils/program-deadlines";
 import { ProgramDetailMainUIInfoService } from "@api/program/facades/detail/ui/program-detail-main-ui-info.service";
 import { ProgramManagementHeaderComponent } from "@ui/pages/program/management/management-header.component";
 import { AnalyticsDrilldownComponent } from "./drilldown/analytics-drilldown.component";
@@ -73,6 +72,7 @@ interface AnalyticsCaseRow extends ProgramAnalyticsCaseMetrics {
     RouterLink,
     StateComponent,
     ButtonDirective,
+    SectionHeaderComponent,
     ButtonComponent,
     IconComponent,
     MatProgressBarModule,
@@ -109,8 +109,12 @@ export class ProgramAnalyticsComponent implements OnInit {
     const program = this.currentProgram();
     return program?.isUserManager && program.id === this.programId() ? program : null;
   });
-  protected readonly certificatesPath = AppRoutes.program.analyticsCertificates;
+  protected readonly teamSizeFormat = new Intl.NumberFormat("ru-RU", {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
   protected readonly programName = this.analytics.programName;
+  protected readonly registrationStatus = programManagementStatus;
   protected readonly pending = this.analytics.pending;
   protected readonly failed = this.analytics.failed;
   protected readonly error = this.analytics.error;
@@ -177,7 +181,7 @@ export class ProgramAnalyticsComponent implements OnInit {
     if (!overview) return [];
     const projectCount = overview.summary.projects.total;
     const averageParticipantsPerProject =
-      projectCount > 0 ? Math.round(overview.summary.participants.total / projectCount) : 0;
+      projectCount > 0 ? overview.summary.participants.total / projectCount : 0;
 
     return [
       {

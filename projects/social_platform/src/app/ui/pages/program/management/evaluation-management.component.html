@@ -1,20 +1,18 @@
 <!-- @format -->
-<main class="evaluation-management" aria-labelledby="evaluation-management-title">
+<main class="evaluation-management" aria-label="Оценивание">
   @if (program(); as program) {
     <app-program-management-header
       [programId]="program.id"
       [name]="program.name"
       [draft]="program.draft === true"
-      [status]="program.draft ? '' : 'Опубликована'"
+      [status]="programStatus()"
       active="evaluation"
     />
-    <h2 class="text-heading-3" id="evaluation-management-title">Оценивание</h2>
     <nav class="evaluation-management__sections" aria-label="Разделы оценивания">
       @for (item of sections; track item.key) {
         <a
-          [routerLink]="[]"
-          [queryParams]="{ tab: item.key }"
-          [appButton]="section() === item.key ? 'primary' : 'secondary'"
+          [routerLink]="paths.program.management(program.id, item.path)"
+          [queryParams]="item.query"
           [attr.aria-current]="section() === item.key ? 'page' : null"
         >
           {{ item.label }}
@@ -22,18 +20,17 @@
       }
     </nav>
     @if (section() === "criteria") {
-      <app-management-criteria
-        data-program-guide="evaluation-criteria"
-        [programId]="program.id"
-        [confirmDiscard]="confirmDiscard"
-      />
+      <app-management-criteria [programId]="program.id" [confirmDiscard]="confirmDiscard" />
     } @else if (section() === "results") {
-      <app-management-results data-program-guide="evaluation-results" [programId]="program.id" />
+      <app-management-results
+        [programId]="program.id"
+        [submissionApplicable]="program.isCompetitive !== false"
+      />
     } @else {
       <app-management-experts
-        #assignments
-        data-program-guide="evaluation-experts"
         [programId]="program.id"
+        [tab]="section() === 'allocation' ? 'distribution' : 'experts'"
+        [allocationExpertId]="section() === 'allocation' ? allocationExpertId() : null"
         (busyChange)="expertsBusy.set($event)"
       />
     }
@@ -61,7 +58,7 @@
         (closed)="resolveDiscard(false)"
       />
       <p id="evaluation-discard-description">Изменения критериев будут потеряны.</p>
-      <div class="evaluation-management__sections">
+      <div class="evaluation-management__discard-actions">
         <button appButton="primary" type="button" cdkFocusInitial (click)="resolveDiscard(false)">
           Остаться
         </button>

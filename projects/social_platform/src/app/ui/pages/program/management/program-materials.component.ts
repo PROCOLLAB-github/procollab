@@ -21,12 +21,15 @@ import {
   ChoiceDirective,
   DialogHeaderComponent,
   FieldDirective,
+  SectionHeaderComponent,
+  StateComponent,
 } from "@uilib";
 import {
   ProgramManagementMaterialsService,
   ProgramMaterial,
 } from "@api/program/program-management-materials.service";
 import { ModalComponent } from "@ui/primitives/modal/modal.component";
+import { RowAction, RowActionsComponent } from "@ui/primitives/row-actions/row-actions.component";
 import { evaluationError } from "@utils/evaluation-workspace";
 import { finalize, Observable } from "rxjs";
 
@@ -48,6 +51,9 @@ function materialError(error: unknown): string {
     ModalComponent,
     NgTemplateOutlet,
     ReactiveFormsModule,
+    RowActionsComponent,
+    SectionHeaderComponent,
+    StateComponent,
   ],
   templateUrl: "./program-materials.component.html",
   styleUrl: "./program-materials.component.scss",
@@ -60,6 +66,10 @@ export class ProgramMaterialsComponent implements OnInit {
   private readonly fb = inject(FormBuilder).nonNullable;
 
   readonly programId = input.required<number>();
+  protected readonly materialActions: readonly RowAction[] = [
+    { id: "edit", label: "Изменить" },
+    { id: "delete", label: "Удалить", destructive: true },
+  ];
   readonly materials = signal<ProgramMaterial[] | null>(null);
   readonly loading = signal(false);
   readonly loadError = signal<string | null>(null);
@@ -110,6 +120,11 @@ export class ProgramMaterialsComponent implements OnInit {
         next: materials => this.materials.set(materials),
         error: error => this.loadError.set(materialError(error)),
       });
+  }
+
+  protected materialAction(material: ProgramMaterial, action: string): void {
+    if (action === "edit") this.openEditor(material);
+    else if (action === "delete") this.openDelete(material);
   }
 
   openEditor(material: ProgramMaterial | "new"): void {

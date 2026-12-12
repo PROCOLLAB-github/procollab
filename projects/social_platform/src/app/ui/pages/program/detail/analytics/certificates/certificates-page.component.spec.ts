@@ -1,4 +1,5 @@
 /** @format */
+import { InteractivityChecker } from "@angular/cdk/a11y";
 import { TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 import { ActivatedRoute, convertToParamMap, provideRouter } from "@angular/router";
@@ -22,7 +23,7 @@ async function setup(role: Partial<Program>) {
       { provide: ApiService, useValue: { get: () => of({ seen: [] }) } },
       {
         provide: ActivatedRoute,
-        useValue: { parent: { paramMap: routeParams } },
+        useValue: { paramMap: routeParams },
       },
     ],
   })
@@ -69,18 +70,38 @@ describe("Program certificates page", () => {
 
   it("blocks navigation while saving and asks before discarding the editor changes", async () => {
     const { fixture } = await setup({ isUserManager: true });
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    // jsdom has no layout metrics for the focus trap to read.
+    vi.spyOn(TestBed.inject(InteractivityChecker), "isFocusable").mockReturnValue(true);
     const editor = fixture.debugElement.query(By.directive(ManagementCertificatesComponent))
       .componentInstance as ManagementCertificatesComponent;
     vi.spyOn(editor, "dirty").mockReturnValue(true);
     editor.busy.set(true);
     expect(await fixture.componentInstance.canLeave()).toBe(false);
-    expect(confirm).not.toHaveBeenCalled();
+    const dialog = () =>
+      document.querySelector<HTMLElement>('[aria-labelledby="certificate-discard-heading"]');
+    expect(dialog()).toBeNull();
 
     editor.busy.set(false);
-    expect(await fixture.componentInstance.canLeave()).toBe(false);
-    expect(confirm).toHaveBeenCalledOnce();
-    confirm.mockReturnValue(true);
-    expect(await fixture.componentInstance.canLeave()).toBe(true);
+    const stay = fixture.componentInstance.canLeave();
+    fixture.detectChanges();
+    await vi.waitFor(() => {
+      const stayButton = dialog()?.querySelector("button[cdkFocusInitial]");
+      expect(stayButton?.textContent?.trim()).toBe("Остаться");
+      expect(document.activeElement).toBe(stayButton);
+    });
+    dialog()?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(await stay).toBe(false);
+    expect(editor.dirty()).toBe(true);
+
+    const leave = fixture.componentInstance.canLeave();
+    fixture.detectChanges();
+    await vi.waitFor(() => {
+      const button = Array.from(dialog()?.querySelectorAll("button") ?? []).find(
+        item => item.textContent?.trim() === "Выйти без сохранения",
+      );
+      expect(button).toBeDefined();
+      button?.click();
+    });
+    expect(await leave).toBe(true);
   });
 });

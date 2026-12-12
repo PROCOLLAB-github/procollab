@@ -26,6 +26,8 @@ import {
   switchMap,
 } from "rxjs";
 import { A11yModule } from "@angular/cdk/a11y";
+import { CdkMenuModule } from "@angular/cdk/menu";
+import { programManagementStatus } from "@utils/program-deadlines";
 import { FileService } from "@corelib";
 import {
   AlertDirective,
@@ -144,6 +146,7 @@ function toMoscowInput(value: string | null): string {
     ProgramMaterialsComponent,
     ManagementProjectFormComponent,
     A11yModule,
+    CdkMenuModule,
     DialogHeaderComponent,
     ImageFramingDirective,
     IconComponent,
@@ -188,6 +191,7 @@ export class ProgramLaunchSettingsComponent {
   private readonly refresh = new BehaviorSubject(0);
 
   readonly paths = AppRoutes;
+  readonly registrationStatus = programManagementStatus;
   readonly tabs = SETTINGS_TABS;
   readonly basicFields = BASIC_FIELDS;
   readonly dateFields = DATE_FIELDS;

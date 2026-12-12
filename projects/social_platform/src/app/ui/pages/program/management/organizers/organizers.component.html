@@ -64,11 +64,11 @@
             <tr [attr.data-organizer-id]="row.id">
               <td>
                 <div class="organizers__person">
-                  @if (href(row.avatar); as avatar) {
-                    <app-avatar [url]="avatar" [size]="32" />
-                  } @else {
-                    <span class="organizers__avatar" aria-hidden="true">{{ initials(row) }}</span>
-                  }
+                  <app-avatar
+                    [url]="href(row.avatar) ?? undefined"
+                    [size]="32"
+                    [fallbackLabel]="initials(row)"
+                  />
                   <span
                     >{{ row.name || "—" }}
                     @if (row.isSelf) {
@@ -136,7 +136,7 @@
   size="small"
   labelledBy="organizer-dialog-title"
 >
-  <section class="organizers__dialog program-launch-controls">
+  <section class="organizers__dialog">
     <app-dialog-header
       [title]="dialogTitle()"
       titleId="organizer-dialog-title"

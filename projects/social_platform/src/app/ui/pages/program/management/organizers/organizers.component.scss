@@ -1,28 +1,41 @@
 /** @format */
+@use "styles/ui-foundation";
+@use "styles/program-management-controls";
+
 :host {
   display: block;
   min-width: 0;
 }
 
+.ui-button.ui-button {
+  @include ui-foundation.button;
+  @include program-management-controls.compact-action($mobile-padding: 12px);
+}
+
 .ui-field {
+  @include ui-foundation.control;
+  @include program-management-controls.field-text;
+
   width: 100%;
 }
 
+.organizers,
 .organizers__dialog,
 .organizers__dialog form {
+  @include program-management-controls.body-copy;
+
   display: grid;
   gap: 20px;
   min-width: 0;
-  font-size: 12px;
-  line-height: 1.5;
 }
 
 .organizers__card {
   display: grid;
   gap: 20px;
   min-width: 0;
-  font-size: 12px;
-  line-height: 1.5;
+  padding: 20px;
+  background: var(--light-white);
+  border-radius: 15px;
 }
 
 .organizers h2,
@@ -40,7 +53,6 @@
   line-height: 1.5;
   color: var(--grey-for-text);
 }
-
 
 .organizers__filters {
   display: grid;
@@ -100,17 +112,6 @@
   flex-shrink: 0;
 }
 
-.organizers__avatar {
-  display: grid;
-  flex: 0 0 32px;
-  place-items: center;
-  height: 32px;
-  font-size: 12px;
-  font-weight: 600;
-  background: var(--accent-light);
-  border-radius: 50%;
-}
-
 .organizers__person > span {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -147,14 +148,6 @@
 @media (max-width: 999px) {
   .organizers__filters {
     grid-template-columns: 1fr;
-  }
-
-  .organizers__heading {
-    gap: 8px;
-  }
-
-  .organizers__heading > button {
-    margin-block: 6px;
   }
 
   .organizers__table,
@@ -212,11 +205,20 @@
   }
 }
 
+.ui-alert.ui-alert.ui-alert {
+  @include program-management-controls.status-notice;
+}
+
 .organizers__badge {
   color: var(--grey-for-text);
 
-  &--ready { color: var(--green-dark); }
-  &--error { color: var(--red-dark); }
+  &--ready {
+    color: var(--green-dark);
+  }
+
+  &--error {
+    color: var(--red-dark);
+  }
 }
 
 .organizers__table th:last-child {

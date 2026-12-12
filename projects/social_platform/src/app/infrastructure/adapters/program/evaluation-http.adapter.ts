@@ -6,6 +6,11 @@ import {
   ManagementCriteria,
   ManagementCriteriaWrite,
 } from "@domain/program/program-criteria.model";
+import {
+  ExpertAllocationPlan,
+  ExpertAllocationWrite,
+  ExpertQuotaPreview,
+} from "@domain/program/expert-allocation.model";
 import { ProgramResults, ResultsQuery } from "@domain/program/program-results.model";
 import {
   ExpertCabinet,
@@ -66,6 +71,32 @@ export class EvaluationHttpAdapter {
 
   workspace(id: number) {
     return this.api.get<ExpertWorkspace>(`${this.management(id)}/experts/`);
+  }
+
+  previewExpertAllocation(id: number, data: ExpertAllocationWrite) {
+    return this.api.post<ExpertAllocationPlan>(`${this.management(id)}/expert-allocation/`, data);
+  }
+
+  applyExpertAllocation(id: number, planToken: string) {
+    return this.api.post<ExpertWorkspace>(`${this.management(id)}/expert-allocation/apply/`, {
+      planToken,
+    });
+  }
+
+  previewExpertQuota(id: number, requiredEvaluators: number) {
+    return this.api.post<ExpertQuotaPreview>(`${this.management(id)}/evaluators/`, {
+      requiredEvaluators,
+    });
+  }
+
+  saveExpertQuota(
+    id: number,
+    { requiredEvaluators, revision }: Pick<ExpertQuotaPreview, "requiredEvaluators" | "revision">,
+  ) {
+    return this.api.put<ExpertWorkspace>(`${this.management(id)}/evaluators/`, {
+      requiredEvaluators,
+      revision,
+    });
   }
 
   saveProjectExperts(id: number, data: ProjectExpertsWrite) {

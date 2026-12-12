@@ -1,12 +1,97 @@
 /** @format */
+
+@use "styles/program-management-controls";
+
 .evaluation-management {
+  @include program-management-controls.body-copy;
+
   display: grid;
-  gap: 20px;
+  grid-template-columns: minmax(120px, 150px) minmax(0, 1fr);
+  column-gap: 20px;
+  align-items: start;
   min-width: 0;
-  padding: clamp(16px, 3vw, 32px);
+  max-width: 863px;
+  margin: 24px auto 48px;
+  color: var(--black);
+
+  @media (max-width: 999px) { margin: 24px 20px 40px; }
+
+  > app-program-management-header { grid-column: 1 / -1; }
+
+  > :not(app-program-management-header, nav, app-modal) {
+    grid-column: 2;
+    min-width: 0;
+  }
+
+  > .evaluation-management__sections {
+    display: grid;
+    grid-row: 2 / span 8;
+    grid-column: 1;
+    gap: 6px;
+    align-items: start;
+    margin: 0;
+
+    a {
+      justify-content: flex-start;
+      background: transparent;
+      border: 0;
+    }
+    a[aria-current="page"] { color: var(--accent); }
+  }
 }
 
-.evaluation-management__sections {
+@media (max-width: 800px) {
+  .evaluation-management {
+    display: block;
+
+    > .evaluation-management__sections {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 8px;
+      min-width: 0;
+      margin-bottom: 16px;
+
+      a {
+        flex: 0 0 auto;
+        justify-content: center;
+        min-width: 44px;
+        min-height: 44px;
+        padding-inline: 8px;
+        margin-block: 0;
+        border-bottom: 1px solid transparent;
+
+        &[aria-current="page"] {
+          color: var(--accent-text);
+          border-bottom-color: var(--accent);
+        }
+
+        &::after {
+          content: none;
+        }
+
+        &:focus-visible {
+          outline: 2px solid var(--accent);
+          outline-offset: -2px;
+        }
+      }
+    }
+  }
+}
+
+.evaluation-management__sections a {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  padding-inline: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--black);
+  text-decoration: none;
+  border-radius: 6px;
+}
+
+.evaluation-management__discard-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;

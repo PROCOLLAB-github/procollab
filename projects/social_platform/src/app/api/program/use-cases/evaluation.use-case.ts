@@ -12,6 +12,10 @@ export class EvaluationUseCase {
   exportResults = this.repository.exportResults.bind(this.repository);
   cabinet = this.repository.cabinet.bind(this.repository);
   workspace = this.repository.workspace.bind(this.repository);
+  previewExpertAllocation = this.repository.previewExpertAllocation.bind(this.repository);
+  applyExpertAllocation = this.repository.applyExpertAllocation.bind(this.repository);
+  previewExpertQuota = this.repository.previewExpertQuota.bind(this.repository);
+  saveExpertQuota = this.repository.saveExpertQuota.bind(this.repository);
   saveProjectExperts = this.repository.saveProjectExperts.bind(this.repository);
   invite = this.repository.invite.bind(this.repository);
   invitationAction = this.repository.invitationAction.bind(this.repository);

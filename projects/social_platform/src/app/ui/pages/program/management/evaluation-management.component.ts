@@ -4,8 +4,6 @@ import {
   Component,
   computed,
   DestroyRef,
-  effect,
-  ElementRef,
   inject,
   signal,
   viewChild,
@@ -13,6 +11,8 @@ import {
 import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, RouterLink } from "@angular/router";
 import { map } from "rxjs";
+import { AppRoutes } from "@api/paths/app-routes";
+import { programManagementStatus } from "@utils/program-deadlines";
 import { ProgramDetailMainUIInfoService } from "@api/program/facades/detail/ui/program-detail-main-ui-info.service";
 import { ButtonDirective, DialogHeaderComponent, StateComponent } from "@uilib";
 import { ModalComponent } from "@ui/primitives/modal/modal.component";
@@ -22,10 +22,10 @@ import { ManagementExpertsComponent } from "./experts/experts.component";
 import { ProgramManagementHeaderComponent } from "./management-header.component";
 
 const SECTIONS = [
-  { key: "criteria", label: "Критерии" },
-  { key: "experts", label: "Эксперты" },
-  { key: "allocation", label: "Назначения" },
-  { key: "results", label: "Результаты" },
+  { key: "criteria", path: "settings", query: { tab: "criteria" }, label: "Критерии" },
+  { key: "experts", path: "experts", query: null, label: "Эксперты" },
+  { key: "allocation", path: "projects", query: { tab: "allocation" }, label: "Распределение" },
+  { key: "results", path: "results", query: null, label: "Результаты" },
 ] as const;
 
 @Component({
@@ -49,11 +49,22 @@ export class EvaluationManagementComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly currentProgram = inject(ProgramDetailMainUIInfoService).program;
   private readonly routeProgramId = toSignal(
-    this.route.parent!.paramMap.pipe(map(params => Number(params.get("programId")))),
+    this.route.paramMap.pipe(map(params => Number(params.get("programId")))),
   );
   private readonly criteria = viewChild(ManagementCriteriaComponent);
-  private readonly assignmentsHost = viewChild("assignments", { read: ElementRef<HTMLElement> });
-  private readonly tab = toSignal(this.route.queryParamMap.pipe(map(params => params.get("tab"))));
+  private readonly routeSection = toSignal(
+    this.route.data.pipe(map(data => data["evaluationSection"])),
+  );
+  protected readonly allocationExpertId = toSignal(
+    this.route.queryParamMap.pipe(
+      map(params => {
+        const id = Number(params.get("expert"));
+        return Number.isSafeInteger(id) && id > 0 ? id : null;
+      }),
+    ),
+    { initialValue: null },
+  );
+  protected readonly paths = AppRoutes;
   private discardPending: Promise<boolean> | null = null;
   private finishDiscard?: (allow: boolean) => void;
 
@@ -67,31 +78,21 @@ export class EvaluationManagementComponent {
       !!program && (!program.id || (program.id === this.routeProgramId() && !program.isUserManager))
     );
   });
+  protected readonly programStatus = computed(() => {
+    const program = this.program();
+    return !program || program.draft
+      ? ""
+      : programManagementStatus(program.datetimeRegistrationEnds, program.datetimeFinished);
+  });
   protected readonly sections = SECTIONS;
   protected readonly section = computed(
-    () => SECTIONS.find(section => section.key === this.tab())?.key ?? "criteria",
+    () => SECTIONS.find(section => section.key === this.routeSection())?.key ?? "criteria",
   );
   protected readonly expertsBusy = signal(false);
   protected readonly discardOpen = signal(false);
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.resolveDiscard(false));
-    effect(onCleanup => {
-      const wrapper = this.assignmentsHost()?.nativeElement;
-      if (!wrapper || this.section() !== "allocation") return;
-      const scrollToAssignments = () => {
-        const select = wrapper.querySelector("#evaluation-assignment-project");
-        select?.scrollIntoView?.({ block: "nearest" });
-        return !!select;
-      };
-      if (scrollToAssignments()) return;
-
-      const observer = new MutationObserver(() => {
-        if (scrollToAssignments()) observer.disconnect();
-      });
-      observer.observe(wrapper, { childList: true, subtree: true });
-      onCleanup(() => observer.disconnect());
-    });
   }
 
   protected readonly confirmDiscard = (): Promise<boolean> => {

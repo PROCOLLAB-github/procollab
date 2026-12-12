@@ -1,28 +1,33 @@
 <!-- @format -->
 <section
   class="results"
+  data-program-guide="evaluation-results"
   [class.results--unscored]="snapshot() && !snapshot()?.hasNumericCriteria"
   [attr.aria-busy]="loading()"
 >
-  <header class="results__heading">
-    <h2>
-      {{
-        snapshot() && !snapshot()?.hasNumericCriteria ? "Результаты проектов" : "Рейтинг проектов"
-      }}
-    </h2>
-    <div class="results__heading-actions">
-      @if (snapshot()?.hasNumericCriteria) {
-        <button
-          type="button"
-          appButton="icon"
-          class="results__icon results__formula-mobile"
-          aria-label="Как считается балл"
-          title="Как считается балл"
-          (click)="openModal('formula')"
-        >
-          <i appIcon icon="hint" appSquare="16" aria-hidden="true"></i>
-        </button>
-      }
+  <app-transient-notice [source]="exportSuccess" (dismissed)="exportSuccess.set(false)"
+    >Выгрузка Excel скачана.</app-transient-notice
+  >
+  <app-section-header
+    [title]="
+      snapshot() && !snapshot()?.hasNumericCriteria ? 'Результаты проектов' : 'Рейтинг проектов'
+    "
+  >
+    @if (snapshot()?.hasNumericCriteria) {
+      <button
+        sectionHeaderTitleAction
+        class="results__help"
+        type="button"
+        appButton="icon"
+        aria-label="Как считается балл"
+        title="Как считается балл"
+        aria-haspopup="dialog"
+        (click)="openModal('formula')"
+      >
+        <i appIcon icon="hint" appSquare="16" aria-hidden="true"></i>
+      </button>
+    }
+    <div sectionHeaderAction class="results__heading-actions">
       <button
         type="button"
         appButton="icon"
@@ -40,22 +45,23 @@
         class="results__icon results__export"
         aria-label="Выгрузить результаты в Excel"
         title="Выгрузить результаты в Excel"
+        aria-haspopup="dialog"
         (click)="openModal('export')"
         [disabled]="loading() || !allCount()"
       >
         <i appIcon icon="download" appSquare="18" aria-hidden="true"></i>
       </button>
     </div>
-  </header>
+  </app-section-header>
   @if (snapshot(); as data) {
     <div class="results__toolbar">
       <label class="results__search"
-        ><span class="results__sr">Поиск по названию проекта</span
+        ><span class="results__sr">{{ "Поиск по названию проекта" }}</span
         ><input
           appField
           type="search"
           [formControl]="search"
-          placeholder="Поиск по названию проекта"
+          placeholder="Название проекта"
           maxlength="200"
       /></label>
       <div class="results__toolbar-actions">
@@ -75,23 +81,33 @@
             type="button"
             appButton="secondary"
             class="results__sort-trigger"
+            [attr.aria-label]="sortLabel()"
+            [title]="sortLabel()"
             [cdkMenuTriggerFor]="sortMenu"
             [cdkMenuPosition]="sortPositions"
           >
-            {{ sortLabel() }}<i appIcon icon="chevron-down" appSquare="16" aria-hidden="true"></i>
+            <span class="results__sort-label">{{ sortLabel() }}</span>
+            <span class="results__sort-label--compact" aria-hidden="true">
+              {{ order() === "desc" ? "Балл: выше" : "Балл: ниже" }}
+            </span>
+            <i appIcon icon="chevron-down" appSquare="16" aria-hidden="true"></i>
           </button>
         }
       </div>
     </div>
-    <div class="results__summary" aria-live="polite">
-      <span
-        >Оценено {{ readyCount() }} из {{ matchingCount() }}
-        {{ matchingCount() | pluralize: ["проекта", "проектов", "проектов"] }}</span
-      >
-      @if (updatedTime(); as time) {
-        <time [attr.datetime]="data.generatedAt">Обновлено {{ time }}</time>
-      }
-    </div>
+    @if (data.groups.length || !submissionApplicable()) {
+      <div class="results__summary" aria-live="polite">
+        @if (submissionApplicable()) {
+          <span
+            >Оценено {{ readyCount() }} из {{ matchingCount() }}
+            {{ matchingCount() | pluralize: ["проекта", "проектов", "проектов"] }}</span
+          >
+        }
+        @if (updatedTime(); as time) {
+          <time [attr.datetime]="data.generatedAt">Обновлено {{ time }}</time>
+        }
+      </div>
+    }
     @if (pendingCount()) {
       <button
         type="button"
@@ -104,22 +120,13 @@
         ><span>{{ statusFilter.value === "pending" ? "Показать все" : "Показать" }}</span>
       </button>
     }
-    @if (!data.hasNumericCriteria) {
-      <p class="results__muted">Оценивание без баллов</p>
-    }
-    @if (exportSuccess()) {
-      <app-transient-notice [source]="exportSuccess" (dismissed)="exportSuccess.set(false)"
-        >Выгрузка Excel скачана.</app-transient-notice
-      >
+    @if (data.groups.length && submissionApplicable() && !data.hasNumericCriteria) {
+      <p class="results__muted">В критериях нет баллов — рейтинг не рассчитывается.</p>
     }
     @if (!data.groups.length) {
-      <div class="results__empty">
-        <h3>Проектов для оценивания пока нет</h3>
-      </div>
+      <app-state title="Сданных проектов пока нет" />
     } @else if (!projectCount()) {
-      <div class="results__empty">
-        <h3>Ничего не найдено</h3>
-        <p>Измените поиск или фильтры.</p>
+      <app-state icon="search" title="Ничего не найдено" description="Измените поиск или фильтры.">
         <button
           appButton="secondary"
           type="button"
@@ -127,7 +134,7 @@
         >
           Сбросить фильтры
         </button>
-      </div>
+      </app-state>
     }
     @for (group of pageGroups(); track group.caseName) {
       <section class="results__group" [attr.aria-label]="group.caseName ?? 'Без кейса'">
@@ -136,25 +143,12 @@
           @if (data.hasNumericCriteria) {
             <span>Место</span>
           }
-          <span>Проект</span><span>Оценивание</span>
+          <span>Проект</span>
           @if (data.hasNumericCriteria) {
-            <span class="results__number"
-              >Балл{{ data.maximum === null ? "" : " из " + data.maximum }}</span
-            ><span></span>
+            <span>Балл{{ data.maximum === null ? "" : " из " + data.maximum }}</span>
           }
+          <span>Оценки</span>
         </div>
-        @if (data.hasNumericCriteria) {
-          <button
-            class="results__formula"
-            type="button"
-            appButton="text"
-            aria-label="Как считается балл"
-            title="Как считается балл"
-            (click)="openModal('formula')"
-          >
-            <i appIcon icon="hint" appSquare="16" aria-hidden="true"></i>
-          </button>
-        }
         @for (project of group.projects; track project.id) {
           <button
             class="results__row"
@@ -168,32 +162,29 @@
               <span class="results__place">{{ project.place ?? "—" }}</span>
             }
             <strong class="results__name">{{ project.name }}</strong>
-            <span class="results__count"
-              ><span
-                >Оценили {{ project.completed }} из {{ project.required }}
-                {{ project.required | pluralize: ["эксперта", "экспертов", "экспертов"] }}</span
-              ><small class="results__badge" [class.results__badge--ready]="isComplete(project)">{{
-                isComplete(project) ? "Оценивание завершено" : "Ожидает оценок"
-              }}</small></span
-            >
             @if (data.hasNumericCriteria) {
               <span class="results__score">
-                @if (!project.ready && project.score !== null) {
-                  <small>Предварительно</small>
-                } @else {
-                  <small class="results__score-mobile-label">Балл</small>
-                }
-                <strong>{{ format(project.score) }}</strong></span
-              >
+                <small class="results__score-mobile-label">Балл</small>
+                <strong
+                  [class.results__score--ready]="project.score !== null && project.ready"
+                  [class.results__score--pending]="project.score !== null && !project.ready"
+                  [attr.title]="isComplete(project) ? 'Оценивание завершено' : 'Ожидает оценок'"
+                >
+                  {{ format(project.score) }}
+                </strong>
+              </span>
             }
-            <i
-              appIcon
-              icon="chevron-down"
-              appSquare="16"
-              class="results__arrow"
-              [class.results__arrow--open]="expanded().has(project.id)"
-              aria-hidden="true"
-            ></i>
+            <span class="results__count">
+              <span>{{ project.completed }} из {{ project.required }}</span>
+              @if (!data.hasNumericCriteria || project.score === null) {
+                <small class="results__badge" [class.results__badge--ready]="isComplete(project)">{{
+                  isComplete(project) ? "Оценивание завершено" : "Ожидает оценок"
+                }}</small>
+              }
+            </span>
+            <span class="results__view">{{
+              expanded().has(project.id) ? "Свернуть" : "Смотреть"
+            }}</span>
           </button>
           @if (expanded().has(project.id)) {
             <section
@@ -272,27 +263,19 @@
   labelledBy="results-dialog-title"
   bodyClass="modal__body--no-flex results-modal"
 >
-  <div class="results__dialog">
-    <header class="results__heading">
-      <h2 id="results-dialog-title">
-        {{
-          modal() === "filters"
-            ? "Фильтры результатов"
-            : modal() === "formula"
-              ? "Как считается балл"
-              : "Выгрузка результатов"
-        }}
-      </h2>
-      <button
-        type="button"
-        appButton="icon"
-        class="results__close"
-        (click)="modal.set(null)"
-        aria-label="Закрыть окно"
-      >
-        <i appIcon icon="cross" appSquare="16" aria-hidden="true"></i>
-      </button>
-    </header>
+  <div class="results__dialog" [class.results__dialog--compact]="modal() !== 'export'">
+    <app-dialog-header
+      [title]="
+        modal() === 'filters'
+          ? 'Фильтры результатов'
+          : modal() === 'formula'
+            ? 'Как считается балл'
+            : 'Выгрузка результатов'
+      "
+      titleId="results-dialog-title"
+      (closed)="modal.set(null)"
+      closeLabel="Закрыть окно"
+    />
     @if (modal() === "filters") {
       <label class="results__filter-label"
         >Кейс<select appField [formControl]="draftCase" aria-label="Кейс">
@@ -303,13 +286,15 @@
           <option value="null">Без кейса</option>
         </select></label
       >
-      <label class="results__filter-label"
-        >Оценивание<select appField [formControl]="draftStatus" aria-label="Оценивание">
-          <option value="all">Все проекты</option>
-          <option value="complete">Оценивание завершено</option>
-          <option value="pending">Ожидают оценки</option>
-        </select></label
-      >
+      @if (submissionApplicable()) {
+        <label class="results__filter-label"
+          >Оценивание<select appField [formControl]="draftStatus" aria-label="Оценивание">
+            <option value="all">Все проекты</option>
+            <option value="complete">Оценивание завершено</option>
+            <option value="pending">Ожидают оценки</option>
+          </select></label
+        >
+      }
       <footer class="results__filter-actions">
         <button
           type="button"
@@ -369,9 +354,6 @@
       <p class="results__muted">Два листа: рейтинг и оценки экспертов.</p>
       @if (exportScope() === "current" && !projectCount()) {
         <p appAlert="info">В текущей выборке нет проектов.</p>
-      }
-      @if (exportError()) {
-        <p appAlert="error" role="alert">Не удалось подготовить файл. Попробуйте еще раз.</p>
       }
       <button
         type="button"

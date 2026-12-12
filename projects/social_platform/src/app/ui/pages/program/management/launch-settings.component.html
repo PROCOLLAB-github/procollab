@@ -15,7 +15,7 @@
       [programId]="program.id"
       [name]="program.name"
       [draft]="program.draft"
-      [status]="program.draft ? '' : 'Опубликована'"
+      [status]="registrationStatus(program.datetimeRegistrationEnds, program.datetimeFinished)"
       active="settings"
     />
     <section class="settings__editor" aria-label="Настройки программы">
@@ -52,15 +52,33 @@
                 @if (!program.draft) {
                   <button
                     sectionHeaderAction
-                    appButton="secondary"
                     type="button"
-                    [disabled]="saving() || !!uploading() || dirty()"
-                    (click)="publicationConfirm.set(true)"
+                    appButton="icon"
+                    [cdkMenuTriggerFor]="publicationMenu"
+                    aria-label="Действия программы"
                   >
-                    Вернуть в черновик
+                    <i appIcon icon="dots" appSquare="20" aria-hidden="true"></i>
                   </button>
                 }
               </app-section-header>
+              <ng-template #publicationMenu>
+                <div cdkMenu class="settings__publication-menu">
+                  <button
+                    type="button"
+                    cdkMenuItem
+                    [disabled]="saving() || !!uploading() || dirty()"
+                    [attr.aria-describedby]="dirty() ? 'program-publication-dirty' : null"
+                    (cdkMenuItemTriggered)="publicationConfirm.set(true)"
+                  >
+                    Вернуть в черновик
+                  </button>
+                  @if (dirty()) {
+                    <p class="settings__muted" id="program-publication-dirty">
+                      Сначала сохраните или отмените изменения в настройках.
+                    </p>
+                  }
+                </div>
+              </ng-template>
               @for (field of basicFields; track field.key) {
                 <label
                   >{{ field.label }}{{ field.required ? " *" : "" }}
@@ -266,7 +284,7 @@
           </app-management-registration>
         }
         @case ("materials") {
-          <app-program-materials data-program-guide="settings-materials" [programId]="program.id" />
+          <app-program-materials [programId]="program.id" />
         }
         @case ("organizers") {
           <app-management-organizers
@@ -292,17 +310,7 @@
           <button appButton="secondary" type="button" (click)="reload()">Обновить данные</button>
         </div>
       }
-      @if (confirmReopen()) {
-        <div appAlert="warning" role="alert">
-          <p>Изменение сроков снова откроет приём проектов или оценивание.</p>
-          <button appButton="primary" type="button" (click)="save(true)">
-            Подтвердить и сохранить
-          </button>
-          <button appButton="secondary" type="button" (click)="confirmReopen.set(false)">
-            Отмена
-          </button>
-        </div>
-      }
+
       @if (saved()) {
         <p appAlert="success" role="status">Изменения сохранены.</p>
       }
@@ -371,6 +379,33 @@
   </section>
 </app-modal>
 <app-modal
+  [open]="confirmReopen()"
+  labelledBy="program-reopen-title"
+  (openChange)="!$event && confirmReopen.set(false)"
+>
+  <section class="settings__dialog">
+    <app-dialog-header
+      title="Повторно открыть этапы программы?"
+      titleId="program-reopen-title"
+      (closed)="confirmReopen.set(false)"
+    />
+    <p>Изменение сроков снова откроет приём решений или оценивание.</p>
+    <div class="settings__actions">
+      <button
+        appButton="secondary"
+        type="button"
+        cdkFocusInitial
+        (click)="confirmReopen.set(false)"
+      >
+        Отмена
+      </button>
+      <button appButton="primary" type="button" (click)="save(true)">
+        Подтвердить и сохранить
+      </button>
+    </div>
+  </section>
+</app-modal>
+<app-modal
   [open]="publicationConfirm()"
   labelledBy="program-return-title"
   (openChange)="!$event && !saving() && publicationConfirm.set(false)"
@@ -383,8 +418,8 @@
       (closed)="publicationConfirm.set(false)"
     />
     <p>
-      Программа исчезнет из каталога и станет недоступна участникам. Регистрации, проекты и оценки
-      сохранятся.
+      Программа исчезнет из каталога и станет недоступна участникам. Участники, заявки, решения и
+      оценки сохранятся. Программу можно будет опубликовать снова через подготовку к запуску.
     </p>
     <div class="settings__actions">
       <button

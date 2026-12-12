@@ -1,4 +1,5 @@
 /** @format */
+import { provideRouter } from "@angular/router";
 import { TestBed } from "@angular/core/testing";
 import { of } from "rxjs";
 import { EvaluationUseCase } from "@api/program/use-cases/evaluation.use-case";
@@ -71,7 +72,7 @@ const workspace: ExpertWorkspace = {
   ],
 };
 
-function setup() {
+async function setup(tab: "experts" | "distribution" = "distribution") {
   const api = {
     workspace: vi.fn(() => of(workspace)),
     invite: vi.fn(() => of(undefined)),
@@ -79,32 +80,32 @@ function setup() {
   };
   TestBed.configureTestingModule({
     imports: [ManagementExpertsComponent],
-    providers: [{ provide: EvaluationUseCase, useValue: api }],
+    providers: [provideRouter([]), { provide: EvaluationUseCase, useValue: api }],
   });
   const fixture = TestBed.createComponent(ManagementExpertsComponent);
   fixture.componentRef.setInput("programId", 12);
+  fixture.componentRef.setInput("tab", tab);
   fixture.detectChanges();
   const element: HTMLElement = fixture.nativeElement;
-  const select = element.querySelector("select")!;
-  select.value = "77";
-  select.dispatchEvent(new Event("change"));
-  fixture.detectChanges();
-  const options = [...element.querySelectorAll<HTMLInputElement>("input[type=checkbox]")];
-  const click = (text: string) => {
+  const click = (text: string, host: ParentNode = document) => {
     fixture.detectChanges();
-    const button = [...element.querySelectorAll("button")].find(
-      b => b.textContent?.trim() === text,
-    );
+    const button = [...host.querySelectorAll("button")].find(b => b.textContent?.trim() === text);
     expect(button).toBeDefined();
     button!.click();
     fixture.detectChanges();
   };
-  return { api, options, click, element, fixture };
+  click(tab === "experts" ? "Пригласить эксперта" : "Изменить", element);
+  const selector = '[aria-labelledby="expert-action-title"]';
+  await vi.waitFor(() => expect(document.querySelector(selector)).toBeTruthy());
+  const dialog = document.querySelector<HTMLElement>(selector)!;
+  const options = [...dialog.querySelectorAll<HTMLInputElement>("input[type=checkbox]")];
+  const clickInDialog = (text: string) => click(text, dialog);
+  return { api, options, click: clickInDialog, dialog, fixture };
 }
 
-it("отправляет приглашение из формы без перезагрузки", () => {
-  const { api, element, fixture } = setup();
-  const email = element.querySelector<HTMLInputElement>("#evaluation-expert-email")!;
+it("отправляет приглашение из формы без перезагрузки", async () => {
+  const { api, dialog, fixture } = await setup("experts");
+  const email = dialog.querySelector<HTMLInputElement>("#evaluation-expert-email")!;
   email.value = "guest@example.com";
   email.dispatchEvent(new Event("input"));
   const submit = new Event("submit", { bubbles: true, cancelable: true });
@@ -116,8 +117,8 @@ it("отправляет приглашение из формы без пере�
 });
 
 describe("Ручное назначение эксперта", () => {
-  it("добавляет только новые Expert.id к выбранному Project.id", () => {
-    const { api, options, click } = setup();
+  it("добавляет только новые Expert.id к выбранному Project.id", async () => {
+    const { api, options, click } = await setup();
     options[2].click();
     click("Добавить к назначениям");
     expect(api.saveProjectExperts).toHaveBeenCalledExactlyOnceWith(12, {
@@ -128,22 +129,19 @@ describe("Ручное назначение эксперта", () => {
     });
   });
 
-  it("сохраняет защищённое назначение при замене остальных", () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
-    try {
-      const { api, options, click } = setup();
-      expect(options[0].disabled).toBe(true);
-      options[1].click();
-      options[2].click();
-      click("Сохранить выбранные назначения");
-      expect(api.saveProjectExperts).toHaveBeenCalledExactlyOnceWith(12, {
-        revision: "assignment-revision",
-        projectIds: [77],
-        expertIds: [8, 10],
-        mode: "replace",
-      });
-    } finally {
-      confirm.mockRestore();
-    }
+  it("сохраняет защищённое назначение при подтверждённой замене", async () => {
+    const { api, options, click } = await setup();
+    expect(options[0].disabled).toBe(true);
+    options[1].click();
+    options[2].click();
+    click("Сохранить выбранные назначения");
+    expect(api.saveProjectExperts).not.toHaveBeenCalled();
+    click("Заменить назначения");
+    expect(api.saveProjectExperts).toHaveBeenCalledExactlyOnceWith(12, {
+      revision: "assignment-revision",
+      projectIds: [77],
+      expertIds: [8, 10],
+      mode: "replace",
+    });
   });
 });

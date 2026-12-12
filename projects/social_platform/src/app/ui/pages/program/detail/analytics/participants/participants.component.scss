@@ -1,6 +1,5 @@
 /** @format */
 
-
 @use "styles/program-management-controls";
 
 app-program-management-participants {
@@ -16,12 +15,10 @@ app-program-management-participants {
   color: var(--black);
 
   .ui-button.ui-button {
-
     @include program-management-controls.compact-action($mobile-padding: 12px);
   }
 
   .ui-field.ui-field {
-
     @include program-management-controls.field-text;
 
     width: 100%;
@@ -84,8 +81,8 @@ app-program-management-participants {
   &__removal-status,
   &__meta {
     margin: 4px 0;
-    overflow-wrap: anywhere;
     color: var(--grey-for-text);
+    overflow-wrap: anywhere;
 
     &:empty { margin: 0; }
   }
@@ -116,8 +113,18 @@ app-program-management-participants {
     height: 1px;
     padding: 0;
     overflow: hidden;
-    white-space: nowrap;
     clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  &__order-chevron {
+    display: block;
+    flex: 0 0 6px;
+    height: 6px;
+    margin: -3px 2px 0;
+    border-right: 1px solid currentcolor;
+    border-bottom: 1px solid currentcolor;
+    transform: rotate(45deg);
   }
 
   &__order-compact,
@@ -134,8 +141,8 @@ app-program-management-participants {
     th,
     td {
       padding: 12px 8px;
-      overflow-wrap: anywhere;
       text-align: left;
+      overflow-wrap: anywhere;
       vertical-align: middle;
       border-bottom: 1px solid var(--medium-grey-for-outline);
     }
@@ -151,8 +158,8 @@ app-program-management-participants {
     }
 
     a {
-      color: var(--accent-text);
       font-weight: 600;
+      color: var(--accent-text);
     }
   }
 
@@ -162,9 +169,9 @@ app-program-management-participants {
 
   &__bulk {
     position: fixed;
-    z-index: 20;
     inset-inline: max(20px, calc((100% - 823px) / 2));
     bottom: max(24px, env(safe-area-inset-bottom));
+    z-index: 20;
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
@@ -224,8 +231,8 @@ app-program-management-participants {
 
       td {
         display: grid;
-        grid-column: 2 / -1;
         grid-template-columns: minmax(0, 92px) minmax(0, 1fr);
+        grid-column: 2 / -1;
         gap: 4px 8px;
         min-width: 0;
         padding: 2px 0;
@@ -319,7 +326,6 @@ app-program-management-participants {
     justify-content: space-between;
     min-height: 44px;
   }
-
 }
 
 .participants-filters__period {

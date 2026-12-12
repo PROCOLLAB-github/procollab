@@ -3,7 +3,7 @@
 import { inject as injectReleaseLayout } from "@angular/core";
 import { DesktopLayoutService as ReleaseDesktopLayoutService } from "../../../services/desktop-layout.service";
 
-import { ChangeDetectionStrategy, Component, input } from "@angular/core";
+import { ChangeDetectionStrategy, Component, computed, input, signal } from "@angular/core";
 
 /**
  * Компонент для отображения аватара пользователя.
@@ -36,6 +36,15 @@ export class AvatarComponent {
 
   /** URL изображения аватара */
   url = input.required<string | undefined>();
+  readonly fallbackLabel = input<string>();
+  private readonly failedUrl = signal<string | undefined>(undefined);
+  protected readonly showInitials = computed(
+    () => !!this.fallbackLabel() && (!this.url() || this.failedUrl() === this.url()),
+  );
+
+  protected showFallback(): void {
+    if (this.fallbackLabel()) this.failedUrl.set(this.url());
+  }
 
   /** Размер аватара в пикселях */
   size = input(50);

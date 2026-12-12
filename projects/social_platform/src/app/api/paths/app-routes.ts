@@ -50,21 +50,22 @@ export const AppRoutes = {
     managed: () => "/office/program/managed",
     launch: (id: number | string) => `/office/program/${id}/launch`,
     preview: (id: number | string) => `/office/program/${id}/preview`,
-    management: (id: number | string) => `/office/program/${id}/management/settings`,
+    management: (id: number | string, section = "settings") =>
+      `/office/program/${id}/management/${section}`,
     detail: (programId: number | string) => `/office/program/${programId}`,
     projects: (programId: number | string) => `/office/program/${programId}/projects`,
     projectsRating: (programId: number | string) => `/office/program/${programId}/projects-rating`,
     projectAssessment: (programId: number | string, projectId: number | string) =>
       `/office/program/${programId}/projects-rating/${projectId}`,
     evaluationManagement: (programId: number | string) =>
-      `/office/program/${programId}/analytics/evaluation`,
-    analytics: (programId: number | string) => `/office/program/${programId}/analytics`,
+      `/office/program/${programId}/management/settings`,
+    analytics: (programId: number | string) => `/office/program/${programId}/management/analytics`,
     analyticsParticipants: (programId: number | string) =>
       `/office/program/${programId}/management/participants`,
     analyticsProjects: (programId: number | string) =>
-      `/office/program/${programId}/analytics/projects`,
+      `/office/program/${programId}/management/projects`,
     analyticsCertificates: (programId: number | string) =>
-      `/office/program/${programId}/analytics/certificates`,
+      `/office/program/${programId}/management/certificates`,
     members: (programId: number | string) => `/office/program/${programId}/members`,
     register: (programId: number | string) => `/office/program/${programId}/register`,
   },

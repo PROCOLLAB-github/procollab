@@ -36,6 +36,14 @@ export class ResultProjectScoresComponent {
     value == null
       ? "—"
       : value.toLocaleString("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  initials(expert: ResultExpert): string {
+    return expert.name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map(part => part[0])
+      .join("");
+  }
   value(expert: ResultExpert, criterion: ManagementCriterion): string {
     const value = expert.values.find(v => v.criterionId === criterion.id)?.value;
     return value === "True" && criterion.type === "bool"

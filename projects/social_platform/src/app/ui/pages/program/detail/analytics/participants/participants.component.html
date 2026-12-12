@@ -6,7 +6,7 @@
       [programId]="program.id"
       [name]="program.name"
       [draft]="program.draft === true"
-      [status]="program.draft ? '' : 'Опубликована'"
+      [status]="registrationStatus(program.datetimeRegistrationEnds, program.datetimeFinished)"
       active="participants"
     />
   }
@@ -104,7 +104,7 @@
             <span class="participants__order-compact" aria-hidden="true">
               {{ query().order === "activity_desc" ? "Активные ↑" : "Неактивные ↑" }}
             </span>
-            <i appIcon icon="chevron-down" appSquare="16" aria-hidden="true"></i>
+            <span class="participants__order-chevron" aria-hidden="true"></span>
           </button>
         </div>
       </div>

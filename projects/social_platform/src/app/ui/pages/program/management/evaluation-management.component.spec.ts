@@ -6,17 +6,17 @@ import { Router, provideRouter } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
 import { of } from "rxjs";
 import { ApiService } from "@corelib";
-import { ProgramDetailMainUIInfoService } from "@api/program/facades/detail/ui/program-detail-main-ui-info.service";
+import { GetProgramUseCase } from "@api/program/use-cases/get-program.use-case";
 import { EvaluationUseCase } from "@api/program/use-cases/evaluation.use-case";
 import { Program } from "@domain/program/program.model";
-import { PROGRAM_DETAIL_ROUTES } from "@ui/routes/program/detail.routes";
+import { PROGRAM_ROUTES } from "@ui/routes/program/program.routes";
 import { ManagementCriteriaComponent } from "./criteria/criteria.component";
 import { EvaluationManagementComponent } from "./evaluation-management.component";
 
-const route = PROGRAM_DETAIL_ROUTES[0].children!.find(
-  route => route.path === "analytics/evaluation",
-)!;
-const path = "/office/program/12/analytics/evaluation";
+const legacy = "/office/program/12/analytics/evaluation";
+const base = "/office/program/12/management";
+const criteriaPath = base + "/settings?tab=criteria";
+const expertsPath = base + "/experts";
 
 async function setup(manager = true) {
   const api = {
@@ -56,24 +56,30 @@ async function setup(manager = true) {
     providers: [
       provideRouter([
         {
-          path: "office/program/:programId",
-          children: [
-            { ...route, loadComponent: undefined, component: EvaluationManagementComponent },
-          ],
+          path: "office/program",
+          children: PROGRAM_ROUTES,
         },
       ]),
-      ProgramDetailMainUIInfoService,
+      {
+        provide: GetProgramUseCase,
+        useValue: {
+          execute: () =>
+            of({
+              ok: true,
+              value: {
+                ...Program.default(),
+                id: 12,
+                name: "Программа",
+                draft: true,
+                isUserManager: manager,
+                isUserExpert: !manager,
+              },
+            }),
+        },
+      },
       { provide: EvaluationUseCase, useValue: api },
       { provide: ApiService, useValue: { get: () => of({ seen: [] }) } },
     ],
-  });
-  TestBed.inject(ProgramDetailMainUIInfoService).program.set({
-    ...Program.default(),
-    id: 12,
-    name: "Программа",
-    draft: true,
-    isUserManager: manager,
-    isUserExpert: !manager,
   });
   const harness = await RouterTestingHarness.create();
   const router = TestBed.inject(Router);
@@ -81,15 +87,15 @@ async function setup(manager = true) {
 }
 
 describe("Навигация по оцениванию", () => {
-  it("открывает критерии, экспертов, назначения и результаты по параметру tab", async () => {
-    const { api, harness } = await setup();
-    for (const [tab, title, child] of [
-      ["criteria", "Критерии", "app-management-criteria"],
-      ["experts", "Эксперты", "app-management-experts"],
-      ["allocation", "Назначения", "#evaluation-assignment-project"],
-      ["results", "Результаты", "app-management-results"],
+  it("открывает все четыре вкладки по адресам Dev и перенаправляет старые ссылки", async () => {
+    const { api, harness, router } = await setup();
+    for (const [url, title, child] of [
+      [criteriaPath, "Критерии", "app-management-criteria"],
+      [expertsPath, "Эксперты", "app-management-experts"],
+      [base + "/projects?tab=allocation", "Распределение", "app-management-experts"],
+      [base + "/results", "Результаты", "app-management-results"],
     ]) {
-      await harness.navigateByUrl(path + "?tab=" + tab, EvaluationManagementComponent);
+      await harness.navigateByUrl(url, EvaluationManagementComponent);
       const host = harness.routeNativeElement!;
       expect(
         host.querySelector(".evaluation-management__sections [aria-current]")?.textContent?.trim(),
@@ -97,14 +103,22 @@ describe("Навигация по оцениванию", () => {
       expect(host.querySelector(child)).toBeTruthy();
     }
     expect(api.criteria).toHaveBeenCalledExactlyOnceWith(12);
-    expect(api.workspace).toHaveBeenCalledExactlyOnceWith(12);
+    expect(api.workspace.mock.calls).toEqual([[12], [12]]);
     expect(api.results).toHaveBeenCalledExactlyOnceWith(12);
+    await harness.navigateByUrl(
+      legacy + "?tab=allocation&expert=6#project",
+      EvaluationManagementComponent,
+    );
+    const redirected = router.parseUrl(router.url);
+    expect(router.url).toContain(base + "/projects");
+    expect(redirected.queryParams).toEqual({ tab: "allocation", expert: "6" });
+    expect(redirected.fragment).toBe("project");
   });
 
   it("оставляет правки критериев после Escape и меняет вкладку после подтверждения", async () => {
     const { api, harness, router } = await setup();
     vi.spyOn(TestBed.inject(InteractivityChecker), "isFocusable").mockReturnValue(true);
-    await harness.navigateByUrl(path, EvaluationManagementComponent);
+    await harness.navigateByUrl(criteriaPath, EvaluationManagementComponent);
     const root = harness.routeDebugElement!;
     const criteria = root.query(By.directive(ManagementCriteriaComponent))
       .componentInstance as ManagementCriteriaComponent;
@@ -113,7 +127,7 @@ describe("Навигация по оцениванию", () => {
     criteria.apply();
     expect(criteria.dirty()).toBe(true);
 
-    const changeTab = () => router.navigateByUrl(path + "?tab=experts");
+    const changeTab = () => router.navigateByUrl(expertsPath);
     const stayButton = () =>
       document.querySelector<HTMLButtonElement>(
         '[aria-labelledby="evaluation-discard-title"] [cdkFocusInitial]',
@@ -123,7 +137,7 @@ describe("Навигация по оцениванию", () => {
     await vi.waitFor(() => expect(document.activeElement).toBe(stayButton()));
     stayButton()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     expect(await cancelled).toBe(false);
-    expect(router.url).toBe(path);
+    expect(router.url).toBe(criteriaPath);
     expect(criteria.criteria().map(criterion => criterion.name)).toEqual(["Сроки"]);
     expect(api.workspace).not.toHaveBeenCalled();
 
@@ -133,12 +147,12 @@ describe("Навигация по оцениванию", () => {
       .find(button => button.textContent?.trim() === "Закрыть без сохранения")!
       .click();
     expect(await accepted).toBe(true);
-    expect(router.url).toBe(path + "?tab=experts");
+    expect(router.url).toBe(expertsPath);
   });
 
   it("показывает отказ эксперту без запросов оценивания", async () => {
     const { api, harness } = await setup(false);
-    await harness.navigateByUrl(path + "?tab=results", EvaluationManagementComponent);
+    await harness.navigateByUrl(base + "/results", EvaluationManagementComponent);
     expect(harness.routeNativeElement?.textContent).toContain(
       "Оценивание доступно организаторам программы.",
     );
