@@ -12,7 +12,8 @@ export interface ResultExpert {
 }
 export interface ResultProject {
   id: number;
-  projectId: number;
+  projectId?: number;
+  solutionId?: number;
   name: string;
   caseName: string | null;
   completed: number;

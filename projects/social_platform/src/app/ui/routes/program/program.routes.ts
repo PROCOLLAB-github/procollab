@@ -85,9 +85,10 @@ export const PROGRAM_ROUTES: Routes = [
       {
         ...programContext,
         path: ":programId/management/analytics",
+        data: { managementPage: "analytics" },
         loadComponent: () =>
-          import("@ui/pages/program/detail/analytics/analytics.component").then(
-            m => m.ProgramAnalyticsComponent,
+          import("@ui/pages/program/management/management-projects-overview.component").then(
+            m => m.ProgramManagementProjectsOverviewComponent,
           ),
       },
       {
@@ -101,10 +102,12 @@ export const PROGRAM_ROUTES: Routes = [
       {
         ...programContext,
         path: ":programId/management/projects",
+        data: { managementPage: "projects" },
         loadComponent: () =>
-          import("@ui/pages/program/detail/analytics/projects/projects.component").then(
-            m => m.ProgramManagementProjectsComponent,
+          import("@ui/pages/program/management/management-projects-overview.component").then(
+            m => m.ProgramManagementProjectsOverviewComponent,
           ),
+        canDeactivate: [component => component?.canLeave() ?? true],
       },
       {
         ...programContext,

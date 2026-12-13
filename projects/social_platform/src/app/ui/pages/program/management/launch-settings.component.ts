@@ -54,6 +54,7 @@ import {
 } from "@domain/program/program-launch-settings.model";
 import { evaluationError } from "@utils/evaluation-workspace";
 import { ProgramManagementHeaderComponent } from "./management-header.component";
+import { ManagementSolutionFormComponent } from "./solution-form/solution-form.component";
 import { ManagementProjectFormComponent } from "./project-form/project-form.component";
 import { ProgramMaterialsComponent } from "./program-materials.component";
 import { ManagementOrganizersComponent } from "./organizers/organizers.component";
@@ -145,6 +146,7 @@ function toMoscowInput(value: string | null): string {
     ProgramManagementHeaderComponent,
     ProgramMaterialsComponent,
     ManagementProjectFormComponent,
+    ManagementSolutionFormComponent,
     A11yModule,
     CdkMenuModule,
     DialogHeaderComponent,
@@ -185,6 +187,7 @@ export class ProgramLaunchSettingsComponent {
   readonly confirmSaveAndMove = signal(false);
   readonly publicationConfirm = signal(false);
   readonly projectFormBusy = signal(false);
+  protected readonly solutionFormStatus = signal({ dirty: false, busy: false });
   private confirmResolve: ((choice: "stay" | "discard" | "save") => void) | null = null;
   private confirmTrigger: HTMLElement | null = null;
   readonly focusCases = signal(false);
@@ -304,7 +307,8 @@ export class ProgramLaunchSettingsComponent {
       !!this.materialsEditor()?.hasUnsavedChanges() ||
       !!this.organizersEditor()?.dirty() ||
       !!this.registrationEditor()?.hasUnsavedChanges() ||
-      !!this.projectFormEditor()?.dirty()
+      !!this.projectFormEditor()?.dirty() ||
+      (this.tab() === "project-form" && this.solutionFormStatus().dirty)
     );
   }
 
@@ -313,6 +317,7 @@ export class ProgramLaunchSettingsComponent {
       this.saving() ||
       !!this.uploading() ||
       this.projectFormBusy() ||
+      (this.tab() === "project-form" && this.solutionFormStatus().busy) ||
       !!this.materialsEditor()?.busy() ||
       !!this.organizersEditor()?.busy() ||
       !!this.registrationEditor()?.busy()
@@ -475,6 +480,24 @@ export class ProgramLaunchSettingsComponent {
         queryParams: { tab: "materials", return: this.fromLaunch() ? "launch" : null },
       })
       .finally(() => (this.skipDirtyGuard = false));
+  }
+
+  protected refreshSolutionSettingsVersion(programId: number): void {
+    this.api
+      .settings(programId)
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: settings => {
+          const current = this.program();
+          if (current?.id === programId && settings.updatedAt > current.updatedAt) {
+            this.updateVersion(settings.updatedAt);
+          }
+        },
+        error: () =>
+          this.saveError.set(
+            "Не удалось обновить версию настроек. Обновите данные перед сохранением.",
+          ),
+      });
   }
 
   updateVersion(updatedAt: string): void {

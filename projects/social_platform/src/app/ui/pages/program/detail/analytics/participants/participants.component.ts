@@ -66,6 +66,7 @@ import {
   timer,
 } from "rxjs";
 
+import { SolutionRegistrationRemovalComponent } from "@ui/pages/program/management/solution-applications/solution-registration-removal.component";
 import { ParticipantRemovalDialogComponent } from "./participant-removal-dialog.component";
 
 const EXPORT_POLL_INTERVAL_MS = 3000;
@@ -89,6 +90,7 @@ const ACTIVITY_ORDER = [
     ModalComponent,
     PaginationComponent,
     ParticipantRemovalDialogComponent,
+    SolutionRegistrationRemovalComponent,
     ProgramManagementHeaderComponent,
     ReactiveFormsModule,
     RouterLink,

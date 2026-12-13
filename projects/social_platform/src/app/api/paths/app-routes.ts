@@ -10,6 +10,8 @@ export const AppRoutes = {
     root: () => "/office",
     feed: () => "/office/feed",
     evaluation: () => "/office/evaluation",
+    projectEvaluation: (programId: number | string, projectId: number | string) =>
+      `/office/evaluation/${programId}/projects/${projectId}`,
     chats: () => "/office/chats",
     members: () => "/office/members",
     vacancies: () => "/office/vacancies/all",
@@ -59,6 +61,15 @@ export const AppRoutes = {
       `/office/program/${programId}/projects-rating/${projectId}`,
     evaluationManagement: (programId: number | string) =>
       `/office/program/${programId}/management/settings`,
+    publishedSolutions: (programId: number | string) =>
+      `/office/program/${programId}/published-solutions`,
+    publishedSolution: (programId: number | string, solutionId: number | string) =>
+      `/office/program/${programId}/published-solutions/${solutionId}`,
+    solutionCreate: (programId: number | string) => `/office/program/${programId}/solutions/new`,
+    solution: (programId: number | string, solutionId: number | string) =>
+      `/office/program/${programId}/solutions/${solutionId}`,
+    solutionEdit: (programId: number | string, solutionId: number | string) =>
+      `/office/program/${programId}/solutions/${solutionId}/edit`,
     analytics: (programId: number | string) => `/office/program/${programId}/management/analytics`,
     analyticsParticipants: (programId: number | string) =>
       `/office/program/${programId}/management/participants`,

@@ -397,9 +397,17 @@
 </app-modal>
 
 @if (removalRequest(); as request) {
-  <app-participant-removal-dialog
-    [request]="request"
-    (closed)="removalRequest.set(null)"
-    (removed)="registrationsRemoved(request, $event)"
-  />
+  @if (managerProgram()?.solutionStorageMode === "solution") {
+    <app-solution-registration-removal
+      [request]="{ programId: request.programId, ids: request.registrationIds }"
+      (closed)="removalRequest.set(null)"
+      (completed)="registrationsRemoved(request, $event)"
+    />
+  } @else {
+    <app-participant-removal-dialog
+      [request]="request"
+      (closed)="removalRequest.set(null)"
+      (removed)="registrationsRemoved(request, $event)"
+    />
+  }
 }

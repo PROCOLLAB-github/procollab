@@ -6,6 +6,8 @@ import { provideRouter } from "@angular/router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ProgramRoleWidgetComponent } from "./program-role-widget.component";
 import { ProgramRoleWidgetService } from "@api/program/facades/detail/program-role-widget.service";
+import { ProgramDetailMainUIInfoService } from "@api/program/facades/detail/ui/program-detail-main-ui-info.service";
+import { Program } from "@domain/program/program.model";
 import { DetailProgramInfoService } from "@ui/widgets/detail/services/program/detail-program-info.service";
 import { AsyncState, failure, loading, success } from "@domain/shared/async-state";
 import { ProgramRoleWidget, ProgramWidgetError } from "@domain/program/program-role-widget.model";
@@ -35,6 +37,10 @@ describe("ProgramRoleWidgetComponent", () => {
       providers: [
         provideRouter([]),
         {
+          provide: ProgramDetailMainUIInfoService,
+          useValue: { program: signal(Program.default()) },
+        },
+        {
           provide: DetailProgramInfoService,
           useValue: { addNewProject: create, applicationPending: signal(false) },
         },
@@ -43,7 +49,10 @@ describe("ProgramRoleWidgetComponent", () => {
     TestBed.overrideComponent(ProgramRoleWidgetComponent, {
       set: {
         providers: [
-          { provide: ProgramRoleWidgetService, useValue: { state, retry, programId: signal(12) } },
+          {
+            provide: ProgramRoleWidgetService,
+            useValue: { state, retry, programId: signal(12), participantOnly: signal(false) },
+          },
         ],
       },
     });
@@ -60,10 +69,10 @@ describe("ProgramRoleWidgetComponent", () => {
     expect(f.nativeElement.querySelector(".widget__skeleton")).toBeTruthy();
     expect(f.nativeElement.querySelector("dd")).toBeNull();
   });
-  it("opens the exact project from both name and action and retains full accessible names", () => {
+  it("opens the exact project from its name and retains the full accessible name", () => {
     const f = render(participant);
     const links = f.nativeElement.querySelectorAll("a");
-    expect(links).toHaveLength(2);
+    expect(links).toHaveLength(1);
     for (const link of links)
       expect(link.getAttribute("href")).toBe("/office/projects/5?programLinkId=34");
     expect(links[0].textContent).toContain(participant.participant.participantProject!.name);
@@ -141,7 +150,7 @@ describe("ProgramRoleWidgetComponent", () => {
       participant: { ...participant.participant, stage: "not_submitted", submissionOpen: false },
     });
     expect(f.nativeElement.textContent).toContain("Не отправлен");
-    expect(f.nativeElement.querySelectorAll("a")).toHaveLength(2);
+    expect(f.nativeElement.querySelectorAll("a")).toHaveLength(1);
   });
   it("shows four organizer counts without a standalone percentage", () => {
     const f = render({
@@ -179,7 +188,7 @@ describe("ProgramRoleWidgetComponent", () => {
     expect(f.nativeElement.querySelectorAll("dd")).toHaveLength(2);
     expect(f.nativeElement.textContent).toContain("Нет назначенных проектов");
     expect(f.nativeElement.querySelector("a").getAttribute("href")).toBe(
-      "/office/program/12/projects-rating",
+      "/office/evaluation?program=12",
     );
   });
   it("renders open counters as inapplicable", () => {

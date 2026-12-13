@@ -27,6 +27,16 @@
     min-width: 0;
   }
 
+  &__choices label {
+    display: flex;
+    gap: var(--ui-space-sm);
+    align-items: center;
+  }
+
+  .ui-choice {
+    @include ui-foundation.choice;
+  }
+
   footer {
     display: flex;
     flex-wrap: wrap;

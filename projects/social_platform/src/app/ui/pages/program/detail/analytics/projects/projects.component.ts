@@ -3,6 +3,7 @@
 import { A11yModule } from "@angular/cdk/a11y";
 import { BreakpointObserver } from "@angular/cdk/layout";
 import { DatePipe } from "@angular/common";
+import { HttpErrorResponse } from "@angular/common/http";
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -44,6 +45,7 @@ import { SnackbarService } from "@domain/shared/snackbar.service";
 import {
   AvatarComponent,
   ButtonDirective,
+  ChoiceDirective,
   DialogHeaderComponent,
   FieldDirective,
   IconComponent,
@@ -61,6 +63,14 @@ import { programManagementStatus } from "@utils/program-deadlines";
 import { analyticsRequestError } from "@utils/program-analytics-assignment";
 import { presentationHref, saveCaseProjects } from "@utils/program-case-analytics";
 import { combineLatest, map, of } from "rxjs";
+import {
+  ProgramManagementProjectBulkService,
+  ProjectBulkAction,
+  ProjectBulkRequest,
+  ProjectBulkResult,
+  ProjectBulkSelectedRow,
+} from "@api/program/program-management-project-bulk.service";
+import { ProjectBulkDialogComponent, projectBulkError } from "./project-bulk-dialog.component";
 import { ProgramProjectSubmitTarget } from "@api/program/program-management-project-submit.service";
 import { ProgramProjectCaseTarget } from "@api/program/program-management-project-case.service";
 import { ProgramProjectDetachTarget } from "@api/program/program-management-project-detach.service";
@@ -120,12 +130,14 @@ interface ProjectsExportRequest {
     A11yModule,
     AvatarComponent,
     ButtonDirective,
+    ChoiceDirective,
     DatePipe,
     DialogHeaderComponent,
     FieldDirective,
     IconComponent,
     ModalComponent,
     PaginationComponent,
+    ProjectBulkDialogComponent,
     ProjectCaseDialogComponent,
     ProjectDetachDialogComponent,
     ProjectSubmitDialogComponent,
@@ -136,7 +148,11 @@ interface ProjectsExportRequest {
     TableDirective,
   ],
   templateUrl: "./projects.component.html",
-  styleUrl: "./projects.component.scss",
+  styleUrls: [
+    "./projects.component.scss",
+    "./projects-interactions.scss",
+    "./projects-bulk-selection.scss",
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProgramManagementProjectsComponent {
@@ -147,6 +163,7 @@ export class ProgramManagementProjectsComponent {
   private readonly program = inject(ProgramDetailMainUIInfoService).program;
   private readonly exportProjects = inject(ExportProgramCaseProjectsUseCase);
   private readonly getProjects = inject(GetProgramCaseProjectsUseCase);
+  private readonly bulkProjects = inject(ProgramManagementProjectBulkService);
   private readonly getFilters = inject(GetProgramFiltersUseCase);
   private readonly getLinkFields = inject(GetProgramLinkFieldsUseCase);
   private readonly snackbar = inject(SnackbarService);
@@ -203,6 +220,49 @@ export class ProgramManagementProjectsComponent {
     query: this.query(),
   }));
   private readonly pageRefresh = signal(0);
+  private readonly bulkScope = computed(() => {
+    const { selection, search, submission, evaluation } = this.query();
+    return JSON.stringify([this.managerProgramId(), selection, search, submission, evaluation]);
+  });
+  protected readonly bulkSelection = linkedSignal({
+    source: this.bulkScope,
+    computation: () => new Map<number, ProjectBulkSelectedRow>(),
+  });
+  protected readonly bulkAction = linkedSignal({
+    source: this.bulkScope,
+    computation: (): ProjectBulkRequest | null => null,
+  });
+  protected readonly bulkSelectionError = linkedSignal({
+    source: this.bulkScope,
+    computation: () => "",
+  });
+  protected readonly bulkSelecting = linkedSignal({
+    source: this.bulkScope,
+    computation: () => false,
+  });
+  private readonly bulkSelectionRequest = linkedSignal({
+    source: this.bulkScope,
+    computation: (): { programId: number; query: ProjectsQuery } | null => null,
+  });
+  private bulkTrigger?: HTMLElement;
+  protected readonly allBulkSelected = computed(() => {
+    const page = this.pageState();
+    return (
+      page.status === "success" &&
+      !!page.data.count &&
+      page.data.count === this.bulkSelection().size &&
+      page.data.results.every(row => this.bulkSelection().has(row.programProjectId))
+    );
+  });
+  protected readonly bulkAssignmentReason = computed(() => {
+    if (!this.submissionApplicable()) return "В программе нет конкурсного оценивания.";
+    const rows = [...this.bulkSelection().values()];
+    if (rows.some(row => row.draft)) return "В выборе есть черновики проектов.";
+    if (rows.some(row => !row.submitted)) return "В выборе есть проекты без сданного решения.";
+    if (new Set(rows.map(row => row.caseName)).size > 1)
+      return "Для массового назначения выберите проекты одного кейса.";
+    return "";
+  });
   private selectedOnReturn = Number(this.route.snapshot.queryParamMap.get("selected"));
   protected readonly exportRequest = linkedSignal({
     source: this.managerProgramId,
@@ -316,9 +376,47 @@ export class ProgramManagementProjectsComponent {
 
   constructor() {
     effect(onCleanup => {
+      const context = this.bulkSelectionRequest();
+      if (!context) return;
+      const { selection, search, submission, evaluation } = context.query;
+      const request = this.bulkProjects
+        .selection(context.programId, selection, {
+          search,
+          submission,
+          evaluation,
+        })
+        .subscribe({
+          next: result => {
+            if (this.bulkSelectionRequest() !== context) return;
+            const rows = new Map(result.projects.map(row => [row.id, row]));
+            if (
+              rows.size !== result.totalCount ||
+              rows.size !== result.ids.length ||
+              result.ids.some(id => !rows.has(id))
+            ) {
+              this.bulkSelectionError.set("Состав выборки изменился. Обновите список проектов.");
+            } else {
+              this.bulkSelection.set(rows);
+            }
+            this.bulkSelecting.set(false);
+            this.bulkSelectionRequest.set(null);
+          },
+          error: (error: HttpErrorResponse) => {
+            if (this.bulkSelectionRequest() !== context) return;
+            this.bulkSelectionError.set(
+              projectBulkError(error, "Не удалось выбрать проекты по фильтрам."),
+            );
+            this.bulkSelecting.set(false);
+            this.bulkSelectionRequest.set(null);
+          },
+        });
+      onCleanup(() => request.unsubscribe());
+    });
+
+    effect(onCleanup => {
       const input = this.searchInput();
       const programId = this.managerProgramId();
-      if (programId === null) return;
+      if (programId === null || this.bulkAction()) return;
       const timer = setTimeout(() => this.applySearch(input), 300);
       onCleanup(() => clearTimeout(timer));
     });
@@ -646,6 +744,101 @@ export class ProgramManagementProjectsComponent {
     });
   }
 
+  protected toggleBulkRow(row: ProgramCaseProject, checked: boolean): void {
+    this.bulkSelection.update(selection => {
+      const result = new Map(selection);
+      if (checked) {
+        result.set(row.programProjectId, {
+          id: row.programProjectId,
+          caseName: row.case.name,
+          submitted: row.submitted,
+          draft: row.draft === true,
+        });
+      } else {
+        result.delete(row.programProjectId);
+      }
+      return result;
+    });
+  }
+
+  protected selectAllBulk(checked: boolean): void {
+    if (!checked) {
+      this.clearBulkSelection();
+      return;
+    }
+    const programId = this.managerProgramId();
+    if (programId === null || this.bulkSelecting()) return;
+    this.bulkSelecting.set(true);
+    this.bulkSelectionError.set("");
+    this.bulkSelectionRequest.set({ programId, query: this.query() });
+  }
+
+  protected clearBulkSelection(): void {
+    this.bulkSelectionRequest.set(null);
+    this.bulkSelecting.set(false);
+    this.bulkSelectionError.set("");
+    this.bulkSelection.set(new Map());
+  }
+
+  protected openBulkAction(action: ProjectBulkAction, event: Event): void {
+    const programId = this.managerProgramId();
+    const ids = [...this.bulkSelection().keys()];
+    if (
+      programId === null ||
+      !ids.length ||
+      this.bulkSelecting() ||
+      !this.submissionApplicable() ||
+      (action === "assign" && this.bulkAssignmentReason())
+    )
+      return;
+    if (action === "assign" && ids.length === 1) {
+      void this.router.navigate([AppRoutes.program.management(programId, "projects")], {
+        queryParams: { tab: "allocation", project: ids[0] },
+      });
+      return;
+    }
+    this.bulkTrigger = event.currentTarget as HTMLElement;
+    this.bulkAction.set({ programId, action, ids });
+  }
+
+  protected closeBulkAction(): void {
+    const trigger = this.bulkTrigger;
+    this.bulkTrigger = undefined;
+    this.bulkAction.set(null);
+    afterNextRender(
+      () => {
+        const fallback =
+          this.host.nativeElement.querySelector<HTMLElement>("#program-projects-title");
+        (trigger?.isConnected ? trigger : fallback)?.focus({ preventScroll: true });
+      },
+      { injector: this.injector },
+    );
+  }
+
+  protected bulkCompleted(result: ProjectBulkResult): void {
+    const action = this.bulkAction();
+    if (!action || action.programId !== this.managerProgramId()) return;
+    this.closeBulkAction();
+    this.clearBulkSelection();
+    const submitted = action.action === "submit";
+    this.snackbar.success(
+      submitted
+        ? `Сдано проектов: ${result.changedCount}.`
+        : `Новых назначений: ${result.changedCount}.`,
+    );
+    const page = this.pageState();
+    const query = this.query();
+    if (submitted && query.submission === "not_submitted" && page.status === "success") {
+      const remaining = Math.max(0, page.data.count - result.changedCount);
+      const lastOffset = Math.max(0, Math.ceil(remaining / this.pageSize) - 1) * this.pageSize;
+      if (query.offset > lastOffset) {
+        this.query.update(value => ({ ...value, offset: lastOffset }));
+        return;
+      }
+    }
+    this.pageRefresh.update(value => value + 1);
+  }
+
   protected changePage(step: -1 | 1): void {
     this.query.update(query => ({
       ...query,
@@ -672,6 +865,7 @@ export class ProgramManagementProjectsComponent {
   protected caseChanged(result: { target: ProgramProjectCaseTarget; caseName: string }): void {
     if (this.managerProgramId() !== result.target.programId) return;
     this.caseAction.set(null);
+    this.clearBulkSelection();
     this.snackbar.success(`Кейс проекта изменён на «${result.caseName}».`);
     this.pageRefresh.update(value => value + 1);
   }
@@ -692,6 +886,7 @@ export class ProgramManagementProjectsComponent {
   }): void {
     if (this.managerProgramId() !== result.target.programId) return;
     this.submitAction.set(null);
+    this.clearBulkSelection();
     this.snackbar.success(result.alreadySubmitted ? "Проект уже сдан." : "Проект сдан.");
     this.pageRefresh.update(value => value + 1);
   }
@@ -709,6 +904,7 @@ export class ProgramManagementProjectsComponent {
   protected projectDetached(target: ProgramProjectDetachTarget): void {
     if (this.managerProgramId() !== target.programId) return;
     this.detachAction.set(null);
+    this.clearBulkSelection();
     this.selectedProject.set(null);
     this.teamProject.set(null);
     this.pageState.set(loading());

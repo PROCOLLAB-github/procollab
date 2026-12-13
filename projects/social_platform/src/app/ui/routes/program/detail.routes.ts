@@ -1,6 +1,6 @@
 /** @format */
 
-import { Routes } from "@angular/router";
+import { CanDeactivateFn, Routes } from "@angular/router";
 import { ProgramListComponent } from "../../pages/program/detail/list/list.component";
 import { ProgramDetailResolver } from "../../pages/program/detail/detail.resolver";
 import { DeatilComponent } from "@ui/widgets/detail/detail.component";
@@ -9,8 +9,36 @@ import { ProgramProjectsResolver } from "@ui/pages/program/detail/list/projects.
 import { ProgramMembersResolver } from "@ui/pages/program/detail/list/members.resolver";
 import { ProgramDetailMainUIInfoService } from "@api/program/facades/detail/ui/program-detail-main-ui-info.service";
 
+const canLeaveSolution: CanDeactivateFn<
+  { canLeave(): boolean | Promise<boolean> } | null
+> = component => component?.canLeave() ?? true;
+
 /** Маршруты детальной страницы программы: информация, проекты и участники. */
 export const PROGRAM_DETAIL_ROUTES: Routes = [
+  {
+    path: "solutions-rating",
+    providers: [ProgramDetailMainUIInfoService],
+    resolve: { data: ProgramDetailResolver },
+    runGuardsAndResolvers: "pathParamsChange",
+    loadComponent: () =>
+      import("@ui/pages/program/solution-evaluation/solution-evaluation-list.component").then(
+        m => m.SolutionEvaluationListComponent,
+      ),
+  },
+  {
+    path: "solutions/:solutionId/evaluation",
+    canDeactivate: [canLeaveSolution],
+    loadComponent: () =>
+      import("@ui/pages/program/solution-evaluation/solution-evaluation.component").then(
+        m => m.SolutionEvaluationComponent,
+      ),
+  },
+  ...["solutions/new", "solutions/:solutionId/edit", "solutions/:solutionId"].map(path => ({
+    path,
+    canDeactivate: [canLeaveSolution],
+    loadComponent: () =>
+      import("@ui/pages/program/solution/solution.component").then(m => m.ProgramSolutionComponent),
+  })),
   {
     path: "",
     component: DeatilComponent,
@@ -23,13 +51,23 @@ export const PROGRAM_DETAIL_ROUTES: Routes = [
     runGuardsAndResolvers: "always",
     data: { listType: "program" },
     children: [
+      ...["published-solutions", "published-solutions/:solutionId"].map(path => ({
+        path,
+        loadComponent: () =>
+          import("@ui/pages/program/published-solutions/published-solutions.component").then(
+            m => m.PublishedSolutionsComponent,
+          ),
+      })),
       {
         path: "",
         component: ProgramDetailMainComponent,
       },
       {
         path: "projects",
-        component: ProgramListComponent,
+        loadComponent: () =>
+          import("@ui/pages/program/published-solutions/published-projects.component").then(
+            m => m.ProgramProjectsPageComponent,
+          ),
         resolve: {
           data: ProgramProjectsResolver,
         },

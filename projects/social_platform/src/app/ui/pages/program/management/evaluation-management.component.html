@@ -25,11 +25,22 @@
       <app-management-results
         [programId]="program.id"
         [submissionApplicable]="program.isCompetitive !== false"
+        [solutionMode]="program.solutionStorageMode === 'solution'"
+      />
+    } @else if (program.solutionStorageMode === "solution") {
+      <app-solution-experts
+        [programId]="program.id"
+        [tab]="section() === 'allocation' ? 'distribution' : 'experts'"
+        [allocationExpertId]="section() === 'allocation' ? allocationExpertId() : null"
+        [confirmDiscard]="confirmDiscard"
+        (statusChange)="solutionExpertStatus.set($event)"
+        (expertsRequested)="openSolutionExperts(program.id)"
       />
     } @else {
       <app-management-experts
         [programId]="program.id"
         [tab]="section() === 'allocation' ? 'distribution' : 'experts'"
+        [allocationProjectLinkId]="section() === 'allocation' ? allocationProjectLinkId() : null"
         [allocationExpertId]="section() === 'allocation' ? allocationExpertId() : null"
         (busyChange)="expertsBusy.set($event)"
       />

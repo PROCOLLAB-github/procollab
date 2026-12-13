@@ -3,7 +3,7 @@
 import { HTTP_INTERCEPTORS, provideHttpClient, withInterceptorsFromDi } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
-import { provideRouter } from "@angular/router";
+import { provideRouter, Router } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
 import { AppRoutes } from "@api/paths/app-routes";
 import { ProgramDetailMainUIInfoService } from "@api/program/facades/detail/ui/program-detail-main-ui-info.service";
@@ -198,6 +198,184 @@ describe("Список проектов программы", () => {
       .dispatchEvent(new Event("submit", { cancelable: true }));
     harness.detectChanges();
   }
+
+  it("выбирает связи из всего фильтра, сохраняет выбор между страницами и сбрасывает при новом поиске", async () => {
+    setProgram(12);
+    await open();
+    expectFilters().flush(filters);
+    expectProjects().flush({ ...allProjects, count: 21, next: "/next/" });
+    harness.detectChanges();
+
+    const header = () =>
+      host().querySelector<HTMLInputElement>(
+        'thead input[aria-label="Выбрать все проекты по фильтрам"]',
+      )!;
+    const rowChoice = () => host().querySelector<HTMLInputElement>('tbody input[type="checkbox"]')!;
+    rowChoice().click();
+    harness.detectChanges();
+    expect(header().indeterminate).toBe(true);
+    expect(host().textContent).toContain("Выбрано проектов: 1");
+    header().click();
+    harness.detectChanges();
+    const selection = http.expectOne(
+      req => req.method === "GET" && req.url === "/api/programs/12/management/projects/selection/",
+    );
+    expect(selection.request.params.get("view")).toBe("case_analytics");
+    expect(selection.request.params.get("case_scope")).toBe("all");
+    expect(selection.request.params.has("offset")).toBe(false);
+    const ids = Array.from({ length: 21 }, (_, index) => 901 + index);
+    selection.flush({
+      ids,
+      total_count: 21,
+      projects: ids.map(id => ({ id, case_name: caseName, submitted: true, draft: false })),
+    });
+    harness.detectChanges();
+    expect(host().textContent).toContain("Выбрано проектов: 21");
+    expect(header().checked).toBe(true);
+    button("Далее").click();
+    harness.detectChanges();
+    expectProjects({ offset: "20" }).flush({
+      ...allProjects,
+      count: 21,
+      results: [{ ...row, program_project_id: 921 }],
+    });
+    harness.detectChanges();
+    expect(rowChoice().checked).toBe(true);
+    rowChoice().click();
+    harness.detectChanges();
+    expect(host().textContent).toContain("Выбрано проектов: 20");
+    expect(header().indeterminate).toBe(true);
+    search("Другой");
+    expectProjects({ search: "Другой" }).flush(allProjects);
+    harness.detectChanges();
+    expect(host().textContent).not.toContain("Выбрано проектов");
+  });
+
+  it("передаёт в массовую сдачу ID связи и применяет только подтверждённый предпросмотр", async () => {
+    setProgram(12);
+    await open();
+    expectFilters().flush(filters);
+    expectProjects().flush({
+      ...allProjects,
+      results: [{ ...row, draft: false, submitted: false }],
+    });
+    harness.detectChanges();
+    host().querySelector<HTMLInputElement>('tbody input[type="checkbox"]')!.click();
+    harness.detectChanges();
+    expect(button("Назначить экспертов").disabled).toBe(true);
+    button("Сдать проекты").click();
+    harness.detectChanges();
+    const root = "/api/programs/12/management/projects/bulk/";
+    const preview = http.expectOne({ method: "POST", url: root + "preview/" });
+    expect(preview.request.body).toEqual({ action: "submit", ids: [901] });
+    http.expectNone(root + "apply/");
+    preview.flush({
+      items: [{ id: 901, name: row.project.name, errors: [] }],
+      ready_count: 1,
+      already_submitted_count: 0,
+      after_deadline: true,
+      can_apply: true,
+      preview_token: "bulk-proof",
+    });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    harness.detectChanges();
+    const dialog = () => document.querySelector<HTMLElement>(".project-submit-dialog")!;
+    expect(dialog().textContent).toContain("Срок сдачи прошёл");
+    Array.from(dialog().querySelectorAll<HTMLButtonElement>("button"))
+      .find(item => item.textContent?.trim() === "Подтвердить сдачу")!
+      .click();
+    harness.detectChanges();
+    const apply = http.expectOne({ method: "POST", url: root + "apply/" });
+    expect(apply.request.body).toEqual({
+      action: "submit",
+      ids: [901],
+      preview_token: "bulk-proof",
+    });
+    apply.flush({ changed_count: 1, already_submitted_count: 0 });
+    harness.detectChanges();
+    expectProjects().flush(allProjects);
+    harness.detectChanges();
+    expect(host().textContent).not.toContain("Выбрано проектов");
+  });
+
+  it("открывает замену экспертов одного проекта по идентификатору связи", async () => {
+    setProgram(12);
+    await open();
+    expectFilters().flush(filters);
+    expectProjects().flush({ ...allProjects, results: [{ ...row, draft: false }] });
+    harness.detectChanges();
+    host().querySelector<HTMLInputElement>('tbody input[type="checkbox"]')!.click();
+    harness.detectChanges();
+
+    const navigate = vi.spyOn(TestBed.inject(Router), "navigate").mockResolvedValue(true);
+    button("Назначить экспертов").click();
+    expect(navigate).toHaveBeenCalledWith(["/office/program/12/management/projects"], {
+      queryParams: { tab: "allocation", project: 901 },
+    });
+    http.expectNone("/api/programs/12/management/projects/bulk/experts/");
+  });
+
+  it("загружает экспертов для выбранных связей и подтверждает только выбранных экспертов", async () => {
+    setProgram(12);
+    await open();
+    expectFilters().flush(filters);
+    expectProjects().flush({
+      ...allProjects,
+      count: 2,
+      results: [
+        { ...row, draft: false },
+        { ...row, program_project_id: 902, project: { ...row.project, id: 74 }, draft: false },
+      ],
+    });
+    harness.detectChanges();
+    host()
+      .querySelectorAll<HTMLInputElement>('tbody input[type="checkbox"]')
+      .forEach(input => input.click());
+    harness.detectChanges();
+    button("Назначить экспертов").click();
+    harness.detectChanges();
+    const root = "/api/programs/12/management/projects/bulk/";
+    const experts = http.expectOne({ method: "POST", url: root + "experts/" });
+    expect(experts.request.body).toEqual({ ids: [901, 902] });
+    experts.flush({ experts: [{ id: 29, name: "Анна", email: "anna@example.com" }] });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    harness.detectChanges();
+    const dialog = () => document.querySelector<HTMLElement>(".project-submit-dialog")!;
+    const dialogButton = (label: string) =>
+      Array.from(dialog().querySelectorAll<HTMLButtonElement>("button")).find(
+        item => item.textContent?.trim() === label,
+      )!;
+    expect(dialogButton("Проверить назначение").disabled).toBe(true);
+    dialog().querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+    harness.detectChanges();
+    dialogButton("Проверить назначение").click();
+    const preview = http.expectOne({ method: "POST", url: root + "preview/" });
+    expect(preview.request.body).toEqual({ action: "assign", ids: [901, 902], expert_ids: [29] });
+    preview.flush({
+      items: [],
+      ready_count: 1,
+      already_submitted_count: 0,
+      after_deadline: false,
+      can_apply: true,
+      preview_token: "assign-proof",
+    });
+    harness.detectChanges();
+    dialogButton("Подтвердить назначение").click();
+    const apply = http.expectOne({ method: "POST", url: root + "apply/" });
+    expect(apply.request.body).toEqual({
+      action: "assign",
+      ids: [901, 902],
+      expert_ids: [29],
+      preview_token: "assign-proof",
+    });
+    apply.flush(
+      { detail: "Данные изменились. Проверьте проекты заново." },
+      { status: 409, statusText: "Conflict" },
+    );
+    harness.detectChanges();
+    expect(dialog().textContent).toContain("Данные изменились");
+    expect(dialogButton("Подтвердить назначение")).toBeUndefined();
+  });
 
   it("использует актуальные варианты кейса, серверные фильтры и страницы по 20 строк", async () => {
     setProgram(12);

@@ -1,7 +1,13 @@
 <!-- @format -->
 <div class="results__detail-heading">
-  <strong>Оценки экспертов</strong
-  ><a [routerLink]="paths.projects.detail(project().projectId)">Открыть проект</a>
+  <strong>Оценки экспертов</strong>
+  @if (project().projectId; as projectId) {
+    <a [routerLink]="paths.projects.detail(projectId)">Открыть проект</a>
+  } @else if (solutionProgramId(); as programId) {
+    @if (project().solutionId; as solutionId) {
+      <a [routerLink]="paths.program.solution(programId, solutionId)">Открыть заявку</a>
+    }
+  }
 </div>
 @if (!project().experts.length) {
   <p class="results__muted">Оценок пока нет.</p>

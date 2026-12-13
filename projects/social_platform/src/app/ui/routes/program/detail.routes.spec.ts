@@ -41,7 +41,7 @@ describe("Маршруты организатора программы", () => {
 
   it("сохраняет публичные списки и старый публичный маршрут регистрации", () => {
     expect(publicChildren?.find(route => route.path === "members")?.component).toBeDefined();
-    expect(publicChildren?.find(route => route.path === "projects")?.component).toBeDefined();
+    expect(publicChildren?.find(route => route.path === "projects")?.loadComponent).toBeDefined();
     expect(PROGRAM_DETAIL_ROUTES.find(route => route.path === "register")).toMatchObject({
       path: "register",
       pathMatch: "full",

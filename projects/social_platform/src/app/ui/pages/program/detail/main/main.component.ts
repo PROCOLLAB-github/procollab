@@ -16,6 +16,12 @@ import { NgTemplateOutlet } from "@angular/common";
 import { isFailure } from "@domain/shared/async-state";
 import { RouterModule } from "@angular/router";
 import { ButtonComponent, IconComponent } from "@ui/primitives";
+import {
+  AlertDirective,
+  ButtonDirective,
+  DialogBodyDirective,
+  DialogHeaderComponent,
+} from "@uilib";
 import { ModalComponent } from "@ui/primitives/modal/modal.component";
 import { MatProgressBarModule } from "@angular/material/progress-bar";
 import { ProgramRoleWidgetComponent } from "./role-widget/program-role-widget.component";
@@ -43,6 +49,10 @@ import { MyCertificateComponent } from "./my-certificate.component";
     NgTemplateOutlet,
     IconComponent,
     ButtonComponent,
+    AlertDirective,
+    ButtonDirective,
+    DialogBodyDirective,
+    DialogHeaderComponent,
     ParseBreaksPipe,
     ParseLinksPipe,
     ModalComponent,
@@ -105,6 +115,8 @@ export class ProgramDetailMainComponent implements OnInit, OnDestroy {
     this.programDetailMainUIInfoService.registeredProgramModal;
   protected readonly welcomeAcknowledgementPending =
     this.programDetailMainUIInfoService.welcomeAcknowledgementPending;
+  protected readonly welcomeAcknowledgementError =
+    this.programDetailMainUIInfoService.welcomeAcknowledgementError;
 
   protected readonly contactLinks = this.programDetailMainUIInfoService.contactLinks;
   protected readonly materialLinks = this.programDetailMainUIInfoService.materialLinks;

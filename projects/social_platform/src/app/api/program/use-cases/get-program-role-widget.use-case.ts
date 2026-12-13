@@ -12,8 +12,14 @@ import { catchError, map, Observable, of } from "rxjs";
 export class GetProgramRoleWidgetUseCase {
   private readonly repository = inject(ProgramRepositoryPort);
   /** Загружает одну ролевую сводку; HTTP-ошибка сохраняется как состояние ошибки. */
-  execute(programId: number): Observable<Result<ProgramRoleWidget, ProgramWidgetError>> {
-    return this.repository.getRoleWidget(programId).pipe(
+  execute(
+    programId: number,
+    role?: "participant",
+  ): Observable<Result<ProgramRoleWidget, ProgramWidgetError>> {
+    const request = role
+      ? this.repository.getRoleWidget(programId, role)
+      : this.repository.getRoleWidget(programId);
+    return request.pipe(
       map(data => ok(data)),
       catchError((error: unknown) => {
         const status = error instanceof HttpErrorResponse ? error.status : 0;

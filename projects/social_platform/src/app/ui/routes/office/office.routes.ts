@@ -5,6 +5,8 @@ import { OfficeComponent } from "../../pages/office/office.component";
 import { ProfileEditComponent } from "../../pages/profile/edit/edit.component";
 import { MembersComponent } from "@ui/pages/members/members.component";
 import { MembersResolver } from "@ui/pages/members/members.resolver";
+import { ProgramDetailResolver } from "@ui/pages/program/detail/detail.resolver";
+import { ProgramDetailMainUIInfoService } from "@api/program/facades/detail/ui/program-detail-main-ui-info.service";
 
 /** Конфигурация маршрутов для модуля офиса. */
 export const OFFICE_ROUTES: Routes = [
@@ -32,6 +34,16 @@ export const OFFICE_ROUTES: Routes = [
       {
         path: "projects",
         loadChildren: () => import("../projects/projects.routes").then(c => c.PROJECTS_ROUTES),
+      },
+      {
+        path: "evaluation/:programId/projects/:projectId",
+        providers: [ProgramDetailMainUIInfoService],
+        resolve: { data: ProgramDetailResolver },
+        loadComponent: () =>
+          import("@ui/pages/program/rating/project-assessment.component").then(
+            c => c.ProjectAssessmentComponent,
+          ),
+        canDeactivate: [component => component?.canLeave() ?? true],
       },
       {
         path: "evaluation",

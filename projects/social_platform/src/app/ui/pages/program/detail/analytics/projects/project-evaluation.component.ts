@@ -43,7 +43,7 @@ interface ProjectEvaluation {
     StateComponent,
   ],
   templateUrl: "./project-evaluation.component.html",
-  styleUrl: "./projects.component.scss",
+  styleUrls: ["./projects.component.scss", "./projects-interactions.scss"],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProgramManagementProjectEvaluationComponent {

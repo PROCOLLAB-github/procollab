@@ -23,7 +23,7 @@
       [attr.aria-busy]="page.status === 'initial' || page.status === 'loading'"
     >
       <header class="program-projects__heading">
-        <h2 id="program-projects-title">{{ listTitle() }}</h2>
+        <h2 id="program-projects-title" tabindex="-1">{{ listTitle() }}</h2>
         <button
           type="button"
           appButton="icon"
@@ -78,17 +78,34 @@
         <app-state kind="error" [compact]="true" [title]="message" />
       }
 
+      @if (bulkSelectionError(); as message) {
+        <app-state kind="error" [compact]="true" [title]="message" />
+      }
+
       @if (page.status === "failure") {
         <app-state kind="error" [title]="page.error">
           <button type="button" appButton="secondary" (click)="retryPage()">Повторить</button>
         </app-state>
       } @else if (page.status === "success") {
         @if (page.data.results.length) {
+          <label class="program-projects__bulk-mobile">
+            <input
+              #mobileBulk
+              appChoice
+              type="checkbox"
+              [checked]="allBulkSelected()"
+              [indeterminate]="!!bulkSelection().size && !allBulkSelected()"
+              [disabled]="bulkSelecting()"
+              (change)="selectAllBulk(mobileBulk.checked)"
+            />
+            Выбрать все проекты по фильтрам
+          </label>
           <table appTable class="program-projects__table">
             <caption class="program-projects__sr">
               Проекты программы
             </caption>
             <colgroup>
+              <col class="program-projects__col-number" />
               <col class="program-projects__col-number" />
               <col style="width: 19%" />
               <col style="width: 15%" />
@@ -100,6 +117,18 @@
             </colgroup>
             <thead>
               <tr>
+                <th scope="col">
+                  <input
+                    #allBulk
+                    appChoice
+                    type="checkbox"
+                    aria-label="Выбрать все проекты по фильтрам"
+                    [checked]="allBulkSelected()"
+                    [indeterminate]="!!bulkSelection().size && !allBulkSelected()"
+                    [disabled]="bulkSelecting()"
+                    (change)="selectAllBulk(allBulk.checked)"
+                  />
+                </th>
                 <th scope="col">№</th>
                 <th scope="col">Проект</th>
                 <th scope="col">Руководитель</th>
@@ -120,6 +149,17 @@
                     teamProject()?.programProjectId === row.programProjectId
                   "
                 >
+                  <td data-label="Выбрать">
+                    <input
+                      #rowBulk
+                      appChoice
+                      type="checkbox"
+                      [attr.aria-label]="'Выбрать проект «' + name + '»'"
+                      [checked]="bulkSelection().has(row.programProjectId)"
+                      [disabled]="bulkSelecting()"
+                      (change)="toggleBulkRow(row, rowBulk.checked)"
+                    />
+                  </td>
                   <td data-label="№">{{ query().offset + index + 1 }}</td>
                   <td class="program-projects__name" data-label="Проект">
                     <a
@@ -167,7 +207,7 @@
                 </tr>
                 @if (expanded) {
                   <tr class="program-projects__detail-row">
-                    <td colspan="8">
+                    <td colspan="9">
                       <section
                         class="program-projects__details"
                         [id]="'program-project-' + row.programProjectId"
@@ -281,6 +321,54 @@
             (next)="changePage(1)"
             >{{ range() }}</app-pagination
           >
+        }
+        @if (bulkSelecting()) {
+          <p role="status">Выбираем проекты по фильтрам…</p>
+        }
+        @if (bulkSelection().size) {
+          <section
+            class="program-projects__bulk"
+            aria-label="Массовые действия"
+            (keydown.escape)="clearBulkSelection(); $event.stopPropagation()"
+          >
+            <div>
+              <strong aria-live="polite">Выбрано проектов: {{ bulkSelection().size }}</strong>
+              @if (bulkAssignmentReason(); as reason) {
+                <p id="project-bulk-assignment-reason" class="program-projects__meta">
+                  {{ reason }}
+                </p>
+              }
+            </div>
+            <div class="program-projects__bulk-buttons">
+              <button
+                type="button"
+                appButton="secondary"
+                [disabled]="bulkSelecting() || !submissionApplicable()"
+                (click)="openBulkAction('submit', $event)"
+              >
+                Сдать проекты
+              </button>
+              <button
+                type="button"
+                appButton="primary"
+                [disabled]="bulkSelecting() || !!bulkAssignmentReason()"
+                [attr.aria-describedby]="
+                  bulkAssignmentReason() ? 'project-bulk-assignment-reason' : null
+                "
+                (click)="openBulkAction('assign', $event)"
+              >
+                Назначить экспертов
+              </button>
+              <button
+                type="button"
+                appButton="icon"
+                aria-label="Снять весь выбор"
+                (click)="clearBulkSelection()"
+              >
+                <i appIcon icon="cross" appSquare="12" aria-hidden="true"></i>
+              </button>
+            </div>
+          </section>
         }
       } @else {
         <p
@@ -446,5 +534,13 @@
     [request]="action"
     (closed)="detachAction.set(null)"
     (detached)="projectDetached($event)"
+  />
+}
+
+@if (bulkAction(); as request) {
+  <app-project-bulk-dialog
+    [request]="request"
+    (closed)="closeBulkAction()"
+    (completed)="bulkCompleted($event)"
   />
 }

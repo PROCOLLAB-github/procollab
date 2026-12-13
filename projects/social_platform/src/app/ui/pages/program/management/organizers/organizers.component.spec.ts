@@ -129,7 +129,7 @@ describe("Организаторы программы", () => {
     await new Promise(resolve => setTimeout(resolve, 0));
     fixture.detectChanges();
     const close = document.querySelector(
-      'app-dialog-header button[aria-label="Закрыть"]',
+      'app-dialog-header button[aria-label="Закрыть окно"]',
     ) as HTMLButtonElement;
     expect(close.disabled).toBe(true);
     await component.close();

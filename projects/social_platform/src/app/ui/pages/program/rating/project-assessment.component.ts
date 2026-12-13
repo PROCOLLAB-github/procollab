@@ -52,7 +52,7 @@ export class ProjectAssessmentComponent {
   });
   private readonly ids = computed(
     () => ({
-      programId: Number(this.parentParams().get("programId")),
+      programId: Number(this.params().get("programId") ?? this.parentParams().get("programId")),
       projectId: Number(this.params().get("projectId")),
     }),
     { equal: (a, b) => a.programId === b.programId && a.projectId === b.projectId },

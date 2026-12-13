@@ -1,0 +1,117 @@
+<!-- @format -->
+
+<app-modal [open]="true" labelledBy="project-bulk-title" (openChange)="!$event && close()">
+  <section class="project-submit-dialog">
+    @let assignment = request().action === "assign";
+    <app-dialog-header
+      [title]="assignment ? 'Назначить экспертов' : 'Сдать проекты'"
+      titleId="project-bulk-title"
+      [closeDisabled]="pending() === 'apply'"
+      (closed)="close()"
+    />
+
+    <p>Выбрано проектов: {{ request().ids.length }}.</p>
+    @if (pending()) {
+      <p role="status">
+        {{
+          pending() === "apply"
+            ? "Сохраняем изменения…"
+            : pending() === "experts"
+              ? "Загружаем экспертов…"
+              : "Проверяем проекты…"
+        }}
+      </p>
+    }
+
+    @if (experts(); as roster) {
+      @if (roster.length) {
+        <fieldset
+          [disabled]="!!pending()"
+          class="project-submit-dialog__checks project-submit-dialog__choices"
+        >
+          <legend>Выберите экспертов</legend>
+          @for (expert of roster; track expert.id) {
+            <label>
+              <input
+                #choice
+                appChoice
+                type="checkbox"
+                [checked]="selected().includes(expert.id)"
+                (change)="choose(expert.id, choice.checked)"
+              />
+              {{ expert.name }}{{ expert.email ? " · " + expert.email : "" }}
+            </label>
+          }
+        </fieldset>
+      } @else {
+        <p>Для выбранных проектов нет доступных экспертов.</p>
+      }
+    }
+
+    @if (preview(); as checked) {
+      @if (assignment) {
+        <p>Новых назначений: {{ checked.readyCount }}.</p>
+        @if (!checked.canApply) {
+          <p>Эти эксперты уже назначены на выбранные проекты.</p>
+        }
+      } @else {
+        <p>
+          Готовы к сдаче: {{ checked.readyCount }}. Уже сданы: {{ checked.alreadySubmittedCount }}.
+        </p>
+        @if (checked.afterDeadline) {
+          <p appAlert="warning">Срок сдачи прошёл. Подтверждение разрешит сдачу после срока.</p>
+        }
+        @if (issues().length) {
+          <div class="project-submit-dialog__checks" appAlert="error">
+            <strong>Исправьте ошибки во всех выбранных проектах, чтобы продолжить</strong>
+            @for (item of issues(); track item.id) {
+              <div>
+                <strong>{{ item.name }}</strong>
+                <ul>
+                  @for (message of item.errors; track $index) {
+                    <li>{{ message }}</li>
+                  }
+                </ul>
+              </div>
+            }
+          </div>
+        } @else if (!checked.canApply) {
+          <p>Все выбранные проекты уже сданы.</p>
+        }
+      }
+    }
+
+    @if (error()) {
+      <p appAlert="error" role="alert">{{ error() }}</p>
+    }
+
+    <footer>
+      <button
+        type="button"
+        appButton="secondary"
+        [disabled]="pending() === 'apply'"
+        (click)="close()"
+      >
+        {{ preview()?.canApply || !preview() ? "Отмена" : "Закрыть" }}
+      </button>
+      @if (preview()?.canApply) {
+        <button type="button" appButton="primary" [disabled]="!!pending()" (click)="confirm()">
+          {{ assignment ? "Подтвердить назначение" : "Подтвердить сдачу" }}
+        </button>
+      } @else if (assignment && experts()?.length && !preview()) {
+        <button
+          type="button"
+          appButton="primary"
+          [disabled]="!!pending() || !selected().length"
+          (click)="check()"
+        >
+          Проверить назначение
+        </button>
+      } @else if (error() && !experts()) {
+        <button type="button" appButton="primary" [disabled]="!!pending()" (click)="check()">
+          Проверить ещё раз
+        </button>
+      }
+    </footer>
+  </section>
+</app-modal>

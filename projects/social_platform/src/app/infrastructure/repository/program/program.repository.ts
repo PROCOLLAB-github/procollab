@@ -85,8 +85,10 @@ export class ProgramRepository implements ProgramRepositoryPort {
   }
 
   /** Не кеширует ролевую сводку: прежние данные не должны переживать смену контекста. */
-  getRoleWidget(programId: number): Observable<ProgramRoleWidget> {
-    return this.programAdapter.getRoleWidget(programId);
+  getRoleWidget(programId: number, role?: "participant"): Observable<ProgramRoleWidget> {
+    return role
+      ? this.programAdapter.getRoleWidget(programId, role)
+      : this.programAdapter.getRoleWidget(programId);
   }
   private readonly programAdapter = inject(ProgramHttpAdapter);
   private readonly entityCache = new EntityCache<Program>(5 * 60 * 1000);
@@ -203,6 +205,10 @@ export class ProgramRepository implements ProgramRepositoryPort {
 
   getAllProjects(programId: number, params?: HttpParams): Observable<ApiPagination<Project>> {
     return this.programAdapter.getAllProjects(programId, params);
+  }
+
+  getPublishedProjects(programId: number, params?: HttpParams): Observable<ApiPagination<Project>> {
+    return this.programAdapter.getPublishedProjects(programId, params);
   }
 
   getAllMembers(programId: number, skip: number, take: number): Observable<ApiPagination<User>> {

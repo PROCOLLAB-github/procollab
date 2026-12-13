@@ -28,20 +28,27 @@ export class ProgramRoleWidgetService {
   private readonly loggedOutProfile = signal<User | null | undefined>(undefined);
   private activeRequest?: Subscription;
   private version = 0;
+  readonly participantOnly = signal(false);
+  private readonly role = computed(() => {
+    const program = this.programUI.program();
+    if (this.participantOnly()) return program?.isUserMember ? "participant" : null;
+    return programWidgetRole(program);
+  });
   private readonly key = computed(() => {
     const program = this.programUI.program();
     const profile = this.auth.profile();
     const userId = profile !== this.loggedOutProfile() ? profile?.id : null;
-    const role = programWidgetRole(program);
+    const role = this.role();
     return userId && role && program?.id === this.routeId()
-      ? `${program.id}:${userId}:${role}`
+      ? `${program.id}:${userId}:${role}:${this.participantOnly()}`
       : "";
   });
   readonly state = computed<AsyncState<ProgramRoleWidget, ProgramWidgetError>>(() => {
     if (!this.auth.profile()?.id || this.auth.profile() === this.loggedOutProfile())
       return failure("unauthorized");
     const program = this.programUI.program();
-    if (program && !programWidgetRole(program)) return failure("forbidden");
+    if (program?.preview && program.previewWidget) return success(program.previewWidget);
+    if (program && !this.role()) return failure("forbidden");
     return this.key() && this.loadedKey() === this.key()
       ? this.rawState()
       : loading<ProgramRoleWidget>();
@@ -72,7 +79,6 @@ export class ProgramRoleWidgetService {
       this.activeRequest?.unsubscribe();
     });
   }
-  /** Повтор разрешён только для сетевого сбоя, без обхода отказа в доступе. */
   retry(): void {
     const state = this.state();
     if (state.status === "failure" && state.error === "network") this.load(this.key());
@@ -83,12 +89,18 @@ export class ProgramRoleWidgetService {
     this.loadedKey.set(key);
     this.rawState.set(loading());
     if (!key) return;
+    if (this.programUI.program()?.preview) return;
     const programId = this.programId();
-    this.activeRequest = this.request.execute(programId).subscribe(result => {
+    const participantOnly = this.participantOnly();
+    const request = participantOnly
+      ? this.request.execute(programId, "participant")
+      : this.request.execute(programId);
+    this.activeRequest = request.subscribe(result => {
       if (version !== this.version || key !== this.key()) return;
       this.rawState.set(
         result.ok
-          ? result.value.programId === programId
+          ? result.value.programId === programId &&
+            (!participantOnly || result.value.role === "participant")
             ? success(result.value)
             : failure("not_found")
           : failure(result.error),

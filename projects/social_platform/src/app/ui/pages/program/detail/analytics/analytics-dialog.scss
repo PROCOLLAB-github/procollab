@@ -1,0 +1,41 @@
+/* @format */
+
+@use "styles/program-management-controls";
+
+/* Общая оболочка детализации аналитики; API и состояния остаются у V1/V2. */
+
+.analytics-drilldown {
+  @include program-management-controls.body-copy;
+
+  width: 100%;
+  min-width: 0;
+  color: var(--black);
+  overflow-wrap: anywhere;
+
+  h3 {
+    font-size: var(--ui-font-h3);
+    font-weight: 600;
+  }
+
+  ul {
+    padding: 0;
+    list-style: none;
+  }
+
+  button {
+    font: inherit;
+    cursor: pointer;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  h2:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+
+  app-avatar {
+    flex-shrink: 0;
+  }
+}

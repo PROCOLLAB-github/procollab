@@ -9,7 +9,7 @@ import {
   viewChild,
 } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
-import { ActivatedRoute, RouterLink } from "@angular/router";
+import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { map } from "rxjs";
 import { AppRoutes } from "@api/paths/app-routes";
 import { programManagementStatus } from "@utils/program-deadlines";
@@ -18,6 +18,7 @@ import { ButtonDirective, DialogHeaderComponent, StateComponent } from "@uilib";
 import { ModalComponent } from "@ui/primitives/modal/modal.component";
 import { ManagementCriteriaComponent } from "./criteria/criteria.component";
 import { ManagementResultsComponent } from "./results/results.component";
+import { SolutionExpertsComponent } from "./experts/solution-experts.component";
 import { ManagementExpertsComponent } from "./experts/experts.component";
 import { ProgramManagementHeaderComponent } from "./management-header.component";
 
@@ -39,6 +40,7 @@ const SECTIONS = [
     ProgramManagementHeaderComponent,
     ManagementCriteriaComponent,
     ManagementExpertsComponent,
+    SolutionExpertsComponent,
     ManagementResultsComponent,
   ],
   templateUrl: "./evaluation-management.component.html",
@@ -47,6 +49,7 @@ const SECTIONS = [
 })
 export class EvaluationManagementComponent {
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly currentProgram = inject(ProgramDetailMainUIInfoService).program;
   private readonly routeProgramId = toSignal(
     this.route.paramMap.pipe(map(params => Number(params.get("programId")))),
@@ -55,15 +58,14 @@ export class EvaluationManagementComponent {
   private readonly routeSection = toSignal(
     this.route.data.pipe(map(data => data["evaluationSection"])),
   );
-  protected readonly allocationExpertId = toSignal(
-    this.route.queryParamMap.pipe(
-      map(params => {
-        const id = Number(params.get("expert"));
-        return Number.isSafeInteger(id) && id > 0 ? id : null;
-      }),
-    ),
-    { initialValue: null },
-  );
+  private readonly queryParams = toSignal(this.route.queryParamMap, { requireSync: true });
+  protected readonly allocationExpertId = computed(() => this.selectionId("expert"));
+  protected readonly allocationProjectLinkId = computed(() => this.selectionId("project"));
+
+  private selectionId(param: string): number | null {
+    const id = Number(this.queryParams().get(param));
+    return Number.isSafeInteger(id) && id > 0 ? id : null;
+  }
   protected readonly paths = AppRoutes;
   private discardPending: Promise<boolean> | null = null;
   private finishDiscard?: (allow: boolean) => void;
@@ -89,6 +91,7 @@ export class EvaluationManagementComponent {
     () => SECTIONS.find(section => section.key === this.routeSection())?.key ?? "criteria",
   );
   protected readonly expertsBusy = signal(false);
+  protected readonly solutionExpertStatus = signal({ dirty: false, busy: false });
   protected readonly discardOpen = signal(false);
 
   constructor() {
@@ -102,6 +105,10 @@ export class EvaluationManagementComponent {
     return this.discardPending;
   };
 
+  protected openSolutionExperts(programId: number): void {
+    void this.router.navigateByUrl(AppRoutes.program.management(programId, "experts"));
+  }
+
   protected resolveDiscard(allow: boolean): void {
     this.discardOpen.set(false);
     this.finishDiscard?.(allow);
@@ -111,7 +118,14 @@ export class EvaluationManagementComponent {
 
   canLeave(): boolean | Promise<boolean> {
     const criteria = this.criteria();
-    if (this.expertsBusy() || criteria?.loading() || criteria?.saving()) return false;
-    return !criteria?.dirty() || this.confirmDiscard();
+    const solutionExperts =
+      this.program()?.solutionStorageMode === "solution" &&
+      (this.section() === "experts" || this.section() === "allocation")
+        ? this.solutionExpertStatus()
+        : null;
+    if (this.expertsBusy() || solutionExperts?.busy || criteria?.loading() || criteria?.saving()) {
+      return false;
+    }
+    return (!criteria?.dirty() && !solutionExperts?.dirty) || this.confirmDiscard();
   }
 }

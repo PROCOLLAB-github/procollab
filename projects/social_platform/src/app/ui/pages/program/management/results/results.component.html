@@ -10,7 +10,13 @@
   >
   <app-section-header
     [title]="
-      snapshot() && !snapshot()?.hasNumericCriteria ? 'Результаты проектов' : 'Рейтинг проектов'
+      snapshot() && !snapshot()?.hasNumericCriteria
+        ? solutionMode()
+          ? 'Результаты решений'
+          : 'Результаты проектов'
+        : solutionMode()
+          ? 'Рейтинг решений'
+          : 'Рейтинг проектов'
     "
   >
     @if (snapshot()?.hasNumericCriteria) {
@@ -56,12 +62,14 @@
   @if (snapshot(); as data) {
     <div class="results__toolbar">
       <label class="results__search"
-        ><span class="results__sr">{{ "Поиск по названию проекта" }}</span
+        ><span class="results__sr">{{
+          solutionMode() ? "Поиск по названию решения" : "Поиск по названию проекта"
+        }}</span
         ><input
           appField
           type="search"
           [formControl]="search"
-          placeholder="Название проекта"
+          [placeholder]="solutionMode() ? 'Название решения' : 'Название проекта'"
           maxlength="200"
       /></label>
       <div class="results__toolbar-actions">
@@ -143,7 +151,7 @@
           @if (data.hasNumericCriteria) {
             <span>Место</span>
           }
-          <span>Проект</span>
+          <span>{{ solutionMode() ? "Решение" : "Проект" }}</span>
           @if (data.hasNumericCriteria) {
             <span>Балл{{ data.maximum === null ? "" : " из " + data.maximum }}</span>
           }
@@ -190,10 +198,13 @@
             <section
               class="results__detail"
               [id]="'result-' + project.id"
-              [attr.aria-label]="'Оценки проекта ' + project.name"
+              [attr.aria-label]="
+                (solutionMode() ? 'Оценки решения ' : 'Оценки проекта ') + project.name
+              "
             >
               <app-result-project-scores
                 [project]="project"
+                [solutionProgramId]="solutionMode() ? programId() : undefined"
                 [criteria]="data.criteria"
                 [(expandedExperts)]="expandedExperts"
               />
@@ -289,7 +300,7 @@
       @if (submissionApplicable()) {
         <label class="results__filter-label"
           >Оценивание<select appField [formControl]="draftStatus" aria-label="Оценивание">
-            <option value="all">Все проекты</option>
+            <option value="all">{{ solutionMode() ? "Все решения" : "Все проекты" }}</option>
             <option value="complete">Оценивание завершено</option>
             <option value="pending">Ожидают оценки</option>
           </select></label

@@ -78,6 +78,8 @@
   gap: 8px;
 }
 
+.experts__toolbar--roster { grid-template-columns: minmax(0, 1fr) repeat(2, auto); }
+
 .experts__actions,
 .experts__pagination,
 .experts__person {
@@ -112,6 +114,32 @@
     color: var(--grey-for-text);
   }
 }
+
+.experts__select-all {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-self: start;
+}
+
+.experts__roster-bulk {
+  position: sticky;
+  bottom: 12px;
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  background: var(--light-white);
+  border: 1px solid var(--medium-grey-for-outline);
+  border-radius: 12px;
+  box-shadow: 0 4px 16px rgb(22 28 45 / 12%);
+}
+
+.experts__roster-bulk small { color: var(--grey-for-text); }
+
+.experts__actions-cell { width: 1%; }
+.experts__selection-cell { width: 1%; }
+
+.experts__row--selected { background: var(--light-grey-for-blocks); }
 
 .experts__assignment + .experts__assignment { margin-top: 4px; }
 
@@ -155,6 +183,29 @@
 }
 
 @media (max-width: 680px) {
+  .experts__toolbar--roster {
+    grid-template-columns: 1fr 1fr;
+
+    input { grid-column: 1 / -1; }
+  }
+
+  .experts__table--roster tr {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+
+    td[data-label] { grid-column: 2 / -1; }
+
+    .experts__selection-cell {
+      grid-area: 1 / 1;
+      width: auto;
+    }
+    .experts__person-cell { grid-area: 1 / 2; }
+    .experts__actions-cell {
+      grid-area: 1 / 3;
+      width: auto;
+    }
+  }
+
   .experts__table {
     display: block;
 

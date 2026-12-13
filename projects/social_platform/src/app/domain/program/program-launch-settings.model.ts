@@ -29,6 +29,7 @@ export interface ProgramLaunchDates {
 }
 
 export interface ProgramLaunchSettings extends ProgramLaunchBasicSettings, ProgramLaunchDates {
+  solutionStorageMode?: "legacy_project" | "solution";
   id: number;
   draft: boolean;
   updatedAt: string;
