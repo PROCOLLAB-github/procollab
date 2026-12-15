@@ -6,10 +6,19 @@ import {
   ManagementCriteria,
   ManagementCriteriaWrite,
 } from "@domain/program/program-criteria.model";
+import {
+  ExpertAllocationPlan,
+  ExpertAllocationWrite,
+  ExpertQuotaPreview,
+} from "@domain/program/expert-allocation.model";
 import { ProgramResults, ResultsQuery } from "@domain/program/program-results.model";
 import {
   ExpertCabinet,
   ExpertCabinetQuery,
+  ExpertCaseScope,
+  ExpertCaseScopeWrite,
+  ExpertsBulkWrite,
+  EvaluationPrograms,
   ExpertWorkspace,
   ExpertInvitation,
   ExpertRegistration,
@@ -53,6 +62,10 @@ export class EvaluationHttpAdapter {
     return this.api.getFile(`${this.management(id)}/results/export/`, params);
   }
 
+  programs() {
+    return this.api.get<EvaluationPrograms>("/evaluation/programs/");
+  }
+
   cabinet(query: ExpertCabinetQuery) {
     let params = new HttpParams()
       .set("include", "projects")
@@ -68,12 +81,62 @@ export class EvaluationHttpAdapter {
     return this.api.get<ExpertWorkspace>(`${this.management(id)}/experts/`);
   }
 
+  exportExperts(
+    id: number,
+    q: string,
+    status: ExpertWorkspace["experts"][number]["status"] | "all",
+  ) {
+    const params = new HttpParams().set("q", q).set("status", status);
+    return this.api.getFile(`${this.management(id)}/experts/export/`, params);
+  }
+
+  bulkExperts(id: number, data: ExpertsBulkWrite) {
+    return this.api.post<ExpertWorkspace>(`${this.management(id)}/experts/bulk/`, data);
+  }
+
+  saveCaseScope(id: number, expertId: number, data: ExpertCaseScopeWrite) {
+    return this.api.put<ExpertWorkspace>(`${this.management(id)}/experts/${expertId}/cases/`, data);
+  }
+
+  saveInvitationCaseScope(id: number, invitationId: number, data: ExpertCaseScopeWrite) {
+    return this.api.post<ExpertWorkspace>(
+      `${this.management(id)}/expert-invitations/${invitationId}/cases/`,
+      data,
+    );
+  }
+
+  previewExpertAllocation(id: number, data: ExpertAllocationWrite) {
+    return this.api.post<ExpertAllocationPlan>(`${this.management(id)}/expert-allocation/`, data);
+  }
+
+  applyExpertAllocation(id: number, planToken: string) {
+    return this.api.post<ExpertWorkspace>(`${this.management(id)}/expert-allocation/apply/`, {
+      planToken,
+    });
+  }
+
+  previewExpertQuota(id: number, requiredEvaluators: number) {
+    return this.api.post<ExpertQuotaPreview>(`${this.management(id)}/evaluators/`, {
+      requiredEvaluators,
+    });
+  }
+
+  saveExpertQuota(
+    id: number,
+    { requiredEvaluators, revision }: Pick<ExpertQuotaPreview, "requiredEvaluators" | "revision">,
+  ) {
+    return this.api.put<ExpertWorkspace>(`${this.management(id)}/evaluators/`, {
+      requiredEvaluators,
+      revision,
+    });
+  }
+
   saveProjectExperts(id: number, data: ProjectExpertsWrite) {
     return this.api.post<ExpertWorkspace>(`${this.management(id)}/project-experts/`, data);
   }
 
-  invite(id: number, email: string) {
-    return this.api.post(`${this.management(id)}/experts/`, { email });
+  invite(id: number, email: string, scope?: ExpertCaseScope) {
+    return this.api.post(`${this.management(id)}/experts/`, { email, ...scope });
   }
 
   invitationAction(id: number, invitationId: number, action: "resend" | "revoke") {

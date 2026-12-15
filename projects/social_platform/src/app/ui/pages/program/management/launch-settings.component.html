@@ -1,6 +1,6 @@
 <!-- @format -->
 
-<main class="settings program-launch-controls">
+<main class="settings">
   @if (loading()) {
     <p role="status">Загружаем настройки программы…</p>
   }
@@ -15,109 +15,273 @@
       [programId]="program.id"
       [name]="program.name"
       [draft]="program.draft"
+      [status]="registrationStatus(program.datetimeRegistrationEnds, program.datetimeFinished)"
       active="settings"
     />
     <section class="settings__editor" aria-label="Настройки программы">
       <nav class="settings__tabs" aria-label="Разделы настроек">
         @for (item of tabs; track item.id) {
-          <a
-            class="ui-button ui-button--secondary"
-            [routerLink]="paths.program.management(program.id)"
-            [queryParams]="{ tab: item.id, return: fromLaunch() ? 'launch' : null }"
-            [attr.aria-current]="tab() === item.id ? 'page' : null"
-            >{{ item.label }}</a
-          >
+          @if (item.id === "materials") {
+            <a
+              class="settings__tab"
+              [attr.href]="
+                paths.program.management(program.id) +
+                '?tab=materials' +
+                (fromLaunch() ? '&return=launch' : '')
+              "
+              [attr.aria-current]="tab() === item.id ? 'page' : null"
+              (click)="materialsRequested($event)"
+              >{{ item.label }}</a
+            >
+          } @else {
+            <a
+              class="settings__tab"
+              [routerLink]="paths.program.management(program.id)"
+              [queryParams]="{ tab: item.id, return: fromLaunch() ? 'launch' : null }"
+              [attr.aria-current]="tab() === item.id ? 'page' : null"
+              >{{ item.label }}</a
+            >
+          }
         }
       </nav>
       @switch (tab()) {
         @case ("basic") {
           <form id="program-basic" [formGroup]="basic" (ngSubmit)="save()">
-            <fieldset [disabled]="saving() || confirmReopen()">
-              <legend>Страница программы</legend>
+            <fieldset [disabled]="saving() || !!uploading()">
+              <app-section-header title="Основная информация" data-program-guide="settings-page">
+                @if (!program.draft) {
+                  <button
+                    sectionHeaderAction
+                    type="button"
+                    appButton="icon"
+                    [cdkMenuTriggerFor]="publicationMenu"
+                    aria-label="Действия программы"
+                  >
+                    <i appIcon icon="dots" appSquare="20" aria-hidden="true"></i>
+                  </button>
+                }
+              </app-section-header>
+              <ng-template #publicationMenu>
+                <div cdkMenu class="settings__publication-menu">
+                  <button
+                    type="button"
+                    cdkMenuItem
+                    [disabled]="saving() || !!uploading() || dirty()"
+                    [attr.aria-describedby]="dirty() ? 'program-publication-dirty' : null"
+                    (cdkMenuItemTriggered)="publicationConfirm.set(true)"
+                  >
+                    Вернуть в черновик
+                  </button>
+                  @if (dirty()) {
+                    <p class="settings__muted" id="program-publication-dirty">
+                      Сначала сохраните или отмените изменения в настройках.
+                    </p>
+                  }
+                </div>
+              </ng-template>
               @for (field of basicFields; track field.key) {
                 <label
-                  >{{ field.label }}
+                  >{{ field.label }}{{ field.required ? " *" : "" }}
                   <input
                     appField
                     [formControlName]="field.key"
-                    [type]="field.type ?? 'text'"
-                    [attr.maxlength]="field.maxLength ?? null"
+                    [attr.aria-required]="field.required || null"
+                    [attr.maxlength]="field.maxLength"
                   />
                 </label>
               }
               <label
-                >Описание программы
-                <textarea appField formControlName="description" rows="6"></textarea>
+                >Описание
+                <textarea appField formControlName="description" rows="7"></textarea>
               </label>
             </fieldset>
-            <fieldset class="settings__team-size" [disabled]="saving() || confirmReopen()">
-              <legend>Размер команды</legend>
-              <p id="team-size-hint">
-                Укажите размер команды с учётом лидера. Пустое поле оставляет границу без
-                ограничения.
-              </p>
+            @for (asset of brandAssets; track asset.key) {
+              @let source = basic.controls[asset.key].value;
+              <div class="settings__asset">
+                <strong>{{ asset.label }}</strong>
+                <div>
+                  <p>{{ asset.dimensions }}</p>
+                  <p class="settings__muted">{{ asset.hint }}</p>
+                </div>
+                @if (source) {
+                  <div class="settings__actions">
+                    <img
+                      [src]="source"
+                      [class.settings__asset-avatar]="asset.frame === 'logo'"
+                      [appImageFraming]="
+                        asset.frame ? basic.controls.imageFraming.value[asset.frame] : undefined
+                      "
+                      [alt]="asset.label"
+                    />
+                    <button
+                      appButton="icon"
+                      type="button"
+                      [attr.aria-label]="'Изменить изображение: ' + asset.label"
+                      [disabled]="saving() || !!uploading()"
+                      (click)="openCrop(asset)"
+                    >
+                      <i appIcon icon="edit-pen" appSquare="16" aria-hidden="true"></i>
+                    </button>
+                  </div>
+                } @else {
+                  <div
+                    class="settings__dropzone"
+                    [class.settings__dropzone--active]="dropTarget() === asset.key"
+                    (dragover)="dragBrandAsset($event, asset)"
+                    (dragleave)="leaveBrandAsset(asset)"
+                    (drop)="dropBrandAsset($event, asset)"
+                  >
+                    <div>
+                      <p class="settings__dropzone-title">Перетащите изображение сюда</p>
+                      <p class="settings__muted">{{ imageFormats }}</p>
+                    </div>
+                    <input
+                      #file
+                      type="file"
+                      [accept]="imageFileTypes"
+                      hidden
+                      (change)="selectBrandAsset($event, asset)"
+                    />
+                    <button
+                      appButton="secondary"
+                      type="button"
+                      [disabled]="saving() || !!uploading()"
+                      (click)="file.click()"
+                    >
+                      Выбрать файл
+                    </button>
+                    @if (assetError()?.key === asset.key) {
+                      <p appAlert="error" role="alert">{{ assetError()?.text }}</p>
+                    }
+                  </div>
+                }
+              </div>
+            }
+            <section class="settings__branding" aria-labelledby="program-branding-title">
+              <app-section-header title="Оформление программы" titleId="program-branding-title" />
+              <div class="settings__previews">
+                @for (device of ["Компьютер", "Телефон"]; track device) {
+                  @let mobile = device === "Телефон";
+                  @let mobileCover = mobile && basic.controls.mobileCoverImageAddress.value;
+                  @let source = mobileCover || basic.controls.coverImageAddress.value;
+                  <article>
+                    <h4>{{ device }}</h4>
+                    <div
+                      class="settings__brand-sample"
+                      [class.settings__brand-sample--mobile]="mobile"
+                    >
+                      @if (source) {
+                        <img
+                          class="settings__brand-cover"
+                          [src]="source"
+                          [appImageFraming]="
+                            mobileCover
+                              ? basic.controls.imageFraming.value.mobileCover
+                              : basic.controls.imageFraming.value.cover
+                          "
+                          alt=""
+                        />
+                      } @else {
+                        <div class="settings__brand-cover"></div>
+                      }
+                      <span class="settings__brand-logo">
+                        @if (basic.controls.imageAddress.value; as logo) {
+                          <img
+                            [src]="logo"
+                            [appImageFraming]="basic.controls.imageFraming.value.logo"
+                            alt=""
+                          />
+                        } @else {
+                          <i appIcon icon="program" appSquare="22" aria-hidden="true"></i>
+                        }
+                      </span>
+                      <p>{{ basic.controls.name.value }}</p>
+                    </div>
+                  </article>
+                }
+              </div>
+            </section>
+            <fieldset class="settings__links" [disabled]="saving() || !!uploading()">
               <label>
-                Минимум участников
-                <input
-                  appField
-                  formControlName="legacyTeamMinSize"
-                  inputmode="numeric"
-                  aria-describedby="team-size-hint"
-                />
+                Презентация или положение
+                <input appField type="url" formControlName="presentationAddress" />
               </label>
               <label>
-                Максимум участников
-                <input
-                  appField
-                  formControlName="legacyTeamMaxSize"
-                  inputmode="numeric"
-                  aria-describedby="team-size-hint"
-                />
+                Адрес лендинга
+                <input appField type="url" formControlName="landingUrl" maxlength="200" />
+                <small class="settings__muted"
+                  >Откроется по кнопке «Подробнее» на странице программы.</small
+                >
               </label>
             </fieldset>
           </form>
         }
         @case ("dates") {
           <form id="program-dates" [formGroup]="dates" (ngSubmit)="save()">
-            <fieldset [disabled]="saving() || confirmReopen()">
-              <legend>Сроки программы</legend>
-              <p>Укажите даты и время по Москве (UTC+3).</p>
+            <fieldset [disabled]="saving() || confirmReopen()" data-program-guide="settings-dates">
+              <app-section-header title="Календарь программы" [alignTitleBaseline]="true">
+                <span sectionHeaderTitleAction class="settings__muted">UTC+3</span>
+              </app-section-header>
               @for (field of dateFields; track field.key) {
-                <label
-                  >{{ field.label }}
-                  <input appField [formControlName]="field.key" type="datetime-local" />
-                </label>
+                @let error = dateError(field.key);
+                <div class="settings__date-field">
+                  <div class="settings__field-caption">
+                    <label [for]="field.key">{{ field.label }}</label>
+                    @if (program.isCompetitive && field.key === "datetimeProjectSubmissionEnds") {
+                      <app-tooltip
+                        text="Если оставить поле пустым, прием решений закончится в дату и время окончания регистрации."
+                        [isVisible]="submissionHintVisible()"
+                        [useOverlay]="true"
+                        (show)="submissionHintVisible.set(true)"
+                        (hide)="submissionHintVisible.set(false)"
+                      />
+                    }
+                  </div>
+                  <input
+                    appField
+                    [id]="field.key"
+                    [formControlName]="field.key"
+                    type="datetime-local"
+                    [attr.aria-invalid]="error ? 'true' : null"
+                    [attr.aria-describedby]="error ? field.key + '-error' : null"
+                  />
+                </div>
+                @if (error) {
+                  <p appAlert="error" role="alert" [id]="field.key + '-error'">{{ error }}</p>
+                }
               }
             </fieldset>
           </form>
         }
         @case ("registration") {
-          <form id="program-registration" [formGroup]="registration" (ngSubmit)="save()">
-            <fieldset [disabled]="saving() || !!registrationEditor()?.busy()">
-              <legend>Внешняя ссылка</legend>
-              <p>
-                Кнопка регистрации ведёт по этой ссылке, пока активна регистрация через внешний
-                сайт.
-              </p>
-              <label
-                >Ссылка на внешнюю регистрацию
-                <input appField formControlName="registrationLink" type="url" />
-              </label>
-              <div class="settings__actions">
-                <button appButton="secondary" type="submit" [appButtonLoading]="saving()">
-                  Сохранить ссылку
-                </button>
-              </div>
-            </fieldset>
-          </form>
           <app-management-registration
+            data-program-guide="settings-registration"
             [programId]="program.id"
             [savingExternalLink]="saving()"
             [externalLink]="program.registrationLink ?? null"
             [externalLinkDirty]="registration.dirty"
             [confirmDiscard]="confirmDiscardRegistrationField"
             (materials)="openMaterials()"
-          />
+          >
+            <form
+              registrationExternalLink
+              id="program-registration"
+              [formGroup]="registration"
+              (ngSubmit)="save()"
+            >
+              <fieldset [disabled]="saving() || !!registrationEditor()?.busy()">
+                <label
+                  >Ссылка на внешнюю регистрацию
+                  <input appField formControlName="registrationLink" type="url" />
+                </label>
+                <div class="settings__actions">
+                  <button appButton="secondary" type="submit" [appButtonLoading]="saving()">
+                    Сохранить ссылку
+                  </button>
+                </div>
+              </fieldset>
+            </form>
+          </app-management-registration>
         }
         @case ("materials") {
           <app-program-materials [programId]="program.id" />
@@ -129,34 +293,23 @@
             (accessRemoved)="leaveOrganizers()"
           />
         }
-        @case ("project-fields") {
-          <app-management-project-fields [programId]="program.id" />
-        }
-        @case ("cases") {
-          @if (casesError(); as error) {
-            <div appAlert="error" role="alert">
-              <p>{{ error }}</p>
-              <button appButton="secondary" type="button" (click)="reload()">
-                Обновить данные
-              </button>
-            </div>
-          } @else if (cases()) {
-            <form id="program-cases" [formGroup]="caseForm" (ngSubmit)="save()">
-              <fieldset [disabled]="saving()">
-                <legend>Кейсы программы</legend>
-                <label
-                  >Названия кейсов
-                  <textarea
-                    appField
-                    #caseOptions
-                    formControlName="options"
-                    rows="6"
-                    aria-describedby="case-options-hint"
-                  ></textarea>
-                </label>
-                <p id="case-options-hint">Укажите каждый кейс с новой строки.</p>
-              </fieldset>
-            </form>
+        @case ("project-form") {
+          @if (program.solutionStorageMode === "solution") {
+            <app-management-solution-form
+              [programId]="program.id"
+              [confirmDiscard]="confirmDiscardProjectField"
+              (statusChange)="solutionFormStatus.set($event)"
+              (saved)="refreshSolutionSettingsVersion(program.id)"
+            />
+          } @else {
+            <app-management-project-form
+              [programId]="program.id"
+              [focusCases]="focusCases()"
+              [confirmDiscard]="confirmDiscardProjectField"
+              (statusChange)="projectFormBusy.set($event.busy)"
+              (savedAt)="updateVersion($event)"
+              (materials)="materialsRequested()"
+            />
           }
         }
       }
@@ -166,51 +319,38 @@
           <button appButton="secondary" type="button" (click)="reload()">Обновить данные</button>
         </div>
       }
-      @if (confirmReopen()) {
-        <div appAlert="warning" role="alert">
-          <p>Изменение сроков снова откроет приём проектов или оценивание.</p>
-          <button appButton="primary" type="button" (click)="save(true)">
-            Подтвердить и сохранить
-          </button>
-          <button appButton="secondary" type="button" (click)="confirmReopen.set(false)">
-            Отмена
-          </button>
-        </div>
-      }
+
       @if (saved()) {
         <p appAlert="success" role="status">Изменения сохранены.</p>
       }
       <div class="settings__actions">
-        @if (
-          tab() !== "materials" &&
-          tab() !== "organizers" &&
-          tab() !== "project-fields" &&
-          tab() !== "registration" &&
-          (tab() !== "cases" || cases())
-        ) {
+        @if (tab() === "basic" || tab() === "dates") {
           <button
             appButton="primary"
             type="submit"
             [attr.form]="'program-' + tab()"
-            [disabled]="saving() || confirmReopen()"
+            [disabled]="
+              saving() ||
+              !!uploading() ||
+              confirmReopen() ||
+              (tab() === 'basic' ? !basic.dirty : !dates.dirty)
+            "
             [appButtonLoading]="saving()"
           >
             Сохранить изменения
           </button>
-        }
-        @if (tab() === "cases" && cases()) {
           <button
             appButton="secondary"
             type="button"
-            [disabled]="!caseForm.dirty || saving()"
-            (click)="save(false, true)"
+            [disabled]="saving() || !!uploading()"
+            (click)="cancelSettings()"
           >
-            Сохранить и перейти к материалам
+            Отменить
           </button>
         }
         @if (fromLaunch()) {
           <a
-            class="ui-button ui-button--secondary"
+            appButton="secondary"
             [routerLink]="paths.program.launch(program.id)"
             [state]="{ focusLaunchChecklist: true }"
             >К подготовке программы</a
@@ -220,3 +360,187 @@
     </section>
   }
 </main>
+<app-modal
+  [open]="confirmText() !== null"
+  labelledBy="program-discard-title"
+  (openChange)="!$event && resolveConfirm('stay')"
+>
+  <section class="settings__dialog">
+    <app-dialog-header
+      title="Есть несохраненные изменения"
+      titleId="program-discard-title"
+      (closed)="resolveConfirm('stay')"
+    />
+    <p>{{ confirmText() }}</p>
+    <div class="settings__actions">
+      @if (confirmSaveAndMove()) {
+        <button appButton="secondary" type="button" (click)="resolveConfirm('save')">
+          Сохранить и перейти
+        </button>
+      }
+      <button appButton="primary" type="button" cdkFocusInitial (click)="resolveConfirm('stay')">
+        Остаться
+      </button>
+      <button appButton="text" type="button" (click)="resolveConfirm('discard')">
+        Выйти без сохранения
+      </button>
+    </div>
+  </section>
+</app-modal>
+<app-modal
+  [open]="confirmReopen()"
+  labelledBy="program-reopen-title"
+  (openChange)="!$event && confirmReopen.set(false)"
+>
+  <section class="settings__dialog">
+    <app-dialog-header
+      title="Повторно открыть этапы программы?"
+      titleId="program-reopen-title"
+      (closed)="confirmReopen.set(false)"
+    />
+    <p>Изменение сроков снова откроет приём решений или оценивание.</p>
+    <div class="settings__actions">
+      <button
+        appButton="secondary"
+        type="button"
+        cdkFocusInitial
+        (click)="confirmReopen.set(false)"
+      >
+        Отмена
+      </button>
+      <button appButton="primary" type="button" (click)="save(true)">
+        Подтвердить и сохранить
+      </button>
+    </div>
+  </section>
+</app-modal>
+<app-modal
+  [open]="publicationConfirm()"
+  labelledBy="program-return-title"
+  (openChange)="!$event && !saving() && publicationConfirm.set(false)"
+>
+  <section class="settings__dialog" [attr.aria-busy]="saving()">
+    <app-dialog-header
+      title="Вернуть программу в черновик?"
+      titleId="program-return-title"
+      [closeDisabled]="saving()"
+      (closed)="publicationConfirm.set(false)"
+    />
+    <p>
+      Программа исчезнет из каталога и станет недоступна участникам. Участники, заявки, решения и
+      оценки сохранятся. Программу можно будет опубликовать снова через подготовку к запуску.
+    </p>
+    <div class="settings__actions">
+      <button
+        appButton="secondary"
+        type="button"
+        cdkFocusInitial
+        [disabled]="saving()"
+        (click)="publicationConfirm.set(false)"
+      >
+        Отмена
+      </button>
+      <button
+        appButton="primary"
+        type="button"
+        [appButtonLoading]="saving()"
+        (click)="returnToDraft()"
+      >
+        Вернуть в черновик
+      </button>
+    </div>
+  </section>
+</app-modal>
+<app-modal
+  [open]="crop() !== null"
+  labelledBy="program-crop-title"
+  (openChange)="!$event && closeCrop()"
+>
+  @if (crop(); as image) {
+    <section
+      class="settings__dialog settings__dialog--crop"
+      [class.settings__dialog--crop-compact]="
+        image.asset.frame === 'logo' || image.asset.frame === 'mobileCover'
+      "
+      [attr.aria-busy]="!!uploading()"
+    >
+      <app-dialog-header
+        [title]="image.asset.label"
+        titleId="program-crop-title"
+        [closeDisabled]="!!uploading()"
+        (closed)="closeCrop()"
+      />
+      <app-program-image-crop
+        [source]="image.source"
+        [kind]="image.asset.frame"
+        [frame]="cropFrame()"
+        [disabled]="!!uploading()"
+        (frameChanged)="cropFrame.set($event)"
+        (ready)="cropReady.set($event)"
+      />
+      @if (brandError(); as error) {
+        <p appAlert="error" role="alert">{{ error }}</p>
+      }
+      <div
+        class="settings__dropzone settings__dropzone--replacement"
+        [class.settings__dropzone--active]="dropTarget() === image.asset.key"
+        (dragover)="dragBrandAsset($event, image.asset)"
+        (dragleave)="leaveBrandAsset(image.asset)"
+        (drop)="dropBrandAsset($event, image.asset)"
+      >
+        <div>
+          <p class="settings__dropzone-title">Перетащите сюда другое изображение</p>
+          <p class="settings__muted">{{ imageFormats }}</p>
+        </div>
+        <input
+          #file
+          type="file"
+          [accept]="imageFileTypes"
+          hidden
+          (change)="selectBrandAsset($event, image.asset)"
+        />
+        <button
+          appButton="secondary"
+          type="button"
+          [disabled]="saving() || !!uploading()"
+          (click)="file.click()"
+        >
+          Заменить файл
+        </button>
+      </div>
+      <div class="settings__image-footer">
+        <div>
+          @if (!image.file && basic.controls[image.asset.key].value) {
+            <button
+              appButton="text"
+              type="button"
+              [disabled]="!!uploading()"
+              (click)="saveBrandAsset(true)"
+            >
+              Убрать
+            </button>
+          }
+        </div>
+        <div class="settings__actions">
+          <button
+            appButton="secondary"
+            type="button"
+            [disabled]="!!uploading()"
+            (click)="closeCrop()"
+          >
+            Отмена
+          </button>
+          <button
+            appButton="primary"
+            type="button"
+            [appButtonLoading]="!!uploading()"
+            [disabled]="!cropReady() || !!uploading()"
+            (click)="saveBrandAsset()"
+          >
+            Сохранить
+          </button>
+        </div>
+      </div>
+    </section>
+  }
+</app-modal>

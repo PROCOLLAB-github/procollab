@@ -1,5 +1,7 @@
 /** @format */
 
+import type { ProjectSections } from "@domain/program/program-project-form.model";
+
 import { PartnerProgramFields } from "@domain/program/partner-program-fields.model";
 
 export class ProgramLinkField extends PartnerProgramFields {
@@ -18,6 +20,7 @@ export class ProgramLinkFields {
   submissionDeadline!: string | null;
   canSubmit!: boolean;
 
+  sections?: ProjectSections;
   fields!: ProgramLinkField[];
 }
 
@@ -34,4 +37,12 @@ export interface ProgramLinkFieldsError {
     | "unknown"
     | "context";
   cause?: unknown;
+}
+
+/** Parse a relation ID from a route without treating arbitrary query values as IDs. */
+export function parseProgramLinkId(value: unknown): number | null {
+  if (typeof value !== "string" && typeof value !== "number") return null;
+  if (!/^[1-9]\d*$/.test(String(value))) return null;
+  const id = Number(value);
+  return Number.isSafeInteger(id) ? id : null;
 }

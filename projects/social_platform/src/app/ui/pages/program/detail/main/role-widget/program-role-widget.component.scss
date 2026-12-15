@@ -1,4 +1,5 @@
 /** @format */
+
 @use "styles/responsive";
 
 :host {
@@ -12,16 +13,21 @@
   grid-template-rows: 18px minmax(0, 1fr) 22px;
   row-gap: 5px;
   width: 100%;
-
-  // Исходная карточка при 100%: 157 × 140.984375 CSS px (Mont, desktop).
   height: 140.9844px;
   padding: 7px 8px;
-  font-size: 10px;
   line-height: 13px;
   color: var(--black);
   background: var(--light-white);
   border: 0.5px solid var(--medium-grey-for-outline);
   border-radius: var(--rounded-lg);
+
+  @media screen and (max-width: 999px) {
+    font-size: var(--ui-font-caption);
+  }
+
+  @media screen and (min-width: 1000px) {
+    font-size: 10px;
+  }
 
   &__header {
     display: flex;
@@ -41,7 +47,7 @@
   }
 
   h3 {
-    font-size: 12px;
+    font-size: var(--ui-font-small);
     font-weight: 600;
     line-height: 15px;
     color: var(--accent);
@@ -86,9 +92,16 @@
   &__stage-state {
     height: 12px;
     margin-top: 3px;
-    font-size: 10px;
     line-height: 12px;
     color: var(--grey-for-text);
+
+    @media screen and (max-width: 999px) {
+      font-size: var(--ui-font-caption);
+    }
+
+    @media screen and (min-width: 1000px) {
+      font-size: 10px;
+    }
   }
 
   &__steps {
@@ -160,15 +173,22 @@
   }
 
   dt {
-    font-size: 10px;
     line-height: 12px;
     color: var(--grey-for-text);
+
+    @media screen and (max-width: 999px) {
+      font-size: var(--ui-font-caption);
+    }
+
+    @media screen and (min-width: 1000px) {
+      font-size: 10px;
+    }
   }
 
   dd {
     margin: 0;
     overflow: hidden;
-    font-size: 14px;
+    font-size: var(--ui-font-body);
     font-weight: 600;
     line-height: 18px;
     text-overflow: ellipsis;
@@ -179,42 +199,20 @@
     min-height: 24px;
   }
 
-  &__without span {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  &__without {
-    display: flex;
-    gap: 4px;
-    align-items: center;
-  }
-
-  &__without small {
-    display: flex;
-    flex-shrink: 0;
-    gap: 3px;
-    align-items: center;
-    font-size: 9px;
-    font-weight: 400;
-    line-height: 12px;
-  }
-
-  &__without i {
-    width: 3px;
-    height: 3px;
-    background: currentcolor;
-    border-radius: 50%;
-  }
-
   &__expert-state {
     display: grid;
     align-content: center;
     min-height: 28px;
     margin-top: 6px;
-    font-size: 10px;
     line-height: 12px;
+
+    @media screen and (max-width: 999px) {
+      font-size: var(--ui-font-caption);
+    }
+
+    @media screen and (min-width: 1000px) {
+      font-size: 10px;
+    }
   }
 
   &__status-label {
@@ -222,7 +220,7 @@
   }
 
   &__status-value--time {
-    font-size: 12px;
+    font-size: var(--ui-font-small);
     font-weight: 600;
     line-height: 16px;
   }
@@ -232,6 +230,10 @@
     align-items: center;
     justify-content: center;
     border-top: 0.5px solid var(--medium-grey-for-outline);
+
+    &:empty {
+      border: 0;
+    }
   }
 
   &__footer a,
@@ -296,36 +298,7 @@
   }
 }
 
-// Адаптив из dev применяется только ниже desktop breakpoint.
 @media screen and (max-width: 999px) {
-  .widget {
-    font-size: var(--ui-font-caption);
-
-    h3 {
-      font-size: var(--ui-font-small);
-    }
-
-    &__stage-state {
-      font-size: var(--ui-font-caption);
-    }
-
-    dt {
-      font-size: var(--ui-font-caption);
-    }
-
-    dd {
-      font-size: var(--ui-font-body);
-    }
-
-    &__expert-state {
-      font-size: var(--ui-font-caption);
-    }
-
-    &__status-value--time {
-      font-size: var(--ui-font-small);
-    }
-  }
-
   @include responsive.apply-below-desktop {
     :host {
       width: 100%;
@@ -357,34 +330,9 @@
       font-size: var(--ui-font-small);
     }
 
-    .widget__project-lines {
-      gap: 8px;
-      line-height: 1.5;
-    }
-
-    .widget__stage-state {
-      height: auto;
+    .widget__steps li,
+    .widget__footer span {
       font-size: var(--ui-font-small);
-      line-height: 1.5;
-    }
-
-    .widget__steps {
-      margin-top: 12px;
-    }
-
-    .widget__steps li {
-      font-size: var(--ui-font-small);
-      line-height: 1.5;
-    }
-
-    .widget__steps li:not(:last-child)::after {
-      top: 8px;
-    }
-
-    .widget__dot {
-      width: 16px;
-      height: 16px;
-      margin-bottom: 8px;
       line-height: 16px;
     }
   }

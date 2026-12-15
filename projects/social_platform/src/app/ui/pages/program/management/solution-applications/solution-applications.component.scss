@@ -1,0 +1,125 @@
+/** @format */
+@use "styles/program-management-controls";
+
+.management__solution-link {
+  padding: 0;
+  font: inherit;
+  color: var(--accent);
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+}
+
+.ui-button.ui-button {
+  @include program-management-controls.compact-action($mobile-padding: 12px);
+}
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.solution-dialog {
+  @include program-management-controls.body-copy;
+
+  --ui-dialog-header-margin-bottom: 0;
+
+  display: grid;
+  gap: 16px;
+  width: 100%;
+  min-width: 0;
+  padding: 4px;
+  font-family: Mont, sans-serif;
+  font-weight: 400;
+
+  header,
+  footer {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  footer {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    margin-top: 24px;
+  }
+
+  h2 {
+    @include program-management-controls.section-title;
+  }
+
+  p {
+    margin: 0;
+    color: var(--grey-for-text);
+    overflow-wrap: anywhere;
+  }
+
+  header > button { flex-shrink: 0; }
+
+  h3 {
+    margin: 0;
+    font-size: 12px;
+    line-height: 20px;
+  }
+
+  label {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+  }
+
+  label:has(> .ui-choice) {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    min-height: 44px;
+    padding-block: 8px;
+    cursor: pointer;
+
+    .ui-choice { flex-shrink: 0; }
+  }
+
+  &__tabs {
+    @include program-management-controls.section-tabs;
+  }
+
+  &__team {
+    padding: 0;
+    list-style: none;
+
+    li {
+      display: grid;
+      gap: 8px;
+      padding: 16px 0;
+      border-bottom: 1px solid var(--medium-grey-for-outline);
+    }
+  }
+}
+
+.management__card {
+  @include program-management-controls.body-copy;
+
+  font-family: Mont, sans-serif;
+  font-weight: 400;
+
+  h2 {
+    @include program-management-controls.section-title;
+  }
+}
+
+.ui-alert.ui-alert.ui-alert {
+  @include program-management-controls.status-notice;
+}

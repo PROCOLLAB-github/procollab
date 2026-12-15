@@ -1,0 +1,232 @@
+/** @format */
+
+@use "styles/program-management-controls";
+@use "styles/ui-foundation";
+
+.program-projects {
+  &__result {
+    display: grid;
+    gap: 16px;
+    justify-items: start;
+
+    h2,
+    h3 {
+      @include program-management-controls.section-title;
+    }
+
+    app-result-project-scores {
+      width: 100%;
+      min-width: 0;
+    }
+  }
+
+  &__details {
+    display: grid;
+    gap: var(--ui-space-md);
+    padding: var(--ui-space-md);
+    overflow-wrap: anywhere;
+    background: var(--ui-surface-subtle);
+    border-radius: var(--ui-radius-control);
+
+    dl {
+      display: grid;
+      gap: var(--ui-space-md);
+      min-width: 0;
+      margin: 0;
+    }
+
+    dt {
+      font-weight: 600;
+    }
+
+    dd {
+      margin: 4px 0 0;
+      white-space: pre-wrap;
+    }
+  }
+
+  &__metadata {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  }
+
+  &__filter-dialog {
+    display: grid;
+    gap: var(--ui-space-md);
+    width: 432px;
+    max-width: 100%;
+    font-size: 12px;
+
+    app-dialog-header {
+      --ui-dialog-header-margin-bottom: 0;
+    }
+
+    label {
+      display: grid;
+      gap: 8px;
+      min-width: 0;
+      font-weight: 600;
+    }
+
+    select {
+      @include ui-foundation.control;
+
+      min-height: 44px;
+      padding-inline: 12px;
+      color: var(--black);
+      background: var(--light-white);
+      border: 1px solid var(--medium-grey-for-outline);
+      border-radius: 8px;
+    }
+
+    footer {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .ui-button {
+      @include program-management-controls.compact-action($mobile-padding: 12px);
+    }
+  }
+
+  &__team {
+    @include program-management-controls.body-copy;
+
+    position: fixed;
+    inset: 0 0 0 auto;
+    z-index: 110;
+    box-sizing: border-box;
+    width: min(420px, 100vw);
+    height: 100dvh;
+    padding: 24px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    color: var(--black);
+    overflow-wrap: anywhere;
+    background: var(--light-white);
+    border-left: 1px solid var(--medium-grey-for-outline);
+
+    h2 {
+      @include program-management-controls.section-title;
+    }
+
+    h3 {
+      margin: 16px 0 0;
+      font-size: 14px;
+      line-height: 21px;
+    }
+  }
+
+  &__team-heading,
+  &__team-member {
+    display: flex;
+    gap: 12px;
+  }
+
+  &__team-heading {
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  &__team-member {
+    align-items: flex-start;
+    padding-block: 16px;
+    border-top: 1px solid var(--medium-grey-for-outline);
+
+    p {
+      margin: 0 0 4px;
+    }
+
+    app-avatar {
+      flex-shrink: 0;
+    }
+
+    a {
+      font-weight: 600;
+      color: var(--accent-text);
+    }
+  }
+}
+
+@media (max-width: 999px) {
+  .program-projects {
+    margin-inline: 20px;
+
+    &__list {
+      padding: 16px;
+    }
+
+    &__toolbar {
+      flex-direction: column;
+      gap: 8px;
+      align-items: stretch;
+    }
+
+    &__filter-trigger.ui-button {
+      align-self: flex-start;
+      width: auto;
+    }
+
+    &__table {
+      display: block;
+
+      colgroup,
+      thead {
+        display: none;
+      }
+
+      tbody,
+      tr {
+        display: block;
+      }
+
+      tr {
+        position: relative;
+        padding: 16px 0;
+        border-bottom: 1px solid var(--medium-grey-for-outline);
+      }
+
+      td {
+        display: grid;
+        grid-template-columns: 112px minmax(0, 1fr);
+        gap: 8px;
+        padding: 4px 0;
+        border: 0;
+      }
+
+      td[data-label]::before {
+        color: var(--grey-for-text);
+        content: attr(data-label);
+      }
+
+      td.program-projects__name {
+        display: block;
+        padding: 0 44px 12px 0;
+        font-size: 14px;
+        line-height: 21px;
+
+        &::before {
+          display: none;
+        }
+      }
+
+      td.program-projects__row-actions {
+        position: absolute;
+        top: 8px;
+        right: 0;
+        display: block;
+        padding: 0;
+      }
+
+      .program-projects__detail-row td {
+        display: block;
+      }
+    }
+
+    &__team {
+      width: 100%;
+      border: 0;
+    }
+  }
+}

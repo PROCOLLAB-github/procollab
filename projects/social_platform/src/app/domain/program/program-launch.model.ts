@@ -1,5 +1,6 @@
 /** @format */
 import { Program } from "./program.model";
+import { ProgramImageFraming } from "./program-image-framing.model";
 
 export type ProgramFormat = "accelerator" | "case_championship" | "hackathon" | "noncompetitive";
 export const PROGRAM_FORMATS: { id: ProgramFormat; label: string; description: string }[] = [
@@ -18,17 +19,13 @@ export const PROGRAM_FORMATS: { id: ProgramFormat; label: string; description: s
     label: "Акселератор",
     description: "Развитие проектов с поддержкой и сопровождением.",
   },
-  {
-    id: "noncompetitive",
-    label: "Без конкурса",
-    description: "Программа без отбора проектов по результатам оценивания.",
-  },
 ];
 export interface ManagedProgram {
   id: number;
   name: string;
   draft: boolean;
   imageAddress?: string | null;
+  imageFraming?: ProgramImageFraming | null;
   programFormat: ProgramFormat | null;
   solutionStorageMode?: "legacy_project" | "solution";
   updatedAt: string;

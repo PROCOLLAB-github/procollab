@@ -66,11 +66,12 @@ describe("DetailProgramInfoService", () => {
     return Object.assign(Program.default(), overrides);
   }
 
-  it("omits only system case from apply, preserves generic defaults and navigates with exact link", () => {
+  it("omits case, attachment and URL placeholders, preserves generic defaults and navigates with exact link", () => {
     const fields = programLinkFields().fields;
     const file = { ...fields[2], id: 20, name: "attachment", fieldType: "file" as const };
+    const url = { ...fields[2], id: 21, name: "website", fieldType: "url" as const };
     vi.mocked(TestBed.inject(GetProgramProjectAdditionalFieldsUseCase).execute).mockReturnValue(
-      of(ok({ programFields: [...fields, file] })) as never,
+      of(ok({ programFields: [...fields, file, url] })) as never,
     );
     const apply = vi.mocked(TestBed.inject(ApplyProjectToProgramUseCase).execute);
     apply.mockReturnValue(of(ok({ projectId: 55, programLinkId: 700 })));

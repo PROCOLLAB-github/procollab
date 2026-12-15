@@ -1,0 +1,56 @@
+/** @format */
+
+@use "styles/program-management-controls";
+@use "styles/ui-foundation";
+
+.program-projects {
+  .ui-choice {
+    @include ui-foundation.choice;
+  }
+
+  &__bulk-mobile {
+    display: none;
+  }
+
+  &__bulk {
+    position: sticky;
+    bottom: 12px;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px;
+    margin-top: 16px;
+    background: var(--light-white);
+    border: 1px solid var(--medium-grey-for-outline);
+    border-radius: 12px;
+  }
+
+  &__bulk-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+
+    .ui-button {
+      @include ui-foundation.button;
+      @include program-management-controls.compact-action($mobile-padding: 12px);
+    }
+
+    .ui-button--icon {
+      padding-inline: 8px;
+    }
+  }
+}
+
+@media (max-width: 999px) {
+  .program-projects {
+    &__bulk-mobile {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+  }
+}

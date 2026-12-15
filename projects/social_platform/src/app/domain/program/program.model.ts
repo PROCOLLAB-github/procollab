@@ -1,5 +1,7 @@
 /** @format */
 
+import type { ProgramRoleWidget } from "./program-role-widget.model";
+
 export interface ProgramCurrentApplication {
   projectId: number;
   programLinkId: number;
@@ -35,8 +37,14 @@ export class Program {
   isUserManager!: boolean;
   canManageProgram?: boolean;
   preview?: boolean;
+  previewWidget?: ProgramRoleWidget;
   draft?: boolean;
   isCompetitive?: boolean;
+  solutionStorageMode?: "legacy_project" | "solution";
+  solutionActionAvailable?: boolean;
+  solutionActionBlockedReason?: string | null;
+  hasSubmittedTeamProject?: boolean;
+  publishedProjectsAvailable?: boolean;
   isUserExpert?: boolean;
   isUserMember!: boolean;
   currentProjectApplication!: ProgramCurrentApplication | null;

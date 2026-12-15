@@ -11,6 +11,7 @@ export interface ExpertRow {
   assigned: number | null;
   completed: number | null;
   remaining: number | null;
+  isOrganizer?: boolean;
   allCases?: boolean;
   caseNames?: (string | null)[];
 }
@@ -29,6 +30,7 @@ export interface ExpertWorkspace {
 }
 export interface DistributionProject {
   id: number;
+  programLinkId?: number;
   name: string;
   caseName: string | null;
   leaderId: number;
@@ -40,6 +42,18 @@ export interface DistributionProject {
     completed: boolean;
     protected: boolean;
   }[];
+}
+export interface ExpertCaseScope {
+  allCases: boolean;
+  caseNames: (string | null)[];
+}
+export interface ExpertCaseScopeWrite extends ExpertCaseScope {
+  revision: string;
+}
+export interface ExpertsBulkWrite extends ExpertCaseScopeWrite {
+  action: "cases" | "resend" | "revoke";
+  expertIds: number[];
+  invitationIds: number[];
 }
 export interface ProjectExpertsWrite {
   revision: string;
@@ -58,6 +72,8 @@ export interface EvaluationProgram {
   imageAddress: string | null;
   datetimeEvaluationEnds: string | null;
   status: "joined" | "pending";
+  storageMode?: "legacy_project" | "solution";
+  canExportRates?: boolean;
   email?: string;
   invitationId?: number;
   assigned?: number;

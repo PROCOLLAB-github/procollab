@@ -7,6 +7,7 @@ import { provideRouter } from "@angular/router";
 import { By } from "@angular/platform-browser";
 import { provideNgxMask } from "ngx-mask";
 import { firstValueFrom, of, Subject, throwError } from "rxjs";
+import { FileService } from "@corelib";
 import { LoggerService } from "@core/lib/services/logger/logger.service";
 import { ProjectAdditionalService } from "@api/project/facades/edit/project-additional.service";
 import { TooltipInfoService } from "@api/tooltip/tooltip-info.service";
@@ -34,9 +35,11 @@ describe("ProjectAdditionalStepComponent canonical form", () => {
   let response: Subject<ProgramLinkFields>;
   const repo = { getProgramLinkFields: vi.fn(), updateProgramLinkFields: vi.fn() };
   const programRepo = { submitCompettetiveProject: vi.fn() };
+  const files = { uploadFile: vi.fn() };
 
   beforeEach(async () => {
     response = new Subject<ProgramLinkFields>();
+    files.uploadFile.mockReset();
     repo.getProgramLinkFields.mockReset().mockReturnValue(response);
     repo.updateProgramLinkFields.mockReset().mockReturnValue(of(undefined));
     programRepo.submitCompettetiveProject.mockReset().mockReturnValue(of({}));
@@ -50,6 +53,7 @@ describe("ProjectAdditionalStepComponent canonical form", () => {
         { provide: ProjectProgramRepositoryPort, useValue: repo },
         { provide: ProgramRepositoryPort, useValue: programRepo },
         { provide: LoggerService, useValue: { error: vi.fn() } },
+        { provide: FileService, useValue: files },
         { provide: TooltipInfoService, useValue: { isVisible: () => false } },
       ],
     }).compileComponents();
@@ -64,6 +68,54 @@ describe("ProjectAdditionalStepComponent canonical form", () => {
       .queryAll(By.directive(SelectComponent))
       .find(element => element.nativeElement.id === "case")!.componentInstance;
   }
+
+  it("uploads a fresh attachment, validates a URL and saves both answers to the verified link", async () => {
+    const uploaded = new Subject<{ url: string }>();
+    files.uploadFile.mockReturnValue(uploaded);
+    const field = programLinkFields().fields[2];
+    response.next(
+      programLinkFields({
+        fields: [
+          {
+            ...field,
+            id: 21,
+            name: "attachment",
+            label: "Приложение",
+            fieldType: "file",
+            value: null,
+          },
+          { ...field, id: 22, name: "website", label: "Сайт", fieldType: "url", value: null },
+        ],
+      }),
+    );
+    fixture.detectChanges();
+
+    const picker = fixture.nativeElement.querySelector("#attachment") as HTMLInputElement;
+    const linkInput = fixture.nativeElement.querySelector("#website") as HTMLInputElement;
+    expect(picker.type).toBe("file");
+    expect(linkInput.type).toBe("url");
+    const file = new File(["solution"], "solution.pdf", { type: "application/pdf" });
+    Object.defineProperty(picker, "files", { configurable: true, value: [file] });
+    picker.dispatchEvent(new Event("change"));
+    expect(files.uploadFile).toHaveBeenCalledExactlyOnceWith(file);
+    expect((await firstValueFrom(service.save(700, false))).ok).toBe(false);
+    expect(repo.updateProgramLinkFields).not.toHaveBeenCalled();
+
+    uploaded.next({ url: "https://files.test/solution.pdf" });
+    uploaded.complete();
+    linkInput.value = "not-a-url";
+    linkInput.dispatchEvent(new Event("input"));
+    expect((await firstValueFrom(service.save(700, false))).ok).toBe(false);
+    expect(repo.updateProgramLinkFields).not.toHaveBeenCalled();
+
+    linkInput.value = "https://example.test/work";
+    linkInput.dispatchEvent(new Event("input"));
+    expect((await firstValueFrom(service.save(700, false))).ok).toBe(true);
+    expect(repo.updateProgramLinkFields).toHaveBeenCalledExactlyOnceWith(700, [
+      { fieldId: 21, valueText: "https://files.test/solution.pdf" },
+      { fieldId: 22, valueText: "https://example.test/work" },
+    ]);
+  });
 
   it("required indicators follow backend metadata; optional text has no fake required error", async () => {
     const snapshot = programLinkFields();

@@ -202,3 +202,14 @@
     }
   }
 }
+
+.project__address-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--pc-border, #ccc);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}

@@ -23,13 +23,16 @@ import { NewsCardComponent } from "@ui/widgets/news-card/news-card.component";
 import { NewsInfoService } from "@api/news/news-info.service";
 import { ProjectsDetailUIInfoService } from "@api/project/facades/detail/ui/projects-detail-ui.service";
 import { Project } from "@domain/project/project.model";
+import { ActivatedRoute } from "@angular/router";
+import { parseProgramLinkId } from "@domain/project/program-link-fields.model";
+import { programFieldHref } from "@utils/program-field-controls";
 import { AppRoutes } from "@api/paths/app-routes";
 import { ProjectsDetailService } from "@api/project/facades/detail/projects-detail.service";
 import { ParseBreaksPipe, ParseLinksPipe } from "@corelib";
 import { FeedNews } from "@domain/news/project-news.model";
 import { Collaborator } from "@domain/project/collaborator.model";
-import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { finalize } from "rxjs";
+import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
+import { finalize, map } from "rxjs";
 import { ProfileInfoService } from "@api/profile/facades/profile-info.service";
 
 const PROJECT_DESCRIPTION_PREVIEW_LENGTH = 420;
@@ -95,7 +98,34 @@ export class ProjectsMidSideComponent {
   private readonly projectsDetailUIInfoService = inject(ProjectsDetailUIInfoService);
   private readonly profileInfoService = inject(ProfileInfoService);
 
-  protected readonly directions = this.projectsDetailUIInfoService.directions;
+  protected readonly directions = computed(() =>
+    this.projectsDetailUIInfoService
+      .directions()
+      .filter(
+        item =>
+          item.direction !== "партнеры" ||
+          this.project()?.partnerProgram?.sections?.partners !== false,
+      ),
+  );
+  private readonly routeLink = toSignal(
+    inject(ActivatedRoute).queryParamMap.pipe(
+      map(params => parseProgramLinkId(params.get("programLinkId"))),
+    ),
+  );
+  protected readonly fieldHref = programFieldHref;
+  protected readonly programAnswers = computed(() => {
+    const program = this.project()?.partnerProgram;
+    if (!program) return [];
+    const routeLink = this.routeLink();
+    if (routeLink ? program.programLinkId !== routeLink : program.programLinkCount !== 1) return [];
+    const answers = new Map(
+      (program.programFieldValues ?? []).map(field => [field.fieldName, field.value]),
+    );
+    return (program.programFields ?? []).flatMap(field => {
+      const value = answers.get(field.name);
+      return value?.trim() ? [{ ...field, value }] : [];
+    });
+  });
 
   protected readonly AppRoutes = AppRoutes;
 

@@ -24,7 +24,7 @@
             <div class="program__left">
               <aside class="program__aside">
                 @if (
-                  !program()!.preview &&
+                  (!program()!.preview || program()!.previewWidget) &&
                   (program()!.isUserMember || program()!.isUserManager || program()!.isUserExpert)
                 ) {
                   <app-program-role-widget></app-program-role-widget>
@@ -173,46 +173,61 @@
 
   <app-modal
     [open]="registeredProgramModal()"
+    labelledBy="program-welcome-title"
+    describedBy="program-welcome-description"
+    bodyClass="modal__body--no-flex"
     (openChange)="!$event ? onAcknowledgeProgramWelcome() : null"
   >
-    <div class="cancel" style="width: 605px; padding: 0px 24px">
-      <div class="cancel__top">
-        <p class="cancel__title text-body-14">поздравляем с регистрацией на программу! 🎉</p>
+    <section class="program-welcome">
+      <app-dialog-header
+        title="Поздравляем с регистрацией на программу! 🎉"
+        titleId="program-welcome-title"
+        [initialFocusOnTitle]="true"
+        [closeDisabled]="welcomeAcknowledgementPending()"
+        (closed)="onAcknowledgeProgramWelcome()"
+      />
+      <div appDialogBody class="program-welcome__body">
+        <p id="program-welcome-description">
+          Это закрытая группа программы. Доступ к ней есть у зарегистрированных участников.
+        </p>
+        <div>
+          <p>Здесь вы найдёте:</p>
+          <ul class="program-welcome__list">
+            <li>Важные файлы программы, например положение</li>
+            <li>Контакты организаторов для связи</li>
+            <li>Новости программы</li>
+          </ul>
+        </div>
+        @if (program()?.solutionStorageMode === "solution") {
+          <p>
+            Через кнопку «Моё решение» вы открываете заявку команды и заполняете материалы
+            программы.
+          </p>
+          <p>
+            Сроки заполнения и сдачи указаны в заявке. Созданное решение можно открыть и после
+            закрытия приёма.
+          </p>
+        } @else {
+          <p>
+            Когда команда будет готова, отправьте результаты через кнопку «Подать проект» на
+            странице программы.
+          </p>
+          <p>Успейте подать проект до срока, который установили организаторы. 👻</p>
+        }
+        @if (welcomeAcknowledgementError()) {
+          <p appAlert="error">Не удалось закрыть приветствие. Попробуйте еще раз.</p>
+        }
       </div>
-
-      <div class="cancel__text-block">
-        <p class="text-body-12">
-          Это закрытая группа программы – доступ к ней есть только у зарегистрированных участников
-        </p>
-
-        <p class="text-body-12">Здесь вы найдете:</p>
-
-        <ul class="cancel__text-list">
-          <li class="text-body-12">
-            самые актуальные и важные файлы программы (например, Положение)
-          </li>
-          <li class="text-body-12">контакты организаторов для связи</li>
-          <li class="text-body-12">новости программы</li>
-        </ul>
-
-        <p class="text-body-12">
-          Важно: именно через закрытую группу и кнопку «подать проект» вы отправляете результаты
-          работы своей команды, когда будете готовы
-        </p>
-
-        <p class="text-body-12">
-          Будьте внимательны: по истечению дедлайна определенного организаторами, кнопка становится
-          некликабельной 👻
-        </p>
+      <div class="program-welcome__action">
+        <button
+          appButton="primary"
+          type="button"
+          [disabled]="welcomeAcknowledgementPending()"
+          (click)="onAcknowledgeProgramWelcome()"
+        >
+          Спасибо, понятно
+        </button>
       </div>
-
-      <app-button
-        customTypographyClass="text-body-12"
-        size="medium"
-        [disabled]="welcomeAcknowledgementPending()"
-        (click)="onAcknowledgeProgramWelcome()"
-        >спасибо, понятно</app-button
-      >
-    </div>
+    </section>
   </app-modal>
 }

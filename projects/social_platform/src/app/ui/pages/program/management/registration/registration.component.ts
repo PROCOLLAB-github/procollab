@@ -66,7 +66,7 @@ export class ManagementRegistrationComponent {
   readonly externalLink = input<string | null>(null);
   readonly externalLinkDirty = input(false);
   readonly savingExternalLink = input(false);
-  readonly confirmDiscard = input.required<() => Promise<boolean>>();
+  readonly confirmDiscard = input.required<(message?: string) => Promise<boolean>>();
   readonly materials = output<void>();
   private readonly api = inject(ProgramRegistrationUseCase);
   private readonly destroy = inject(DestroyRef);
@@ -150,13 +150,15 @@ export class ManagementRegistrationComponent {
     return this.dirty() || (!!this.dialog() && this.editorDirty());
   }
 
-  reload() {
+  async reload() {
     if (this.controlsLocked()) return;
+    const discardChanges = this.hasUnsavedChanges();
     if (
-      this.hasUnsavedChanges() &&
-      !window.confirm("Обновить данные и сбросить несохранённые изменения анкеты?")
+      discardChanges &&
+      !(await this.confirmDiscard()("Обновление данных сбросит несохранённые изменения анкеты."))
     )
       return;
+    if (this.controlsLocked() || this.destroy.destroyed) return;
     this.loading.set(true);
     this.error.set(null);
     this.api
@@ -166,7 +168,10 @@ export class ManagementRegistrationComponent {
         takeUntilDestroyed(this.destroy),
       )
       .subscribe({
-        next: data => this.apply(data),
+        next: data => {
+          if (discardChanges) this.discard();
+          this.apply(data);
+        },
         error: e => this.error.set(evaluationError(e)),
       });
   }
@@ -201,13 +206,24 @@ export class ManagementRegistrationComponent {
   }
   async close() {
     if (this.busy()) return;
-    if (this.dialog() === "field" && this.editor.dirty && !(await this.confirmDiscard()())) return;
+    const dialog = this.dialog();
+    if (dialog === "import" || dialog === "importPreview") {
+      this.open("field");
+      return;
+    }
     if (
-      this.dialog() === "connection" &&
-      this.connectionForm.dirty &&
-      !window.confirm("Закрыть заявку без отправки?")
+      dialog === "field" &&
+      this.editorDirty() &&
+      !(await this.confirmDiscard()("Изменения поля анкеты будут потеряны."))
     )
       return;
+    if (
+      dialog === "connection" &&
+      this.connectionForm.dirty &&
+      !(await this.confirmDiscard()("Изменения заявки на подключение не будут отправлены."))
+    )
+      return;
+    if (dialog !== this.dialog() || this.destroy.destroyed) return;
     this.dialog.set(null);
     this.editor.markAsPristine();
     this.editorDirty.set(false);
@@ -264,7 +280,9 @@ export class ManagementRegistrationComponent {
           this.dialog.set(null);
           queueMicrotask(() => this.trigger?.focus());
           this.snackbar.success(
-            connection.status === "connected" ? "Форма подключена." : "Заявка отправлена.",
+            connection.status === "connected"
+              ? "Форма подключена."
+              : "Запрос отправлен администратору.",
           );
         },
         error: error => this.dialogError.set(evaluationError(error)),
@@ -329,6 +347,10 @@ export class ManagementRegistrationComponent {
     );
     queueMicrotask(() => this.trigger?.focus());
   }
+  saveDraftAndContinue(): void {
+    this.save(false, undefined, true);
+  }
+
   save(publish = false, event?: Event, goToMaterials = false): void {
     const snapshot = this.snapshot();
     if (!snapshot || this.controlsLocked() || (goToMaterials && this.externalLinkDirty())) return;
@@ -380,12 +402,15 @@ export class ManagementRegistrationComponent {
         next: data => {
           this.apply(data);
           if (publish) this.confirmedFieldIds.clear();
+          const native = draft.mode === "native";
+          const savedDraft = native ? "Анкета сохранена и проверена." : "Внешний способ сохранён.";
+          const published = native ? "Форма опубликована." : "Внешний способ опубликован.";
           this.snackbar.success(
-            publish && data.programDraft
-              ? "Настройки регистрации опубликованы. Регистрация станет доступна после публикации программы."
-              : publish
-                ? "Настройки регистрации опубликованы."
-                : "Черновик сохранён.",
+            !publish
+              ? "Черновик сохранён."
+              : data.programDraft
+                ? `${savedDraft} Регистрация откроется вместе с программой.`
+                : `${published} Ссылку можно отправлять участникам.`,
           );
           this.busy.set(false);
           if (goToMaterials) this.materials.emit();

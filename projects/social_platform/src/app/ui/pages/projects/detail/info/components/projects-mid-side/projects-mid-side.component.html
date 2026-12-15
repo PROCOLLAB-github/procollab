@@ -19,6 +19,8 @@
       }
     </div>
 
+    <ng-container *ngTemplateOutlet="answerList" />
+
     @if (profile()) {
       <div #newsEl class="project__news news">
         @if (project()!.leader === profile()!.id) {
@@ -82,6 +84,8 @@
       }
     </div>
 
+    <ng-container *ngTemplateOutlet="answerList" />
+
     @if (profile()) {
       <div #newsEl class="project__news news">
         <div class="project__directions">
@@ -124,3 +128,31 @@
     }
   </div>
 }
+
+<ng-template #answerList>
+  @if (programAnswers().length) {
+    <section class="about project__about" aria-labelledby="program-answers-title">
+      <h3 id="program-answers-title" class="text-body-12 about__title">Данные для программы</h3>
+      <dl class="program-answers">
+        @for (answer of programAnswers(); track answer.id) {
+          <dt>{{ answer.label }}</dt>
+          <dd>
+            @if (answer.fieldType === "file" || answer.fieldType === "url") {
+              @if (fieldHref(answer.value); as href) {
+                <a [href]="href" target="_blank" rel="noopener noreferrer">
+                  {{ answer.fieldType === "file" ? "Открыть файл" : answer.value }}
+                </a>
+              } @else {
+                {{ answer.value }}
+              }
+            } @else if (answer.fieldType === "checkbox") {
+              {{ answer.value === "true" ? "Да" : answer.value === "false" ? "Нет" : answer.value }}
+            } @else {
+              {{ answer.value }}
+            }
+          </dd>
+        }
+      </dl>
+    </section>
+  }
+</ng-template>

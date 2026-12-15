@@ -28,9 +28,19 @@ export interface ProgramCaseProject {
   linkedAt: string;
   submitted: boolean;
   submittedAt: string | null;
+  draft?: boolean;
+  evaluationStatus?:
+    | "not_applicable"
+    | "not_submitted"
+    | "awaiting_evaluation"
+    | "partially_evaluated"
+    | "evaluated";
+  assignmentsTotal?: number | null;
+  assignmentsCompleted?: number | null;
 }
 export interface ProgramCasePage {
   count: number;
+  totalCount?: number;
   next: string | null;
   previous: string | null;
   results: ProgramCaseProject[];
@@ -63,6 +73,7 @@ export function isProgramCasePage(
     typeof value["casesConfigured"] !== "boolean" ||
     typeof value["submissionApplicable"] !== "boolean" ||
     !count(value["count"]) ||
+    (value["totalCount"] !== undefined && !count(value["totalCount"])) ||
     !textOrNull(value["next"]) ||
     !textOrNull(value["previous"]) ||
     !Array.isArray(value["results"])
@@ -101,7 +112,19 @@ export function isProgramCasePage(
       count(row["teamSize"]) &&
       typeof row["linkedAt"] === "string" &&
       typeof row["submitted"] === "boolean" &&
-      textOrNull(row["submittedAt"])
+      textOrNull(row["submittedAt"]) &&
+      (row["draft"] === undefined || typeof row["draft"] === "boolean") &&
+      (row["evaluationStatus"] === undefined ||
+        [
+          "not_applicable",
+          "not_submitted",
+          "awaiting_evaluation",
+          "partially_evaluated",
+          "evaluated",
+        ].includes(row["evaluationStatus"] as string)) &&
+      [row["assignmentsTotal"], row["assignmentsCompleted"]].every(
+        value => value == null || count(value),
+      )
     );
   });
 }

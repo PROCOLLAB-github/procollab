@@ -10,17 +10,18 @@
     aria-labelledby="organizers-heading"
     [attr.aria-busy]="loading()"
   >
-    <header class="organizers__heading">
-      <h2 id="organizers-heading">{{ sectionTitle() }}</h2>
+    <app-section-header [title]="sectionTitle()" titleId="organizers-heading">
       <button
+        sectionHeaderAction
         type="button"
         appButton="primary"
+        data-program-guide="settings-organizers"
         [disabled]="busy() || !snapshot()"
         (click)="open('invite', $event)"
       >
         Пригласить
       </button>
-    </header>
+    </app-section-header>
     <div class="organizers__filters">
       <label
         >Поиск по имени или почте<input
@@ -63,11 +64,11 @@
             <tr [attr.data-organizer-id]="row.id">
               <td>
                 <div class="organizers__person">
-                  @if (href(row.avatar); as avatar) {
-                    <app-avatar [url]="avatar" [size]="32" />
-                  } @else {
-                    <span class="organizers__avatar" aria-hidden="true">{{ initials(row) }}</span>
-                  }
+                  <app-avatar
+                    [url]="href(row.avatar) ?? undefined"
+                    [size]="32"
+                    [fallbackLabel]="initials(row)"
+                  />
                   <span
                     >{{ row.name || "—" }}
                     @if (row.isSelf) {
@@ -135,10 +136,11 @@
   size="small"
   labelledBy="organizer-dialog-title"
 >
-  <section class="organizers__dialog program-launch-controls">
+  <section class="organizers__dialog">
     <app-dialog-header
       [title]="dialogTitle()"
       titleId="organizer-dialog-title"
+      closeLabel="Закрыть окно"
       [closeDisabled]="busy()"
       (closed)="close()"
     />

@@ -11,13 +11,35 @@ export interface ProgramManagementParticipant {
   fullName: string;
   email: string | null;
   registeredAt: string;
+  region?: string | null;
+  lastActivity?: string | null;
 }
 
 export interface ProgramManagementParticipantsPage {
   count: number;
+  totalCount?: number;
+  regionOptions?: string[];
   next: string | null;
   previous: string | null;
   results: ProgramManagementParticipant[];
+}
+
+export type ParticipantActivity = "all" | "active" | "inactive" | "period";
+export type ParticipantOrder = "activity_asc" | "activity_desc";
+
+export interface ParticipantListFilters {
+  search: string;
+  order: ParticipantOrder;
+  regionScope?: "selected" | "without_region";
+  region?: string;
+  activity?: Exclude<ParticipantActivity, "all">;
+  activityFrom?: string;
+  activityTo?: string;
+}
+
+export interface ParticipantListQuery extends ParticipantListFilters {
+  limit: number;
+  offset: number;
 }
 
 export interface ProgramManagementParticipantAnswers extends ProgramManagementParticipant {
@@ -51,10 +73,18 @@ export class ProgramManagementParticipantsService {
 
   list(
     programId: number,
-    query: { limit: number; offset: number; search: string },
+    query: ParticipantListQuery,
   ): Observable<ProgramManagementParticipantsPage> {
-    let params = new HttpParams().set("limit", query.limit).set("offset", query.offset);
+    let params = new HttpParams()
+      .set("limit", query.limit)
+      .set("offset", query.offset)
+      .set("order", query.order);
     if (query.search) params = params.set("search", query.search);
+    if (query.regionScope) params = params.set("region_scope", query.regionScope);
+    if (query.region) params = params.set("region", query.region);
+    if (query.activity) params = params.set("activity", query.activity);
+    if (query.activityFrom) params = params.set("activity_from", query.activityFrom);
+    if (query.activityTo) params = params.set("activity_to", query.activityTo);
 
     return this.api.get(`/programs/${programId}/management/participants/`, params);
   }
@@ -74,8 +104,11 @@ export class ProgramManagementParticipantsService {
       .pipe(map(response => response.job));
   }
 
-  createExport(programId: number, search: string): Observable<ProgramManagementParticipantExport> {
-    return this.api.post(this.exportJobsUrl(programId), { query: { search } });
+  createExport(
+    programId: number,
+    query: ParticipantListFilters,
+  ): Observable<ProgramManagementParticipantExport> {
+    return this.api.post(this.exportJobsUrl(programId), { query });
   }
 
   exportStatus(programId: number, jobId: string): Observable<ProgramManagementParticipantExport> {

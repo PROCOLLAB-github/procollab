@@ -2,56 +2,37 @@
 
 @use "styles/responsive";
 
+.analytics-page {
+  min-width: 0;
+  max-width: 863px;
+  margin: 24px auto 48px;
+
+  @media (max-width: 999px) {
+    margin: 24px 20px 40px;
+  }
+}
+
 .analytics {
+  --ui-tooltip-icon-opacity: 1;
+
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding: 4px 0 40px;
+  min-width: 0;
+  padding: 20px;
   color: var(--black);
+  background: var(--light-white);
+  border-radius: 15px;
+
+  @media (max-width: 999px) {
+    padding: 16px;
+  }
 
   &__header {
+    position: relative;
     display: flex;
     flex-direction: column;
-    gap: 16px;
-    justify-content: space-between;
-    padding: 20px;
-    background: var(--light-white);
-    border: 1px solid var(--medium-grey-for-outline);
-    border-radius: 15px;
-  }
-
-  &__eyebrow {
-    margin-bottom: 4px;
-    color: var(--accent);
-  }
-
-  &__title {
-    margin: 0;
-  }
-
-  &__title-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 16px;
-    align-items: center;
-    justify-content: space-between;
-    width: 100%;
-  }
-
-  &__header-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--ui-space-sm);
-    align-items: center;
-  }
-
-  &__settings-link,
-  &__participants-link,
-  &__projects-link,
-  &__certificates-link {
-    color: var(--ui-accent);
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
+    gap: 8px;
   }
 
   &__subtitle {
@@ -117,12 +98,8 @@
 
 .summary {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: 12px;
-
-  @media screen and (min-width: 600px) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
 
   @include responsive.apply-desktop {
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -167,26 +144,29 @@
 }
 
 .summary-card {
+  position: relative;
   display: flex;
   gap: 12px;
   align-items: center;
-  min-height: 92px;
-  padding: 16px;
+  min-height: 76px;
+  padding: 12px 32px 12px 16px;
+
+  > app-tooltip {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    line-height: 1;
+  }
 
   &__icon {
     display: grid;
-    flex: 0 0 44px;
+    flex: 0 0 32px;
     place-items: center;
-    width: 44px;
-    height: 44px;
-    color: var(--accent);
+    width: 32px;
+    height: 32px;
+    color: var(--accent-text);
     background: var(--accent-light);
-    border-radius: 12px;
-  }
-
-  &[data-metric="submitted-projects"] &__icon {
-    color: var(--green-dark);
-    background: var(--green-light);
+    border-radius: 6px;
   }
 
   &__content {
@@ -194,31 +174,25 @@
   }
 
   &__label {
-    min-width: 0;
-    font-weight: 600;
-    color: var(--black);
+    margin: 0;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 16px;
+    color: var(--grey-for-text);
     overflow-wrap: anywhere;
   }
 
   &__value {
     display: block;
-    margin-top: 6px;
-    line-height: 1;
+    margin-top: 2px;
+    font-size: 24px;
+    font-weight: 500;
+    line-height: 1.1;
     color: var(--black);
-
-    @media screen and (max-width: 999px) {
-      font-size: var(--ui-font-h1, 24px);
-      font-weight: 700;
-    }
-
-    @media screen and (min-width: 1000px) {
-      font-size: 24px;
-      font-weight: 700;
-    }
+    overflow-wrap: anywhere;
   }
 
   &--skeleton {
-    min-height: 92px;
     background:
       linear-gradient(
         90deg,
@@ -228,6 +202,35 @@
       );
     background-size: 200% 100%;
     animation: analytics-skeleton 1.3s ease-in-out infinite;
+  }
+
+  @media (max-width: 599px) {
+    display: block;
+    padding: 10px;
+
+    &__icon {
+      position: absolute;
+      right: 10px;
+      bottom: 10px;
+      width: 24px;
+      height: 24px;
+    }
+
+    &__label {
+      padding-right: 34px;
+      overflow-wrap: normal;
+    }
+
+    > app-tooltip,
+    .analytics__heading-row > app-tooltip {
+      position: absolute;
+      top: 0;
+      right: 0;
+    }
+
+    .analytics__heading-row {
+      min-height: 0;
+    }
   }
 }
 

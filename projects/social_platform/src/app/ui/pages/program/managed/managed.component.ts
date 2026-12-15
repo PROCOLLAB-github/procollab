@@ -7,7 +7,7 @@ import {
   signal,
   computed,
 } from "@angular/core";
-import { ActivatedRoute, Router, RouterLink } from "@angular/router";
+import { ActivatedRoute, Router } from "@angular/router";
 import { FormControl, ReactiveFormsModule } from "@angular/forms";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import {
@@ -26,7 +26,8 @@ import { SearchComponent } from "@ui/primitives/search/search.component";
 import { ProgramLaunchUseCase } from "@api/program/use-cases/program-launch.use-case";
 import { ManagedProgramsPage } from "@domain/program/program-launch.model";
 import { evaluationError } from "@utils/evaluation-workspace";
-import { AppRoutes } from "@api/paths/app-routes";
+import { ProgramCardComponent } from "../main/program-card/program-card.component";
+import { ProgramCatalogToolbarComponent } from "../catalog-toolbar/catalog-toolbar.component";
 
 @Component({
   selector: "app-managed-programs",
@@ -36,7 +37,8 @@ import { AppRoutes } from "@api/paths/app-routes";
     AlertDirective,
     ButtonDirective,
     PaginationComponent,
-    RouterLink,
+    ProgramCardComponent,
+    ProgramCatalogToolbarComponent,
   ],
   templateUrl: "./managed.component.html",
   styleUrl: "./managed.component.scss",
@@ -53,7 +55,6 @@ export class ManagedProgramsComponent {
   readonly data = signal<ManagedProgramsPage | null>(null);
   readonly offset = signal(0);
   readonly rangeEnd = computed(() => this.offset() + (this.data()?.results.length ?? 0));
-  readonly paths = AppRoutes;
   private readonly refresh = new BehaviorSubject(0);
   constructor() {
     combineLatest([this.route.queryParamMap, this.refresh])

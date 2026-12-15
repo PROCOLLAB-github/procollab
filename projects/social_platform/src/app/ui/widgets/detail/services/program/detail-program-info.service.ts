@@ -1,6 +1,6 @@
 /** @format */
 
-import { computed, DestroyRef, inject, Injectable, signal } from "@angular/core";
+import { computed, DestroyRef, inject, Injectable, Injector, signal } from "@angular/core";
 import { ProgramDetailMainUIInfoService } from "@api/program/facades/detail/ui/program-detail-main-ui-info.service";
 import { ApplyProjectToProgramUseCase } from "@api/program/use-cases/apply-project-to-program.use-case";
 import { GetProgramProjectAdditionalFieldsUseCase } from "@api/program/use-cases/get-program-project-additional-fields.use-case";
@@ -17,6 +17,11 @@ import { LoggerService } from "@core/lib/services/logger/logger.service";
 import { AppRoutes } from "@api/paths/app-routes";
 import { PROGRAM_CASE_FIELD_NAME } from "@domain/program/program-case-field.const";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { GetSolutionContextUseCase } from "@api/solution/use-cases/solution.use-cases";
+import {
+  solutionApplicationRoute,
+  solutionCreationBlockedMessage,
+} from "@api/solution/solution-navigation";
 
 @Injectable()
 export class DetailProgramInfoService {
@@ -34,6 +39,8 @@ export class DetailProgramInfoService {
   private readonly getProgramProjectAdditionalFieldsUseCase = inject(
     GetProgramProjectAdditionalFieldsUseCase,
   );
+
+  private readonly injector = inject(Injector);
 
   readonly isProjectsPage = signal<boolean>(false);
   readonly isMembersPage = signal<boolean>(false);
@@ -53,14 +60,22 @@ export class DetailProgramInfoService {
   );
   readonly applicationPending = signal(false);
   readonly applicationLabel = computed(() =>
-    this.application()?.submitted
-      ? "вы подали проект"
-      : this.application()
-        ? "перейти в заявку"
-        : "создать заявку",
+    this.programDetailMainUIInfoService.program()?.solutionStorageMode === "solution"
+      ? "Моё решение"
+      : this.application()?.submitted
+        ? "вы подали проект"
+        : this.application()
+          ? "перейти в заявку"
+          : "создать заявку",
   );
 
   addNewProject(programId: number): void {
+    const program = this.programDetailMainUIInfoService.program();
+    if (program?.solutionStorageMode === "solution") {
+      if (program.id === programId && !program.preview && program.isUserMember)
+        this.openSolution(programId);
+      return;
+    }
     if (this.applicationPending() || this.application()?.submitted) return;
     if (this.application()) {
       this.openApplication();
@@ -73,7 +88,12 @@ export class DetailProgramInfoService {
         switchMap(filtersResult => {
           const fields = filtersResult.ok ? filtersResult.value.programFields : [];
           const newFieldsFormValues = fields
-            .filter(field => field.fieldType !== "file" && field.name !== PROGRAM_CASE_FIELD_NAME)
+            .filter(
+              field =>
+                field.fieldType !== "file" &&
+                field.fieldType !== "url" &&
+                field.name !== PROGRAM_CASE_FIELD_NAME,
+            )
             .map(field =>
               ProjectNewAdditionalProgramFields.fromField(field, this.placeholderFor(field)),
             );
@@ -105,6 +125,34 @@ export class DetailProgramInfoService {
           );
           this.openApplication(application);
         },
+      });
+  }
+
+  private openSolution(programId: number): void {
+    if (this.applicationPending()) return;
+    this.applicationPending.set(true);
+    this.injector
+      .get(GetSolutionContextUseCase)
+      .execute(programId)
+      .pipe(
+        finalize(() => this.applicationPending.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(result => {
+        if (this.programDetailMainUIInfoService.program()?.id !== programId) return;
+        if (result.ok && result.value.currentApplication) {
+          const destination = solutionApplicationRoute(result.value.currentApplication);
+          void this.router.navigate([destination.path], { queryParams: destination.queryParams });
+        } else if (result.ok && result.value.canCreate) {
+          void this.router.navigate([AppRoutes.program.solutionCreate(programId)]);
+        } else {
+          this.assignProjectToProgramModalMessage.set(
+            result.ok
+              ? solutionCreationBlockedMessage(result.value.blockedReason)
+              : "Не удалось открыть заявку. Повторите попытку.",
+          );
+          this.isAssignProjectToProgramModalOpen.set(true);
+        }
       });
   }
 

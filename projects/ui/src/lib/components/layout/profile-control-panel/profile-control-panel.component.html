@@ -40,6 +40,7 @@
           </header>
 
           <div class="notifications__content">
+            <ng-content select="[programInvitations]" />
             @if (loading() && notifications().length === 0) {
               <div class="notifications__status" role="status">Загрузка...</div>
             } @else if (error() && notifications().length === 0) {

@@ -3,6 +3,14 @@
 .avatar {
   position: relative;
 
+  &__initials {
+    display: grid;
+    place-items: center;
+    color: var(--black);
+    background: var(--accent-light);
+    border-radius: 50%;
+  }
+
   img {
     object-fit: cover;
     object-position: center;
@@ -54,6 +62,15 @@
 
     img {
       position: relative;
+
+      &__initials {
+        display: grid;
+        place-items: center;
+        color: var(--black);
+        background: var(--accent-light);
+        border-radius: 50%;
+      }
+
       z-index: 1;
     }
 

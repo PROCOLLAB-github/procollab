@@ -46,6 +46,10 @@ describe("ProjectEditComponent", () => {
       projFormIsSubmittingAsDraft: signal(false),
       isCompetitive: signal(false),
       submitted: signal(false),
+      isStepVisible: vi.fn(() => true),
+      programFieldsInMain: signal(false),
+      additionalUploading: signal(false),
+      projectLinkQuery: signal({}),
     };
 
     const projectsEditUIInfoServiceSpy = {

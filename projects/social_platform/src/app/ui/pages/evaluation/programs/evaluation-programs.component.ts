@@ -3,36 +3,54 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  ElementRef,
   computed,
   effect,
   inject,
   signal,
   untracked,
-  viewChild,
 } from "@angular/core";
 import { DatePipe } from "@angular/common";
 import { FormControl, ReactiveFormsModule } from "@angular/forms";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
-import { debounceTime, distinctUntilChanged, finalize } from "rxjs";
-import { AlertDirective, AvatarComponent, ButtonDirective, FieldDirective } from "@uilib";
-import { ModalComponent } from "@ui/primitives/modal/modal.component";
-import { TransientNoticeComponent } from "@ui/primitives/transient-notice/transient-notice.component";
-import { EvaluationUseCase } from "@api/program/use-cases/evaluation.use-case";
+import { debounceTime, distinctUntilChanged, finalize, forkJoin } from "rxjs";
 import {
-  EvaluationProgram,
-  ExpertCabinet,
-  ExpertCabinetProject,
-} from "@domain/program/evaluation-workspace.model";
+  AlertDirective,
+  AvatarComponent,
+  ButtonDirective,
+  CardDirective,
+  DialogBodyDirective,
+  DialogFooterDirective,
+  DialogHeaderComponent,
+  FieldDirective,
+  IconComponent,
+  PaginationComponent,
+  StateComponent,
+  PageHeaderComponent,
+} from "@uilib";
+import { ModalComponent } from "@ui/primitives/modal/modal.component";
+import { EvaluationUseCase } from "@api/program/use-cases/evaluation.use-case";
+import { EvaluationProgram, EvaluationPrograms } from "@domain/program/evaluation-workspace.model";
+import { SnackbarService } from "@domain/shared/snackbar.service";
+import { GetCabinetApplicationsUseCase } from "@api/solution/use-cases/solution-evaluation.use-cases";
+import {
+  SolutionApplicationRef,
+  SolutionCabinetApplication,
+  SolutionCabinetApplications,
+} from "@domain/solution/solution-contract.model";
 import { AppRoutes } from "@api/paths/app-routes";
 import { ProfileInfoService } from "@api/profile/facades/profile-info.service";
 import { AuthInfoService } from "@api/auth/facades/auth-info.service";
 import { evaluationError } from "@utils/evaluation-workspace";
 import { presentationHref } from "@utils/program-case-analytics";
 import { EvaluationNavigationService } from "@api/program/evaluation-navigation.service";
+import { GetProgramFiltersUseCase } from "@api/program/use-cases/get-program-filters.use-case";
+import { ExportFileService } from "@api/export-file/export-file.service";
+import { saveFile } from "@utils/export-file";
+import { PartnerProgramFields } from "@domain/program/partner-program-fields.model";
 
 type CabinetTab = "pending" | "completed" | "invitations";
+type CabinetData = EvaluationPrograms & { applications: SolutionCabinetApplications };
 const positive = (value: string | null) => {
   const parsed = Number(value);
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : undefined;
@@ -47,17 +65,28 @@ const positive = (value: string | null) => {
     AlertDirective,
     AvatarComponent,
     ButtonDirective,
+    CardDirective,
+    DialogBodyDirective,
+    DialogFooterDirective,
+    DialogHeaderComponent,
     FieldDirective,
+    IconComponent,
     ModalComponent,
-    TransientNoticeComponent,
+    PaginationComponent,
+    StateComponent,
+    PageHeaderComponent,
   ],
   templateUrl: "./evaluation-programs.component.html",
-  styleUrl: "./evaluation-programs.component.scss",
+  styleUrls: ["./evaluation-programs.component.scss", "./evaluation-programs-list.component.scss"],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EvaluationProgramsComponent {
   readonly navigation = inject(EvaluationNavigationService);
   private readonly api = inject(EvaluationUseCase);
+  private readonly applications = inject(GetCabinetApplicationsUseCase);
+  private readonly getFilters = inject(GetProgramFiltersUseCase);
+  private readonly exports = inject(ExportFileService);
+  private readonly snackbar = inject(SnackbarService);
   private readonly profile = inject(ProfileInfoService);
   private readonly auth = inject(AuthInfoService);
   private readonly route = inject(ActivatedRoute);
@@ -67,7 +96,7 @@ export class EvaluationProgramsComponent {
     initialValue: this.route.snapshot.queryParamMap,
   });
   private readonly accountId = computed(() => this.profile.profile()?.id);
-  private readonly snapshot = signal<{ accountId: number; data: ExpertCabinet } | null>(null);
+  private readonly snapshot = signal<{ accountId: number; data: CabinetData } | null>(null);
   private readonly revision = signal(0);
   private handledInvitation: string | null = null;
   readonly data = computed(() =>
@@ -77,11 +106,32 @@ export class EvaluationProgramsComponent {
     const tab = this.params().get("tab");
     return tab === "completed" || tab === "invitations" ? tab : "pending";
   });
+  readonly programOptions = computed(() => [
+    { id: 0, value: "", label: "Все программы" },
+    ...this.programs().map(program => ({
+      id: program.id,
+      value: String(program.id),
+      label: program.name,
+    })),
+  ]);
+  readonly selectedProgramId = computed(() => positive(this.params().get("program")));
+  readonly activeFilters = computed(
+    () =>
+      Object.fromEntries(
+        this.params()
+          .keys.filter(key => key.startsWith("filter."))
+          .map(key => [key.slice("filter.".length), this.params().getAll(key).filter(Boolean)])
+          .filter(([, values]) => values.length),
+      ) as Record<string, string[]>,
+  );
   readonly query = computed(
     () => ({
       status: this.tab() === "completed" ? ("completed" as const) : ("pending" as const),
       q: (this.params().get("q") ?? "").trim().slice(0, 200),
-      programId: positive(this.params().get("program")),
+      programId: this.selectedProgramId(),
+      ...(this.selectedProgramId() && Object.keys(this.activeFilters()).length
+        ? { filters: JSON.stringify(this.activeFilters()) }
+        : {}),
       limit: 20,
       offset: ((positive(this.params().get("page")) ?? 1) - 1) * 20,
     }),
@@ -89,42 +139,72 @@ export class EvaluationProgramsComponent {
   );
   readonly search = new FormControl("", { nonNullable: true });
   readonly program = new FormControl("", { nonNullable: true });
-  readonly searchExpanded = signal(false);
-  readonly searchInput = viewChild<ElementRef<HTMLInputElement>>("searchInput");
+  readonly filtersOpen = signal(false);
+  readonly fields = signal<PartnerProgramFields[]>([]);
+  readonly filterError = signal(false);
+  readonly draftFilters = signal<Record<string, string[]>>({});
+  readonly tooManyFilters = computed(
+    () => Object.values(this.draftFilters()).filter(values => values.length).length > 3,
+  );
+  readonly exporting = signal(false);
   readonly selected = signal<EvaluationProgram | null>(null);
   readonly loading = signal(true);
   readonly failed = signal<string | null>(null);
   readonly unauthorized = signal(false);
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
-  readonly accepted = signal(false, { equal: () => false });
   readonly paths = AppRoutes;
   readonly href = presentationHref;
   readonly programs = computed(() => this.data()?.results.filter(p => p.status === "joined") ?? []);
+  readonly selectedProgram = computed(() =>
+    this.programs().find(program => program.id === this.selectedProgramId()),
+  );
+  readonly filtersProgramId = computed(() => {
+    const program = this.selectedProgram();
+    return program?.storageMode !== "solution" ? program?.id : undefined;
+  });
   readonly invitations = computed(
     () => this.data()?.results.filter(p => p.status === "pending") ?? [],
   );
-  readonly filtered = computed(() => !!this.query().q || !!this.query().programId);
-  readonly rangeStart = computed(() => (this.data()?.projects.count ? this.query().offset + 1 : 0));
-  readonly rangeEnd = computed(() =>
-    Math.min(this.query().offset + 20, this.data()?.projects.count ?? 0),
+  readonly tabs = computed(() => [
+    {
+      id: "pending",
+      linkText: `Осталось оценить · ${(this.selectedProgramId() ? this.selectedProgram()?.remaining : this.data()?.applications.pending) ?? "—"}`,
+    },
+    {
+      id: "completed",
+      linkText: `Оцененные · ${(this.selectedProgramId() ? this.selectedProgram()?.completed : this.data()?.applications.completed) ?? "—"}`,
+    },
+    { id: "invitations", linkText: `Приглашения · ${this.invitations().length}` },
+  ]);
+  readonly filtered = computed(() => !!this.query().q || !!this.query().filters);
+  readonly rangeStart = computed(() =>
+    this.data()?.applications.results.length ? this.query().offset + 1 : 0,
   );
+  readonly rangeEnd = computed(() => {
+    const page = this.data()?.applications;
+    return page?.results.length
+      ? Math.min(this.query().offset + page.results.length, page.count)
+      : 0;
+  });
   readonly groups = computed(() => {
     const programs = new Map(this.programs().map(p => [p.id, p]));
     const groups = new Map<
       number,
-      { program: EvaluationProgram; projects: ExpertCabinetProject[] }
+      { program: EvaluationProgram; applications: SolutionCabinetApplication[] }
     >();
-    for (const project of this.data()?.projects.results ?? []) {
-      const program = programs.get(project.programId);
+    for (const row of this.data()?.applications.results ?? []) {
+      const program = programs.get(row.application.programId);
       if (!program) continue;
-      if (!groups.has(program.id)) groups.set(program.id, { program, projects: [] });
-      groups.get(program.id)!.projects.push(project);
+      if (!groups.has(program.id)) groups.set(program.id, { program, applications: [] });
+      groups.get(program.id)!.applications.push(row);
     }
     return [...groups.values()];
   });
   readonly allCompleted = computed(() => {
-    const p = this.data()?.projects;
+    const p = this.data()?.applications;
+    const program = this.selectedProgram();
+    if (this.selectedProgramId()) return !!program?.completed && !program.remaining;
     return !!p && !p.pending && !!p.completed && !p.unavailable;
   });
 
@@ -134,7 +214,27 @@ export class EvaluationProgramsComponent {
       .subscribe(q => this.navigate({ q: q.trim() || null, page: null }));
     this.program.valueChanges
       .pipe(takeUntilDestroyed())
-      .subscribe(program => this.navigate({ program: program || null, page: null }));
+      .subscribe(program =>
+        this.navigate({ ...this.clearFieldFilters(), program: program || null, page: null }),
+      );
+    effect(onCleanup => {
+      const programId = this.filtersProgramId();
+      this.filtersOpen.set(false);
+      this.fields.set([]);
+      this.filterError.set(false);
+      if (!programId) return;
+      const request = this.getFilters.execute(programId).subscribe(result => {
+        this.filterError.set(!result.ok);
+        this.fields.set(
+          result.ok
+            ? result.value.filter(field =>
+                ["select", "radio", "checkbox"].includes(field.fieldType),
+              )
+            : [],
+        );
+      });
+      onCleanup(() => request.unsubscribe());
+    });
     effect(() => {
       const q = this.query();
       untracked(() => {
@@ -148,7 +248,6 @@ export class EvaluationProgramsComponent {
         this.selected.set(null);
         this.busy.set(false);
         this.error.set(null);
-        this.accepted.set(false);
         this.handledInvitation = null;
       });
     });
@@ -164,13 +263,28 @@ export class EvaluationProgramsComponent {
         return;
       }
       this.loading.set(true);
-      const request = this.api.cabinet(query).subscribe({
-        next: data => {
-          if (!data.projects || !Array.isArray(data.projects.results)) {
+      const request = forkJoin({
+        programs: this.api.programs(),
+        applications: this.applications.execute(query),
+      }).subscribe({
+        next: ({ programs, applications }) => {
+          if (!applications.ok) {
+            this.snapshot.set(null);
+            this.failed.set(applications.error.detail);
+            this.unauthorized.set(
+              ["unauthorized", "authentication_required"].includes(applications.error.code),
+            );
+          } else if (
+            !Array.isArray(programs.results) ||
+            !Array.isArray(applications.value?.results)
+          ) {
             this.snapshot.set(null);
             this.failed.set("Кабинет временно недоступен. Попробуйте обновить страницу.");
           } else {
-            this.snapshot.set({ accountId, data });
+            this.snapshot.set({
+              accountId,
+              data: { ...programs, applications: applications.value },
+            });
             this.navigation.restore(this.router.url);
           }
           this.loading.set(false);
@@ -195,28 +309,86 @@ export class EvaluationProgramsComponent {
           this.open(invitation);
         });
     });
-    effect(() => {
-      if (this.searchExpanded()) this.searchInput()?.nativeElement.focus();
-    });
   }
   reload(): void {
     this.revision.update(n => n + 1);
   }
-  navigate(queryParams: Record<string, string | number | null>): void {
+  navigate(queryParams: Record<string, string | string[] | number | null>): void {
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams,
       queryParamsHandling: "merge",
     });
   }
-  setTab(tab: CabinetTab): void {
-    this.navigate({ tab: tab === "pending" ? null : tab, page: null });
+  setTab(tab: string): void {
+    if (tab === "pending" || tab === "completed" || tab === "invitations") {
+      this.navigate({ tab: tab === "pending" ? null : tab, page: null });
+    }
   }
   resetFilters(): void {
-    this.navigate({ q: null, program: null, page: null });
+    this.navigate({ ...this.clearFieldFilters(), q: null, page: null });
+  }
+  private clearFieldFilters() {
+    return Object.fromEntries(
+      this.params()
+        .keys.filter(key => key.startsWith("filter."))
+        .map(key => [key, null]),
+    );
+  }
+  openFilters(): void {
+    this.draftFilters.set(this.activeFilters());
+    this.filtersOpen.set(true);
+  }
+  setFieldFilter(name: string, event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    this.draftFilters.update(filters => ({ ...filters, [name]: value ? [value] : [] }));
+  }
+  applyFilters(): void {
+    if (this.tooManyFilters()) return;
+    const filters = Object.entries(this.draftFilters()).filter(([, values]) => values.length);
+    this.filtersOpen.set(false);
+    this.navigate({
+      ...this.clearFieldFilters(),
+      ...Object.fromEntries(filters.map(([name, values]) => [`filter.${name}`, values])),
+      page: null,
+    });
+  }
+  exportRates(): void {
+    const program = this.selectedProgram();
+    if (!program?.canExportRates || this.exporting()) return;
+    const accountId = this.accountId();
+    this.exporting.set(true);
+    this.exports
+      .exportProgramRates(program.id)
+      .pipe(
+        finalize(() => this.exporting.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: blob => saveFile(blob, "rates", program.name),
+        error: () => {
+          if (accountId === this.accountId()) {
+            this.snackbar.error("Не удалось выгрузить оценки. Попробуйте еще раз.");
+          }
+        },
+      });
   }
   page(delta: number): void {
     this.navigate({ page: Math.max(1, this.query().offset / 20 + 1 + delta) });
+  }
+  evaluationPath(application: SolutionApplicationRef): string {
+    return application.kind === "solution"
+      ? `/office/program/${application.programId}/solutions/${application.solutionId}/evaluation`
+      : AppRoutes.office.projectEvaluation(application.programId, application.projectId);
+  }
+  initials(name: string): string {
+    return name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map(n => n[0])
+      .join("")
+      .toUpperCase();
   }
   open(program: EvaluationProgram): void {
     this.selected.set(program);
@@ -245,7 +417,7 @@ export class EvaluationProgramsComponent {
         next: () => {
           if (accountId !== this.accountId()) return;
           this.selected.set(null);
-          this.accepted.set(true);
+          this.snackbar.success("Приглашение принято");
           this.navigate({ invitation: null });
           this.reload();
           this.auth

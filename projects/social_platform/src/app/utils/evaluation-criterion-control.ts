@@ -6,8 +6,10 @@ import {
   ProjectRatingCriterion,
 } from "@domain/project/project-rating-criterion";
 
+export type EvaluationCriterion = Omit<ProjectRatingCriterion, "expertId">;
+
 /** One validation contract for real expert forms and organizer preview. */
-export function evaluationCriterionControl(c: ProjectRatingCriterion): FormControl {
+export function evaluationCriterionControl(c: EvaluationCriterion): FormControl {
   if (c.type === "bool") {
     const value =
       c.value == null || c.value === "" ? null : String(c.value).toLowerCase() === "true";
@@ -30,9 +32,7 @@ export function evaluationCriterionControl(c: ProjectRatingCriterion): FormContr
   return new FormControl(c.value === "" || c.value == null ? null : Number(c.value), validators);
 }
 
-export function evaluationCriteriaForm(
-  criteria: ProjectRatingCriterion[],
-): FormRecord<FormControl> {
+export function evaluationCriteriaForm(criteria: EvaluationCriterion[]): FormRecord<FormControl> {
   const controls = Object.fromEntries(
     criteria.map(criterion => [criterion.id, evaluationCriterionControl(criterion)]),
   );

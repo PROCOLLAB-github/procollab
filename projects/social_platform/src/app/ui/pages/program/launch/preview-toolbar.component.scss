@@ -1,28 +1,59 @@
 /** @format */
+@use "styles/ui-foundation";
+@use "styles/program-management-controls";
+
+.ui-button.ui-button {
+  @include ui-foundation.button;
+  @include program-management-controls.compact-action;
+}
+
 .preview-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-  padding: 12px 16px;
-  margin-bottom: 16px;
-  background: var(--light-white);
-  border-radius: 12px;
-}
-
-.preview-toolbar__dialog {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  width: min(760px, calc(100vw - 32px));
-  max-height: calc(100dvh - 32px);
-  padding: clamp(12px, 3vw, 24px);
+  gap: 12px;
+  margin-bottom: 20px;
+  font-size: 12px;
+  color: var(--black);
+
+  p {
+    margin: 0;
+  }
+
+  > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
 }
 
-.preview-toolbar__scroll {
-  padding: 8px;
-  overflow: auto;
+.preview-dialog {
+  @include program-management-controls.body-copy;
+
+  --ui-dialog-header-margin-bottom: 0;
+
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: min(680px, calc(100vw - 32px));
+  max-height: min(860px, calc(100dvh - 48px));
+  padding: 24px;
+
+  app-dialog-header {
+    flex-shrink: 0;
+  }
+
+  &__scroll {
+    display: grid;
+    min-height: 0;
+    padding: 2px;
+    margin-inline: -2px;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
 }
 
-p {
-  margin: 0;
+::ng-deep .modal .modal__body.program-registration-preview {
+  width: 680px;
+  max-width: calc(100vw - 24px);
+  padding: 0;
+  overflow: hidden;
 }

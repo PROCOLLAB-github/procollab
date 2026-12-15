@@ -47,8 +47,11 @@ export class ProgramAnalyticsInfoService {
   });
 
   constructor() {
-    this.route.parent?.paramMap
-      .pipe(
+    const parameters = this.route.snapshot?.paramMap?.has("programId")
+      ? this.route.paramMap
+      : this.route.parent?.paramMap;
+    parameters
+      ?.pipe(
         map(params => {
           const id = Number(params.get("programId"));
           return Number.isInteger(id) && id > 0 ? id : null;

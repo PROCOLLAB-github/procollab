@@ -4,17 +4,16 @@ import { TestBed } from "@angular/core/testing";
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from "@angular/router";
 import { HttpErrorResponse } from "@angular/common/http";
 import { Observable, of, Subject, throwError } from "rxjs";
-import { FileService } from "@corelib";
-import { ProgramManagementHelpService } from "@api/program/program-management-help.service";
+import { ApiService, FileService } from "@corelib";
 import { ProgramManagementMaterialsService } from "@api/program/program-management-materials.service";
 import { ProgramLaunchUseCase } from "@api/program/use-cases/program-launch.use-case";
 import { ProgramRegistrationUseCase } from "@api/program/use-cases/program-registration.use-case";
 import { ProgramOrganizersUseCase } from "@api/program/use-cases/program-organizers.use-case";
-import { ProgramProjectField } from "@domain/program/program-launch-settings.model";
 import { RegistrationSettings } from "@domain/program/program-registration.model";
 import { ManagementOrganizersComponent } from "./organizers/organizers.component";
 import { By } from "@angular/platform-browser";
 import { ProgramLaunchSettingsComponent } from "./launch-settings.component";
+import { ProjectFormService } from "./project-form/project-form.service";
 import { ManagementRegistrationComponent } from "./registration/registration.component";
 
 describe("Program release settings", () => {
@@ -29,29 +28,25 @@ describe("Program release settings", () => {
     legacyTeamMaxSize: 5,
   };
 
-  const answeredField = {
-    id: 21,
-    label: "Направление проекта",
-    name: "project_direction",
-    fieldType: "select",
-    isRequired: true,
-    helpText: "",
-    options: ["Наука", "Технологии"],
-    answersCount: 1,
-  } satisfies ProgramProjectField;
-  const emptyField: ProgramProjectField = { ...answeredField, id: 22, answersCount: 0 };
+  const projectForm = {
+    fields: [],
+    cases: [{ name: "Текущий кейс", projectsCount: 0 }],
+    revision: "field-version",
+    updatedAt: "program-version",
+    teamMinSize: null,
+    teamMaxSize: 5,
+    supportedTypes: ["text", "textarea", "select", "checkbox"],
+  };
 
-  function setup(tab: string, draft = true, fields: ProgramProjectField[] = [], focus?: string) {
+  function setup(tab: string, draft = true, focus?: string) {
     const api = {
       settings: vi.fn(() => of({ ...program, draft })),
       updateSettings: vi.fn(() => of({ ...program, updatedAt: "next-version" })),
-      cases: vi.fn(() => of({ options: ["Текущий кейс"], updatedAt: "case-version" })),
-      updateCases: vi.fn(() => of({ options: ["Новый кейс"], updatedAt: "next-case-version" })),
-      projectFields: vi.fn(() => of({ fields })),
-      createProjectField: vi.fn(() => of({ fields: [emptyField] })),
-      updateProjectField: vi.fn(() => of({ fields: [answeredField] })),
-      deleteProjectField: vi.fn(() => of({ fields: [] as ProgramProjectField[] })),
     };
+    const transport = {
+      get: vi.fn((path: string) => of(path.endsWith("project-form/") ? projectForm : { seen: [] })),
+    };
+    const files = { uploadFile: vi.fn(() => of({ url: "https://event.example/new.png" })) };
     const materials = { list: vi.fn(() => of([])) };
     const registration = {
       settings: vi.fn(() =>
@@ -88,9 +83,10 @@ describe("Program release settings", () => {
       imports: [ProgramLaunchSettingsComponent],
       providers: [
         provideRouter([]),
-        { provide: ProgramManagementHelpService, useValue: {} },
+        { provide: ApiService, useValue: transport },
+        { provide: ProjectFormService, useValue: { projectForm: vi.fn(() => of(projectForm)) } },
         { provide: ProgramManagementMaterialsService, useValue: materials },
-        { provide: FileService, useValue: {} },
+        { provide: FileService, useValue: files },
         { provide: ProgramLaunchUseCase, useValue: api },
         { provide: ProgramOrganizersUseCase, useValue: organizers },
         {
@@ -111,9 +107,11 @@ describe("Program release settings", () => {
       fixture,
       component: fixture.componentInstance,
       api,
+      files,
       materials,
       organizers,
       registration,
+      transport,
     };
   }
 
@@ -123,15 +121,15 @@ describe("Program release settings", () => {
     expect(
       host.querySelector('nav[aria-label="Разделы настроек"] [aria-current]')?.textContent?.trim(),
     ).toBe("Материалы");
-    expect(host.textContent).toContain("В программе пока нет материалов.");
-    expect(host.querySelector("app-program-management-help button")?.textContent?.trim()).toBe(
-      "Инструкции",
-    );
+    expect(host.textContent).toContain("В программе пока нет материалов");
+    expect(
+      host.querySelector("app-program-management-header header button")?.textContent?.trim(),
+    ).toBe("Помощь по программе");
     expect(host.querySelector('.settings__actions button[type="submit"]')).toBeNull();
     expect(materials.list).toHaveBeenCalledWith(8);
   });
 
-  it("открывает список организаторов в настройках без общей кнопки сохранения", () => {
+  it("защищает несохранённое приглашение организатора", async () => {
     const { fixture, component, organizers } = setup("organizers");
     const host = fixture.nativeElement as HTMLElement;
     expect(
@@ -145,13 +143,11 @@ describe("Program release settings", () => {
     child.open("invite");
     child.email.markAsDirty();
     child.email.setValue("new@example.test");
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
-    try {
-      expect(component.canDeactivate()).toBe(false);
-      expect(confirm).toHaveBeenCalledOnce();
-    } finally {
-      confirm.mockRestore();
-    }
+    const leaving = component.canDeactivate();
+    expect(component.confirmText()).toBe("При выходе изменения будут потеряны.");
+    component.resolveConfirm("stay");
+    expect(await leaving).toBe(false);
+    expect(child.email.value).toBe("new@example.test");
   });
 
   it.each([
@@ -185,6 +181,59 @@ describe("Program release settings", () => {
     });
   });
 
+  it("uploads a staged image only on explicit save and keeps edits to other fields", async () => {
+    const { component, fixture, api, files } = setup("basic");
+    const input = fixture.nativeElement.querySelector("input[type=file]") as HTMLInputElement;
+    const file = new File(["image"], "banner.png", { type: "image/png" });
+    Object.defineProperty(input, "files", { configurable: true, value: [file] });
+    const objectUrl = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:program-cover");
+    const releaseUrl = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    try {
+      input.dispatchEvent(new Event("change"));
+      expect(objectUrl).toHaveBeenCalledWith(file);
+      expect(files.uploadFile).not.toHaveBeenCalled();
+      expect(api.updateSettings).not.toHaveBeenCalled();
+      component.closeCrop();
+      expect(releaseUrl).toHaveBeenCalledWith("blob:program-cover");
+      expect(component.crop()).toBeNull();
+
+      input.dispatchEvent(new Event("change"));
+      component.cropReady.set(true);
+      component.cropFrame.set({ x: 70, y: 30, zoom: 2 });
+      component.basic.controls.name.setValue("Несохранённое название");
+      component.basic.controls.name.markAsDirty();
+      api.updateSettings
+        .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 409 })))
+        .mockReturnValueOnce(
+          of({
+            ...program,
+            updatedAt: "next-version",
+            coverImageAddress: "https://event.example/new.png",
+            imageFraming: { cover: { x: 70, y: 30, zoom: 2 } },
+          }),
+        );
+      await component.saveBrandAsset();
+      expect(component.brandError()).toBeTruthy();
+      expect(component.crop()?.source).toBe("blob:program-cover");
+      await component.saveBrandAsset();
+      expect(files.uploadFile).toHaveBeenCalledExactlyOnceWith(file);
+      expect(api.updateSettings).toHaveBeenLastCalledWith(8, "basic", {
+        expectedUpdatedAt: "program-version",
+        coverImageAddress: "https://event.example/new.png",
+        imageFraming: { cover: { x: 70, y: 30, zoom: 2 } },
+      });
+      expect(component.basic.controls.name.value).toBe("Несохранённое название");
+      expect(component.basic.controls.name.dirty).toBe(true);
+      expect(component.basic.controls.coverImageAddress.value).toBe(
+        "https://event.example/new.png",
+      );
+      expect(component.crop()).toBeNull();
+    } finally {
+      objectUrl.mockRestore();
+      releaseUrl.mockRestore();
+    }
+  });
+
   it("rejects other registration protocols and keeps the editor contents after a conflicted save", () => {
     const { component, api } = setup("registration");
     const link = component.registration.controls.registrationLink;
@@ -206,7 +255,7 @@ describe("Program release settings", () => {
     expect(link.dirty).toBe(true);
   });
 
-  it("открывает редактор анкеты в существующей вкладке и сохраняет ссылку отдельно", () => {
+  it("показывает ссылку во внешнем режиме и защищает изменения анкеты", async () => {
     const { fixture, registration, api } = setup("registration");
     const host = fixture.nativeElement as HTMLElement;
     expect(host.textContent).toContain("Способ регистрации");
@@ -218,230 +267,47 @@ describe("Program release settings", () => {
     const editor = fixture.debugElement.query(By.directive(ManagementRegistrationComponent))
       .componentInstance as ManagementRegistrationComponent;
     editor.setMode("native");
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
-    try {
-      expect(fixture.componentInstance.canDeactivate()).toBe(false);
-      expect(confirm).toHaveBeenCalledOnce();
-    } finally {
-      confirm.mockRestore();
-    }
+    const component = fixture.componentInstance;
+    const leaving = component.canDeactivate();
+    expect(component.confirmText()).toBe("При выходе изменения будут потеряны.");
+    component.resolveConfirm("stay");
+    expect(await leaving).toBe(false);
   });
 
-  function click(host: HTMLElement, name: string) {
-    const button = [...host.querySelectorAll("button")].find(
-      item => (item.getAttribute("aria-label") ?? item.textContent?.trim()) === name,
-    );
-    expect(button).toBeDefined();
-    button?.click();
-  }
-
-  function input(host: HTMLElement, control: string, value: string) {
-    const element = host.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
-      `[formcontrolname="${control}"]`,
-    );
-    expect(element).not.toBeNull();
-    if (!element) return;
-    element.value = value;
-    element.dispatchEvent(new Event(element.tagName === "SELECT" ? "change" : "input"));
-  }
-
-  it("создаёт поле с вариантами, блокирует переход на время записи и обновляет список", async () => {
-    const { fixture, component, api } = setup("project-fields");
+  it("сопоставляет старые ссылки на кейсы и поля с редактором заявки", () => {
+    const { fixture, component } = setup("cases", true, "cases");
     const host = fixture.nativeElement as HTMLElement;
-    expect(
-      host.querySelector('nav[aria-label="Разделы настроек"] [aria-current]')?.textContent?.trim(),
-    ).toBe("Дополнительные поля проектов");
-    expect(host.querySelector('.settings__actions button[type="submit"]')).toBeNull();
-    expect(api.projectFields).toHaveBeenCalledExactlyOnceWith(8);
-    expect(api.cases).not.toHaveBeenCalled();
-    click(host, "Добавить поле");
-    fixture.detectChanges();
-    input(host, "label", " Направление проекта ");
-    input(host, "fieldType", "select");
-    fixture.detectChanges();
-    click(host, "Сохранить поле");
-    fixture.detectChanges();
-    expect(host.querySelector('[role="alert"]')?.textContent).toContain("хотя бы один вариант");
-    expect(api.createProjectField).not.toHaveBeenCalled();
-
-    input(host, "options", " Наука \n\n Технологии ");
-    const response = new Subject<{ fields: ProgramProjectField[] }>();
-    api.createProjectField.mockReturnValueOnce(
-      response as ReturnType<typeof of<{ fields: ProgramProjectField[] }>>,
-    );
-    click(host, "Сохранить поле");
-    expect(api.createProjectField).toHaveBeenCalledExactlyOnceWith(8, {
-      fieldType: "select",
-      label: "Направление проекта",
-      helpText: "",
-      isRequired: true,
-      options: ["Наука", "Технологии"],
-    });
-    expect(component.canDeactivate()).toBe(false);
-    response.next({ fields: [emptyField] });
-    response.complete();
-    fixture.detectChanges();
-    expect(host.textContent).toContain("Поле добавлено.");
-    expect(host.textContent).toContain("Направление проекта");
-    expect(component.canDeactivate()).toBe(true);
+    expect(component.tab()).toBe("project-form");
+    expect(component.focusCases()).toBe(true);
+    expect(host.querySelector("app-management-project-form")).not.toBeNull();
+    expect(TestBed.inject(ProjectFormService).projectForm).toHaveBeenCalledWith(8);
   });
 
-  it("даёт сохранить новое видимое поле необязательным по явному выбору", () => {
-    const { fixture, api } = setup("project-fields");
-    const host = fixture.nativeElement as HTMLElement;
-    click(host, "Добавить поле");
-    fixture.detectChanges();
-    input(host, "label", "Комментарий");
-    const required = host.querySelector<HTMLInputElement>('[formcontrolname="isRequired"]');
-    expect(required?.checked).toBe(true);
-    required!.click();
-    click(host, "Сохранить поле");
-    expect(api.createProjectField).toHaveBeenCalledWith(
-      8,
-      expect.objectContaining({ label: "Комментарий", isRequired: false }),
-    );
-  });
-
-  it("защищает поле с ответами и сохраняет черновик после ошибки сервера", () => {
-    const { fixture, component, api } = setup("project-fields", true, [answeredField]);
-    const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelector('[aria-label^="Удалить поле"]')).toBeNull();
-    click(host, "Изменить поле «Направление проекта»");
-    fixture.detectChanges();
-    expect(host.querySelector<HTMLSelectElement>("select")?.disabled).toBe(true);
-    input(host, "label", "Тематика");
-    input(host, "options", "Технологии");
-    api.updateProjectField.mockReturnValueOnce(
-      throwError(
-        () =>
-          new HttpErrorResponse({ status: 409, error: { detail: "Вариант «Наука» уже выбран." } }),
-      ),
-    );
-    click(host, "Сохранить поле");
-    fixture.detectChanges();
-    expect(host.querySelector('[role="alert"]')?.textContent).toContain(
-      "Вариант «Наука» уже выбран.",
-    );
-    expect(host.querySelector<HTMLTextAreaElement>('[formcontrolname="options"]')?.value).toBe(
-      "Технологии",
-    );
-
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
-    try {
-      expect(component.canDeactivate()).toBe(false);
-      expect(confirm).toHaveBeenCalledOnce();
-    } finally {
-      confirm.mockRestore();
-    }
-
-    input(host, "options", answeredField.options.join("\n"));
-    click(host, "Сохранить поле");
-    expect(api.updateProjectField).toHaveBeenLastCalledWith(8, answeredField.id, {
-      label: "Тематика",
-    });
-  });
-
-  it("скрывает недоступные типы для новых полей и сохраняет старые поля", () => {
-    const { fixture, api } = setup("project-fields", true, [
-      { ...emptyField, label: "Презентация", fieldType: "file", isRequired: false, options: [] },
-    ]);
-    const host = fixture.nativeElement as HTMLElement;
-    click(host, "Добавить поле");
-    fixture.detectChanges();
-    const available = () =>
-      Array.from(
-        host.querySelectorAll<HTMLOptionElement>('select[formcontrolname="fieldType"] option'),
-      ).map(option => option.value);
-    expect(available()).toEqual(["text", "textarea", "checkbox", "select"]);
-    click(host, "Отмена");
-    fixture.detectChanges();
-
-    click(host, "Изменить поле «Презентация»");
-    fixture.detectChanges();
-    expect(available()).toContain("file");
-    expect(host.querySelector('[formcontrolname="isRequired"]')).toBeNull();
-    input(host, "label", "Имя презентации");
-    click(host, "Сохранить поле");
-    expect(api.updateProjectField).toHaveBeenLastCalledWith(8, emptyField.id, {
-      label: "Имя презентации",
-    });
-  });
-
-  it("удаляет поле без ответов после подтверждения", () => {
-    const { fixture, api } = setup("project-fields", true, [emptyField]);
-    const host = fixture.nativeElement as HTMLElement;
-    const confirm = vi
-      .spyOn(window, "confirm")
-      .mockReturnValueOnce(false)
-      .mockReturnValueOnce(true);
-    try {
-      click(host, "Удалить поле «Направление проекта»");
-      expect(api.deleteProjectField).not.toHaveBeenCalled();
-      click(host, "Удалить поле «Направление проекта»");
-      expect(api.deleteProjectField).toHaveBeenCalledExactlyOnceWith(8, emptyField.id);
-      fixture.detectChanges();
-      expect(host.textContent).toContain("Поле удалено.");
-      expect(host.textContent).toContain("В программе пока нет дополнительных полей проектов.");
-    } finally {
-      confirm.mockRestore();
-    }
-  });
-
-  it("проверяет границы размера команды и сохраняет изменённую границу числом", () => {
-    const { fixture, component, api } = setup("basic");
-    const host = fixture.nativeElement as HTMLElement;
-    expect(component.basic.controls.legacyTeamMinSize.value).toBe("");
-    expect(component.basic.controls.legacyTeamMaxSize.value).toBe("5");
-    input(host, "legacyTeamMinSize", "2.5");
-    component.save();
-    expect(component.saveError()).toBe("Укажите целое число участников от 1.");
-    expect(api.updateSettings).not.toHaveBeenCalled();
-    input(host, "legacyTeamMinSize", "6");
-    component.save();
-    expect(component.saveError()).toBe("Максимум участников не может быть меньше минимума.");
-    expect(api.updateSettings).not.toHaveBeenCalled();
-    input(host, "legacyTeamMinSize", "2");
-    component.save();
-    expect(api.updateSettings).toHaveBeenCalledExactlyOnceWith(8, "basic", {
-      expectedUpdatedAt: "program-version",
-      legacyTeamMinSize: 2,
-    });
-  });
-
-  it("очищает выбранную границу размера команды, сохраняя null", () => {
-    const { fixture, component, api } = setup("basic");
-    input(fixture.nativeElement as HTMLElement, "legacyTeamMaxSize", "");
-    component.save();
-    expect(api.updateSettings).toHaveBeenCalledExactlyOnceWith(8, "basic", {
-      expectedUpdatedAt: "program-version",
-      legacyTeamMaxSize: null,
-    });
-  });
-
-  it("сохраняет черновик регистрации перед переходом к материалам, не публикуя его", () => {
+  it("переходит к материалам только после успешного сохранения черновика анкеты", async () => {
     const { fixture, component, registration, api } = setup("registration");
-    const host = fixture.nativeElement as HTMLElement;
     const editor = component.registrationEditor()!;
     const navigate = vi.spyOn(TestBed.inject(Router), "navigate").mockResolvedValue(true);
     editor.setMode("native");
     fixture.detectChanges();
 
-    const label = "Сохранить черновик и перейти к материалам";
     const failure = new Subject<RegistrationSettings>();
     registration.save.mockReturnValueOnce(failure);
-    click(host, label);
-    expect(component.canDeactivate()).toBe(false);
-    expect(navigate).not.toHaveBeenCalled();
+    let transition = component.materialsRequested();
+    expect(component.confirmSaveAndMove()).toBe(true);
+    component.resolveConfirm("save");
+    await transition;
+    expect(await component.canDeactivate()).toBe(false);
     failure.error(new HttpErrorResponse({ status: 409 }));
     fixture.detectChanges();
     expect(navigate).not.toHaveBeenCalled();
     expect(editor.error()).toBeTruthy();
     expect(editor.dirty()).toBe(true);
-    expect(editor.draft().mode).toBe("native");
 
     const saved = new Subject<RegistrationSettings>();
     registration.save.mockReturnValueOnce(saved);
-    click(host, label);
+    transition = component.materialsRequested();
+    component.resolveConfirm("save");
+    await transition;
     const draft = editor.draft();
     expect(registration.save).toHaveBeenLastCalledWith(8, 2, draft, false, false);
     expect(api.updateSettings).not.toHaveBeenCalled();
@@ -452,57 +318,6 @@ describe("Program release settings", () => {
       expect.objectContaining({ queryParams: { tab: "materials", return: "launch" } }),
     );
     expect(editor.hasUnsavedChanges()).toBe(false);
-    expect(component.canDeactivate()).toBe(true);
-  });
-
-  it("переходит к материалам только после успешного сохранения кейсов", () => {
-    const { fixture, component, api } = setup("cases");
-    const host = fixture.nativeElement as HTMLElement;
-    const navigate = vi.spyOn(TestBed.inject(Router), "navigate").mockResolvedValue(true);
-    const control = component.caseForm.controls.options;
-    input(host, "options", " Новый кейс ");
-    fixture.detectChanges();
-    api.updateCases.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 409 })));
-    click(host, "Сохранить и перейти к материалам");
-    fixture.detectChanges();
-    expect(navigate).not.toHaveBeenCalled();
-    expect(component.saveError()).toBeTruthy();
-    expect(control.value).toBe(" Новый кейс ");
-    expect(control.dirty).toBe(true);
-
-    const response = new Subject<{ options: string[]; updatedAt: string }>();
-    api.updateCases.mockReturnValueOnce(response);
-    click(host, "Сохранить и перейти к материалам");
-    expect(navigate).not.toHaveBeenCalled();
-    response.next({ options: ["Новый кейс"], updatedAt: "next-case-version" });
-    response.complete();
-    expect(navigate).toHaveBeenCalledExactlyOnceWith(
-      [],
-      expect.objectContaining({ queryParams: { tab: "materials", return: "launch" } }),
-    );
-    expect(control.pristine).toBe(true);
-    expect(component.saving()).toBe(false);
-  });
-
-  it("ставит фокус в редактор названий кейсов при переходе из чеклиста", () => {
-    const { fixture } = setup("cases", true, [], "cases");
-    const options = (fixture.nativeElement as HTMLElement).querySelector(
-      'textarea[formcontrolname="options"]',
-    );
-    expect(document.activeElement).toBe(options);
-  });
-
-  it("opens legacy cases from the checklist tab and sends their independent revision", () => {
-    const { component, api } = setup("project-form");
-    expect(component.tab()).toBe("cases");
-    const control = component.caseForm.controls.options;
-    expect(control.value).toBe("Текущий кейс");
-    control.setValue(" Новый кейс ");
-    control.markAsDirty();
-    component.save();
-    expect(api.updateCases).toHaveBeenCalledWith(8, ["Новый кейс"], "case-version");
-    expect(api.updateSettings).not.toHaveBeenCalled();
-    expect(control.value).toBe("Новый кейс");
-    expect(control.pristine).toBe(true);
+    expect(await component.canDeactivate()).toBe(true);
   });
 });

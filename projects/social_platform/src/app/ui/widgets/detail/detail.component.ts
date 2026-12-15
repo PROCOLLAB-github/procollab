@@ -9,6 +9,7 @@ import {
   Component,
   HostListener,
   inject,
+  input,
   OnDestroy,
   OnInit,
 } from "@angular/core";
@@ -62,6 +63,7 @@ import { ProfileProjectInviteModalComponent } from "@ui/widgets/project-invite/p
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DeatilComponent implements OnInit, OnDestroy {
+  readonly publicationsOnly = input(false);
   protected readonly releaseDesktop = injectReleaseLayout(ReleaseDesktopLayoutService).desktop;
 
   protected readonly AppRoutes = AppRoutes;

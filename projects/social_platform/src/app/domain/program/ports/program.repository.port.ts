@@ -65,7 +65,7 @@ export abstract class ProgramRepositoryPort {
   ): Observable<Blob>;
 
   /** Сводка текущего пользователя без обращения к manager-only API. */
-  abstract getRoleWidget(programId: number): Observable<ProgramRoleWidget>;
+  abstract getRoleWidget(programId: number, role?: "participant"): Observable<ProgramRoleWidget>;
   abstract getAll(
     skip: number,
     take: number,
@@ -123,6 +123,11 @@ export abstract class ProgramRepositoryPort {
   ): Observable<ProgramDataSchema>;
 
   abstract getAllProjects(
+    programId: number,
+    params?: HttpParams,
+  ): Observable<ApiPagination<Project>>;
+
+  abstract getPublishedProjects(
     programId: number,
     params?: HttpParams,
   ): Observable<ApiPagination<Project>>;

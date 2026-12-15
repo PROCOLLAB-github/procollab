@@ -1,0 +1,115 @@
+/** @format */
+
+@use "styles/program-analytics-dialog";
+@use "styles/ui-foundation";
+@use "styles/program-management-controls";
+
+::ng-deep {
+  @include program-analytics-dialog.body;
+}
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.ui-field {
+  @include ui-foundation.control;
+}
+
+.ui-button:not(.attention__action).ui-button {
+  @include ui-foundation.button;
+  @include program-management-controls.compact-action($mobile-padding: 12px);
+}
+
+.ui-choice {
+  @include ui-foundation.choice;
+}
+
+.evaluation--not-applicable,
+.solution-analytics__materials {
+  min-height: 0;
+}
+
+.evaluation--not-applicable {
+  gap: var(--ui-space-xs);
+}
+
+.regions-grid > .regions:only-child {
+  grid-column: 1 / -1;
+}
+
+.analytics-grid--priority .program-deadlines__list {
+  grid-auto-rows: minmax(68px, max-content);
+  align-content: start;
+}
+
+.solution-analytics__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-block: 16px;
+}
+
+.solution-analytics__actions input {
+  flex: 1;
+  min-width: 140px;
+}
+
+.solution-analytics__dialog {
+  display: grid;
+  gap: 16px;
+
+  > app-dialog-header {
+    --ui-dialog-header-margin-bottom: 0;
+  }
+
+  p { margin: 0; }
+}
+
+.ui-alert.ui-alert.ui-alert {
+  @include program-management-controls.status-notice;
+}
+
+.solution-analytics__table {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.solution-analytics__evaluation-totals {
+  margin: 12px 0 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dark-grey);
+}
+
+.solution-analytics__coverage {
+  margin-top: 12px;
+
+  .ui-button.ui-button {
+    justify-content: flex-start;
+    max-width: 100%;
+    padding-inline: 0;
+    text-align: left;
+    white-space: normal;
+  }
+
+  @media (min-width: 1000px) {
+    td { vertical-align: middle; }
+    th:first-child { width: 50%; }
+    th:last-child { width: 25%; }
+  }
+}
+
+.analytics__export-trigger.ui-button.ui-button,
+.solution-analytics__dialog .regions__export.ui-button.ui-button {
+  @include program-management-controls.export-trigger;
+}
+
+.solution-analytics__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

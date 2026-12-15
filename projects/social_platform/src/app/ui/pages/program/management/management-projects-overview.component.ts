@@ -1,0 +1,87 @@
+/** @format */
+
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from "@angular/core";
+import { toSignal } from "@angular/core/rxjs-interop";
+import { ActivatedRoute } from "@angular/router";
+import { ProgramDetailMainUIInfoService } from "@api/program/facades/detail/ui/program-detail-main-ui-info.service";
+import { programManagementStatus } from "@utils/program-deadlines";
+import { ProgramAnalyticsComponent } from "../detail/analytics/analytics.component";
+import { ProgramManagementProjectsComponent } from "../detail/analytics/projects/projects.component";
+import { SolutionAnalyticsComponent } from "../detail/analytics/solution-analytics.component";
+import { ProgramManagementHeaderComponent } from "./management-header.component";
+import { SolutionApplicationsComponent } from "./solution-applications/solution-applications.component";
+
+@Component({
+  selector: "app-program-management-projects-overview",
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    ProgramAnalyticsComponent,
+    ProgramManagementProjectsComponent,
+    ProgramManagementHeaderComponent,
+    SolutionAnalyticsComponent,
+    SolutionApplicationsComponent,
+  ],
+  template: `
+    @if (solutionProgram(); as program) {
+      <main class="solution-management">
+        <app-program-management-header
+          [programId]="program.id"
+          [name]="program.name"
+          [draft]="program.draft === true"
+          [status]="
+            program.draft ? '' : status(program.datetimeRegistrationEnds, program.datetimeFinished)
+          "
+          [active]="page() === 'analytics' ? 'overview' : 'projects'"
+        />
+        @if (page() === "analytics") {
+          <app-solution-analytics [programId]="program.id" />
+        } @else {
+          <app-solution-applications
+            [program]="{ id: program.id, isCompetitive: program.isCompetitive !== false }"
+            (busyChange)="busy.set($event)"
+          />
+        }
+      </main>
+    } @else if (page() === "analytics") {
+      <app-program-analytics />
+    } @else {
+      <app-program-management-projects />
+    }
+  `,
+  styles: `
+    .solution-management {
+      max-width: 863px;
+      min-width: 0;
+      margin: 24px auto 48px;
+      padding-bottom: 128px;
+    }
+
+    @media (max-width: 999px) {
+      .solution-management {
+        margin: 24px 20px 40px;
+      }
+    }
+  `,
+})
+export class ProgramManagementProjectsOverviewComponent {
+  private readonly route = inject(ActivatedRoute);
+  private readonly data = toSignal(this.route.data, { requireSync: true });
+  private readonly current = inject(ProgramDetailMainUIInfoService).program;
+  private readonly params = toSignal(this.route.paramMap, { requireSync: true });
+
+  protected readonly page = computed(() => this.data()["managementPage"]);
+  protected readonly status = programManagementStatus;
+  protected readonly busy = signal(false);
+  protected readonly solutionProgram = computed(() => {
+    const program = this.current();
+    return program?.solutionStorageMode === "solution" &&
+      program.isUserManager &&
+      program.id === Number(this.params().get("programId"))
+      ? program
+      : null;
+  });
+
+  canLeave(): boolean {
+    return !this.busy();
+  }
+}

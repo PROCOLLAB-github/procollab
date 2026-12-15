@@ -6,7 +6,7 @@ import { DesktopLayoutService as ReleaseDesktopLayoutService } from "../../../..
 import { CommonModule } from "@angular/common";
 import { Component, computed, inject, ChangeDetectionStrategy } from "@angular/core";
 import { isFailure, isLoading } from "@domain/shared/async-state";
-import { ReactiveFormsModule } from "@angular/forms";
+import { FormControl, ReactiveFormsModule } from "@angular/forms";
 import {
   InputComponent,
   CheckboxComponent,
@@ -14,7 +14,6 @@ import {
   ButtonComponent,
 } from "@ui/primitives";
 import { TextareaComponent } from "@ui/primitives/textarea/textarea.component";
-import { SwitchComponent } from "@ui/primitives/switch/switch.component";
 import { ControlErrorPipe, ToSelectOptionsPipe } from "@corelib";
 import { ErrorMessage } from "@core/lib/models/error/error-message";
 import { RouterLink } from "@angular/router";
@@ -23,6 +22,8 @@ import { TooltipComponent } from "@ui/primitives/tooltip/tooltip.component";
 import { ProjectAdditionalService } from "@api/project/facades/edit/project-additional.service";
 import { TooltipInfoService } from "@api/tooltip/tooltip-info.service";
 import { AppRoutes } from "@api/paths/app-routes";
+import { programFieldHref } from "@utils/program-field-controls";
+import { PartnerProgramFields } from "@domain/program/partner-program-fields.model";
 import { PROGRAM_CASE_FIELD_NAME } from "@domain/program/program-case-field.const";
 
 /** Шаг редактирования проекта: дополнительные поля программы. */
@@ -37,7 +38,6 @@ import { PROGRAM_CASE_FIELD_NAME } from "@domain/program/program-case-field.cons
     InputComponent,
     IconComponent,
     CheckboxComponent,
-    SwitchComponent,
     SelectComponent,
     TextareaComponent,
     ControlErrorPipe,
@@ -60,6 +60,25 @@ export class ProjectAdditionalStepComponent {
   protected readonly submitted = this.projectAdditionalService.submitted;
   protected readonly saveError = this.projectAdditionalService.saveError;
   protected readonly caseError = this.projectAdditionalService.caseError;
+  protected readonly uploadError = this.projectAdditionalService.uploadError;
+  protected readonly uploading = this.projectAdditionalService.uploading;
+  protected readonly fieldHref = programFieldHref;
+
+  protected fieldControl(name: string): FormControl | null {
+    const control = this.additionalForm.get(name);
+    return control instanceof FormControl ? control : null;
+  }
+
+  protected onFileSelected(name: string, event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = "";
+    if (file) this.projectAdditionalService.uploadFieldFile(name, file);
+  }
+
+  protected clearFile(name: string): void {
+    this.projectAdditionalService.clearFieldFile(name);
+  }
   protected readonly caseFieldName = PROGRAM_CASE_FIELD_NAME;
 
   retry(): void {
@@ -104,7 +123,7 @@ export class ProjectAdditionalStepComponent {
   }
 
   toggleAdditionalFormValues(
-    fieldType: "text" | "textarea" | "checkbox" | "select" | "radio" | "file",
+    fieldType: PartnerProgramFields["fieldType"],
     fieldName: string,
   ): void {
     this.projectAdditionalService.toggleAdditionalFormValues(fieldType, fieldName);

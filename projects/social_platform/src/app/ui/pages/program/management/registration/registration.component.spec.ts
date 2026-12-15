@@ -173,6 +173,8 @@ describe("Редактор анкеты регистрации", () => {
     fixture.componentRef.setInput("externalLink", externalLink);
     fixture.detectChanges();
     component.remove(field);
+    component.setMode("external");
+    fixture.detectChanges();
     api.requestConnection.mockReturnValueOnce(of({ ...snapshot, connection: pendingConnection }));
     const requestButton = Array.from(
       fixture.nativeElement.querySelectorAll("button") as NodeListOf<HTMLButtonElement>,
@@ -200,7 +202,7 @@ describe("Редактор анкеты регистрации", () => {
     expect(api.save).not.toHaveBeenCalled();
     expect(component.activeLink()).toBe(externalLink);
     expect(component.snapshot()?.published).toEqual(published);
-    expect(component.draft()).toEqual({ mode: "native", fields: [] });
+    expect(component.draft()).toEqual({ mode: "external", fields: [] });
     expect(component.dirty()).toBe(true);
     expect(component.dialog()).toBeNull();
     expect(fixture.nativeElement.textContent).toContain("Заявка на рассмотрении");
@@ -208,6 +210,7 @@ describe("Редактор анкеты регистрации", () => {
   it("сохраняет данные заявки при ошибке и даёт повторить отправку", () => {
     const { component, api, fixture } = setup(false, {
       ...snapshot,
+      draft: { ...snapshot.draft, mode: "external" },
       connection: pendingConnection,
     });
     expect(fixture.nativeElement.textContent).toContain("Заявка на рассмотрении");
@@ -253,12 +256,33 @@ describe("Редактор анкеты регистрации", () => {
   it("сохраняет настройки ссылки на старом API без поля заявки", () => {
     const { component, fixture } = setup(false, { ...snapshot, connection: undefined });
     fixture.componentRef.setInput("externalLink", "https://event.test/register");
+    component.setMode("external");
     fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain("Внешняя форма регистрации");
     expect(component.activeLink()).toBe("https://event.test/register");
     expect(fixture.nativeElement.textContent).not.toContain("Запросить подключение");
   });
+  it("показывает подключённую ссылку, которую подтвердил администратор", () => {
+    const externalUrl = "https://event.test/approved-form";
+    const { fixture } = setup(false, {
+      ...snapshot,
+      draft: { ...snapshot.draft, mode: "external" },
+      externalStatus: "connected",
+      externalUrl,
+      connection: { ...pendingConnection, status: "connected" },
+    });
+    const status = fixture.nativeElement.querySelector(
+      'section[aria-labelledby="registration-connection-title"] [role="status"]',
+    ) as HTMLElement;
+    expect(status.textContent).toContain("Форма подключена");
+    expect(status.textContent).toContain(externalUrl);
+    expect(status.textContent).not.toContain(pendingConnection.websiteUrl);
+  });
   it("отдельно сохраняет черновик и публикует анкету черновой программы", () => {
-    const { component, api } = setup();
+    const { component, api, fixture } = setup(false, { ...snapshot, programDraft: true });
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.textContent).toContain("Сохранить анкету");
+    expect(element.textContent).toContain("Регистрация откроется вместе с программой");
     component.remove(field);
     const draft = { mode: "native" as const, fields: [] };
     api.save.mockReturnValueOnce(of({ ...snapshot, draft, revision: 3, programDraft: true }));
@@ -281,6 +305,44 @@ describe("Редактор анкеты регистрации", () => {
     expect(api.save).toHaveBeenNthCalledWith(2, 42, 3, draft, true, false);
     expect(component.snapshot()?.publishedVersion).toBe(1);
     expect(component.activeLink()).toBeNull();
+  });
+  it("переходит к материалам после подтверждённого сохранения черновика", () => {
+    const { component, api } = setup();
+    const toMaterials = vi.fn();
+    component.materials.subscribe(toMaterials);
+    component.remove(field);
+    const draft = { mode: "native" as const, fields: [] };
+    api.save.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 409 })));
+    component.saveDraftAndContinue();
+    expect(toMaterials).not.toHaveBeenCalled();
+    expect(component.dirty()).toBe(true);
+
+    api.save.mockReturnValueOnce(of({ ...snapshot, draft, revision: 3 }));
+    component.saveDraftAndContinue();
+    expect(api.save).toHaveBeenLastCalledWith(42, 2, draft, false, false);
+    expect(toMaterials).toHaveBeenCalledOnce();
+    expect(component.dirty()).toBe(false);
+  });
+  it("при отказе от сброса оставляет изменения анкеты и заявки", async () => {
+    const { component, fixture, api } = setup();
+    const confirm = vi.fn(() => Promise.resolve(false));
+    fixture.componentRef.setInput("confirmDiscard", confirm);
+    component.setMode("external");
+    fixture.detectChanges();
+    await component.reload();
+    expect(api.settings).toHaveBeenCalledOnce();
+    expect(component.draft().mode).toBe("external");
+
+    const button = Array.from(
+      fixture.nativeElement.querySelectorAll("button") as HTMLButtonElement[],
+    ).find(button => button.textContent?.trim() === "Запросить подключение")!;
+    button.click();
+    component.connectionForm.controls.url.setValue("https://event.test/site");
+    component.connectionForm.controls.url.markAsDirty();
+    await component.close();
+    expect(component.dialog()).toBe("connection");
+    expect(component.connectionForm.controls.url.value).toBe("https://event.test/site");
+    expect(api.requestConnection).not.toHaveBeenCalled();
   });
   it("сохраняет черновик при конфликте ревизии", () => {
     const { component, api } = setup();

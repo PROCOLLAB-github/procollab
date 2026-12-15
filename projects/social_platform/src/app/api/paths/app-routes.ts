@@ -10,6 +10,8 @@ export const AppRoutes = {
     root: () => "/office",
     feed: () => "/office/feed",
     evaluation: () => "/office/evaluation",
+    projectEvaluation: (programId: number | string, projectId: number | string) =>
+      `/office/evaluation/${programId}/projects/${projectId}`,
     chats: () => "/office/chats",
     members: () => "/office/members",
     vacancies: () => "/office/vacancies/all",
@@ -50,21 +52,31 @@ export const AppRoutes = {
     managed: () => "/office/program/managed",
     launch: (id: number | string) => `/office/program/${id}/launch`,
     preview: (id: number | string) => `/office/program/${id}/preview`,
-    management: (id: number | string) => `/office/program/${id}/management/settings`,
+    management: (id: number | string, section = "settings") =>
+      `/office/program/${id}/management/${section}`,
     detail: (programId: number | string) => `/office/program/${programId}`,
     projects: (programId: number | string) => `/office/program/${programId}/projects`,
     projectsRating: (programId: number | string) => `/office/program/${programId}/projects-rating`,
     projectAssessment: (programId: number | string, projectId: number | string) =>
       `/office/program/${programId}/projects-rating/${projectId}`,
     evaluationManagement: (programId: number | string) =>
-      `/office/program/${programId}/analytics/evaluation`,
-    analytics: (programId: number | string) => `/office/program/${programId}/analytics`,
+      `/office/program/${programId}/management/settings`,
+    publishedSolutions: (programId: number | string) =>
+      `/office/program/${programId}/published-solutions`,
+    publishedSolution: (programId: number | string, solutionId: number | string) =>
+      `/office/program/${programId}/published-solutions/${solutionId}`,
+    solutionCreate: (programId: number | string) => `/office/program/${programId}/solutions/new`,
+    solution: (programId: number | string, solutionId: number | string) =>
+      `/office/program/${programId}/solutions/${solutionId}`,
+    solutionEdit: (programId: number | string, solutionId: number | string) =>
+      `/office/program/${programId}/solutions/${solutionId}/edit`,
+    analytics: (programId: number | string) => `/office/program/${programId}/management/analytics`,
     analyticsParticipants: (programId: number | string) =>
-      `/office/program/${programId}/analytics/participants`,
+      `/office/program/${programId}/management/participants`,
     analyticsProjects: (programId: number | string) =>
-      `/office/program/${programId}/analytics/projects`,
+      `/office/program/${programId}/management/projects`,
     analyticsCertificates: (programId: number | string) =>
-      `/office/program/${programId}/analytics/certificates`,
+      `/office/program/${programId}/management/certificates`,
     members: (programId: number | string) => `/office/program/${programId}/members`,
     register: (programId: number | string) => `/office/program/${programId}/register`,
   },

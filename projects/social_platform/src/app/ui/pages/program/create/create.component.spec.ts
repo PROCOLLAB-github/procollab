@@ -35,18 +35,17 @@ describe("Создание программы", () => {
       fixture.nativeElement.querySelector("input[formControlName=name]"),
     );
   });
-  it("shows the four supported types and requires an explicit selection", () => {
+  it("shows the three types and requires an explicit selection", () => {
     const fixture = create();
     const page = fixture.nativeElement as HTMLElement;
     const labels = [...page.querySelectorAll(".program-create__format")].map(item =>
       item.textContent?.trim(),
     );
-    expect(labels).toHaveLength(4);
+    expect(labels).toHaveLength(3);
     expect(page.textContent).not.toContain("До 255 символов.");
     expect(labels[0]).toContain("Кейс-чемпионат");
     expect(labels[1]).toContain("Хакатон");
     expect(labels[2]).toContain("Акселератор");
-    expect(labels[3]).toContain("Без конкурса");
     expect(page.querySelector("app-page-header")?.textContent).toContain("создание программы");
     expect(page.querySelector('button[type="submit"]')?.textContent).toContain("Создать программу");
     const actionLabels = [...page.querySelectorAll(".program-create__actions button")].map(button =>
@@ -86,7 +85,7 @@ describe("Создание программы", () => {
     sessionStorage.setItem("programCreationIntent:v1", JSON.stringify(intent));
     api.create.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
     const fixture = create();
-    expect(fixture.componentInstance.form.controls.format.value).toBe("noncompetitive");
+    expect(fixture.nativeElement.textContent).toContain("Ранее выбранный формат");
     fixture.componentInstance.submit();
     expect(api.create.mock.calls[0][0]).toEqual(intent);
   });

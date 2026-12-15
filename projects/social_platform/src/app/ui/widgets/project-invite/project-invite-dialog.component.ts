@@ -45,6 +45,7 @@ export class ProjectInviteDialogComponent implements AfterViewInit {
 
   readonly title = input.required<string>();
   readonly description = input.required<string>();
+  readonly closeLabel = input("Закрыть приглашение");
   readonly trigger = input<HTMLElement | null>(null);
   readonly compact = input(false);
   readonly closed = output<void>();

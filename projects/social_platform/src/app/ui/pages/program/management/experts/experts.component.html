@@ -1,65 +1,545 @@
 <!-- @format -->
-<section class="experts" aria-labelledby="evaluation-experts-title">
-  <h2 class="text-heading-4" id="evaluation-experts-title">Эксперты</h2>
+<div class="experts">
   @if (error()) {
-    <p appAlert="error" role="alert">{{ error() }}</p>
+    <p appAlert="error" role="alert">
+      {{ error() }}
+      @if (stale() && tab() === "experts") {
+        <button appButton="text" type="button" (click)="refreshRoster()">Обновить список</button>
+      } @else {
+        <button appButton="text" type="button" (click)="reload()">Повторить</button>
+      }
+    </p>
   }
   @if (success()) {
     <p appAlert="success" role="status">{{ success() }}</p>
   }
-  @if (loading()) {
-    <p role="status">Загружаем экспертов и назначения…</p>
-  } @else if (workspace(); as data) {
-    <form class="experts__form" (submit)="$event.preventDefault(); invite()" novalidate>
-      <label for="evaluation-expert-email">Электронная почта эксперта</label>
-      <div class="experts__actions">
-        <input
-          id="evaluation-expert-email"
-          appField
-          type="email"
-          [formControl]="email"
-          autocomplete="off"
-        />
-        <button appButton="primary" type="submit" [disabled]="busy()">Пригласить эксперта</button>
-      </div>
-      @if (email.touched && email.invalid) {
-        <p role="alert">Укажите корректный адрес электронной почты.</p>
+  <section
+    class="experts__card"
+    [attr.aria-busy]="loading()"
+    [attr.data-program-guide]="tab() === 'distribution' ? 'allocation-manual' : null"
+  >
+    <app-section-header
+      [title]="
+        tab() === 'experts'
+          ? 'Эксперты' + (workspace() ? ' · ' + workspace()!.experts.length : '')
+          : 'Распределение экспертов'
+      "
+    >
+      @if (tab() === "experts") {
+        <button
+          sectionHeaderAction
+          appButton="primary"
+          data-program-guide="evaluation-experts"
+          type="button"
+          aria-haspopup="dialog"
+          [disabled]="busy() || loading() || !workspace()"
+          (click)="openModal('invite')"
+        >
+          Пригласить эксперта
+        </button>
+      } @else {
+        <button
+          sectionHeaderAction
+          appButton="primary"
+          data-program-guide="allocation-start"
+          type="button"
+          aria-haspopup="dialog"
+          [disabled]="busy() || loading() || !workspace()"
+          (click)="allocationOpen.set(true)"
+        >
+          Распределить
+        </button>
       }
-    </form>
-    <ul class="experts__list" aria-label="Эксперты и приглашения">
-      @for (expert of data.experts; track expert.id) {
-        <li class="experts__row">
-          <div>
-            <strong>{{ expert.name || expert.email }}</strong>
-            @if (expert.name) {
-              <span class="experts__email">{{ expert.email }}</span>
+    </app-section-header>
+    @if (loading()) {
+      <p role="status">
+        {{ tab() === "experts" ? "Загружаем экспертов…" : "Загружаем распределение…" }}
+      </p>
+    } @else if (workspace(); as data) {
+      @if (tab() === "distribution" && attentionCount()) {
+        <button
+          class="experts__attention"
+          type="button"
+          [attr.aria-pressed]="missingOnly()"
+          (click)="missingOnly.set(!missingOnly())"
+        >
+          <span>
+            <strong>Требуют внимания: {{ attentionCount() }}</strong>
+            <span>Не все эксперты назначены</span>
+          </span>
+          <span>{{ missingOnly() ? "Все проекты" : "Показать" }}</span>
+        </button>
+      }
+      <div class="experts__toolbar" [class.experts__toolbar--roster]="tab() === 'experts'">
+        <input
+          appField
+          type="search"
+          [formControl]="search"
+          maxlength="200"
+          [attr.aria-label]="
+            tab() === 'experts' ? 'Поиск по имени или почте' : 'Поиск по названию проекта'
+          "
+          [placeholder]="tab() === 'experts' ? 'Имя или почта' : 'Название проекта'"
+        />
+        <button
+          type="button"
+          appButton="secondary"
+          aria-haspopup="dialog"
+          (click)="openModal('filters')"
+        >
+          <i appIcon icon="filter" appSquare="16" aria-hidden="true"></i> Фильтры
+        </button>
+        @if (tab() === "experts") {
+          <button
+            appButton="secondary"
+            type="button"
+            [disabled]="exporting() || !visibleExperts().length"
+            (click)="downloadExperts()"
+          >
+            {{ exporting() ? "Скачиваем…" : "Скачать Excel" }}
+          </button>
+        }
+      </div>
+      @if (tab() === "experts" && visibleExperts().length) {
+        <label class="experts__select-all">
+          <input
+            appChoice
+            type="checkbox"
+            [disabled]="busy()"
+            [checked]="allRosterSelected()"
+            [indeterminate]="selectedRoster().length > 0 && !allRosterSelected()"
+            (change)="toggleAllRoster()"
+          />
+          Выбрать всех в списке
+        </label>
+        <table class="experts__table experts__table--roster">
+          <thead>
+            <tr>
+              <th aria-label="Выбор эксперта"></th>
+              <th>Эксперт</th>
+              <th>Кейсы</th>
+              <th>Статус</th>
+              <th>Назначено</th>
+              <th>Оценено</th>
+              <th aria-label="Действия"></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (expert of pageRows(visibleExperts()); track expert.id) {
+              <tr [class.experts__row--selected]="selectedRosterIds().has(expert.id)">
+                <td class="experts__selection-cell">
+                  <input
+                    appChoice
+                    type="checkbox"
+                    [attr.aria-label]="'Выбрать ' + (expert.name || expert.email)"
+                    [checked]="selectedRosterIds().has(expert.id)"
+                    [disabled]="busy()"
+                    (change)="toggleRosterExpert(expert.id)"
+                  />
+                </td>
+                <td class="experts__person-cell">
+                  <div class="experts__person">
+                    <app-avatar
+                      [url]="href(expert.avatar ?? null) ?? undefined"
+                      [size]="32"
+                      [fallbackLabel]="initials(expert)"
+                    />
+                    <div>
+                      @if (expert.userId) {
+                        <a [routerLink]="paths.profile.detail(expert.userId)">{{
+                          expert.name || expert.email
+                        }}</a>
+                      } @else {
+                        <strong>{{ expert.name || "Имя пока не указано" }}</strong>
+                      }
+                      <small>{{ expert.email }}</small>
+                    </div>
+                  </div>
+                </td>
+                <td data-label="Кейсы">{{ casesLabel(expert) }}</td>
+                <td data-label="Статус">
+                  <span
+                    class="experts__badge"
+                    [class.experts__badge--ready]="expert.status === 'joined'"
+                    [attr.title]="statusDescription(expert)"
+                    >{{ label(expert) }}</span
+                  >
+                  @if (deliveryLabel(expert); as delivery) {
+                    <small>{{ delivery }}</small>
+                  }
+                </td>
+                <td data-label="Назначено">{{ expert.assigned ?? "—" }}</td>
+                <td data-label="Оценено">{{ expert.completed ?? "—" }}</td>
+                <td class="experts__actions-cell">
+                  <app-row-actions
+                    [label]="'Действия для ' + (expert.name || expert.email)"
+                    [actions]="rowActions(expert)"
+                    [disabled]="busy() || stale()"
+                    (action)="rowAction(expert, $event.id)"
+                  />
+                </td>
+              </tr>
             }
-            <span>{{ statusLabels[expert.status] }}</span>
-            @if (expert.status === "joined") {
-              <span>Оценено {{ expert.completed ?? 0 }} из {{ expert.assigned ?? 0 }}</span>
-            } @else if (expert.deliveryStatus === "failed") {
-              <span>Не удалось отправить письмо</span>
+          </tbody>
+        </table>
+      } @else if (tab() === "distribution" && visibleProjects().length) {
+        <table class="experts__table">
+          <thead>
+            <tr>
+              <th>Проект</th>
+              <th>Кейс</th>
+              <th>Эксперты и статус оценки</th>
+              <th>Оценки</th>
+              <th aria-label="Действия"></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (project of pageRows(visibleProjects()); track project.id) {
+              <tr>
+                <td>
+                  <strong>{{ project.name }}</strong>
+                </td>
+                <td data-label="Кейс">{{ project.caseName ?? "Без кейса" }}</td>
+                <td data-label="Эксперты">
+                  @for (expert of project.experts; track expert.expertId) {
+                    <div class="experts__assignment">
+                      {{ expert.name || expert.email }} ·
+                      <span class="experts__badge" [class.experts__badge--ready]="expert.completed">
+                        {{ expert.completed ? "Оценено" : "Ожидается оценка" }}
+                      </span>
+                    </div>
+                  } @empty {
+                    Эксперты не назначены
+                  }
+                </td>
+                <td data-label="Оценки">
+                  {{ completed(project) }} из {{ data.requiredEvaluators }}
+                </td>
+                <td class="experts__actions-cell">
+                  <button
+                    type="button"
+                    appButton="text"
+                    [disabled]="busy()"
+                    [attr.aria-label]="
+                      (project.experts.length ? 'Изменить экспертов: ' : 'Назначить экспертов: ') +
+                      project.name
+                    "
+                    (click)="openProject(project.id)"
+                  >
+                    {{ project.experts.length ? "Изменить" : "Назначить" }}
+                  </button>
+                </td>
+              </tr>
             }
+          </tbody>
+        </table>
+      } @else if (tab() === "experts") {
+        <app-state
+          [title]="data.experts.length ? 'Эксперты не найдены' : 'Экспертов и приглашений пока нет'"
+          [description]="data.experts.length ? 'Попробуйте изменить поиск или фильтры.' : undefined"
+        />
+      } @else {
+        <app-state
+          [title]="
+            data.projects?.length ? 'Проекты не найдены' : 'Пока нет проектов для распределения'
+          "
+          [description]="
+            data.projects?.length
+              ? 'Попробуйте изменить поиск или фильтры.'
+              : 'Здесь появятся проекты, доступные для оценки.'
+          "
+        />
+      }
+      @if (rowCount()) {
+        <footer class="experts__pagination">
+          <button
+            type="button"
+            appButton="text"
+            [disabled]="currentPage() === 0"
+            (click)="page.set(currentPage() - 1)"
+          >
+            Назад
+          </button>
+          <span
+            >{{ currentPage() * pageSize + 1 }}–{{
+              (currentPage() + 1) * pageSize < rowCount()
+                ? (currentPage() + 1) * pageSize
+                : rowCount()
+            }}
+            из {{ rowCount() }}</span
+          >
+          <button
+            type="button"
+            appButton="text"
+            [disabled]="(currentPage() + 1) * pageSize >= rowCount()"
+            (click)="page.set(currentPage() + 1)"
+          >
+            Далее
+          </button>
+        </footer>
+      }
+      @if (tab() === "experts" && selectedRoster().length) {
+        <div class="experts__roster-bulk" role="group" aria-label="Массовые действия с экспертами">
+          <strong aria-live="polite">Выбрано экспертов · {{ selectedRoster().length }}</strong>
+          <div class="experts__actions">
+            <button
+              appButton="primary"
+              type="button"
+              [disabled]="busy() || stale()"
+              (click)="openCaseScope()"
+            >
+              Изменить кейсы
+            </button>
+            <button
+              appButton="secondary"
+              type="button"
+              [disabled]="busy() || stale() || !canBulkInvite()"
+              (click)="runBulkExperts('resend')"
+            >
+              Отправить приглашения
+            </button>
+            <button
+              appButton="secondary"
+              type="button"
+              [disabled]="busy() || stale() || !canBulkInvite()"
+              (click)="askBulkRevoke()"
+            >
+              Отозвать приглашения
+            </button>
+            <button
+              appButton="text"
+              type="button"
+              [disabled]="busy()"
+              (click)="clearRosterSelection()"
+            >
+              Снять выбор
+            </button>
           </div>
-          @if (expert.invitationId; as invitationId) {
+          @if (!canBulkInvite()) {
+            <small>Для отправки и отзыва выберите только приглашения.</small>
+          }
+        </div>
+      }
+    }
+  </section>
+</div>
+
+<app-modal
+  [open]="!!modal()"
+  labelledBy="expert-action-title"
+  (openChange)="!$event && closeModal()"
+>
+  @if (modal(); as dialog) {
+    <div class="experts__dialog">
+      <app-dialog-header
+        titleId="expert-action-title"
+        [title]="
+          dialog === 'invite'
+            ? 'Пригласить эксперта'
+            : dialog === 'revoke'
+              ? 'Отозвать приглашение?'
+              : dialog === 'assign'
+                ? 'Назначение экспертов'
+                : dialog === 'scope'
+                  ? scopeExpert()
+                    ? 'Кейсы эксперта'
+                    : 'Кейсы выбранных экспертов'
+                  : 'Фильтры'
+        "
+        [closeDisabled]="busy()"
+        (closed)="closeModal()"
+      />
+      @if (modalError()) {
+        <p appAlert="error" role="alert">{{ modalError() }}</p>
+      }
+      @switch (dialog) {
+        @case ("invite") {
+          <form class="experts__form" (submit)="$event.preventDefault(); invite()" novalidate>
+            <label for="evaluation-expert-email">Электронная почта эксперта</label>
             <div class="experts__actions">
-              @if (expert.status === "pending" || expert.status === "expired") {
+              <input
+                id="evaluation-expert-email"
+                cdkFocusInitial
+                appField
+                type="email"
+                [formControl]="email"
+                autocomplete="off"
+              />
+            </div>
+            <ng-container [ngTemplateOutlet]="caseScopeChooser" />
+            <button appButton="primary" type="submit" [disabled]="busy() || !caseSelectionReady()">
+              Пригласить эксперта
+            </button>
+            @if (email.touched && email.invalid) {
+              <p role="alert">Укажите корректный адрес электронной почты.</p>
+            }
+          </form>
+        }
+        @case ("scope") {
+          @if (scopeExpert(); as expert) {
+            <p>{{ expert.name || expert.email }}</p>
+          }
+          <ng-container [ngTemplateOutlet]="caseScopeChooser" />
+          <button
+            appButton="primary"
+            type="button"
+            [disabled]="busy() || stale() || !caseSelectionReady()"
+            (click)="saveCaseScope()"
+          >
+            Сохранить кейсы
+          </button>
+          @if (stale()) {
+            <button appButton="secondary" type="button" (click)="refreshRoster()">
+              Обновить список
+            </button>
+          }
+        }
+        @case ("assign") {
+          @if (selectedProject(); as project) {
+            <p>
+              <strong>{{ project.name }}</strong>
+            </p>
+            @if (confirmingReplace()) {
+              <p>
+                Заменить назначения выбранного проекта? Эксперты с сохранёнными оценками останутся
+                назначены.
+              </p>
+              <div class="experts__actions">
                 <button
-                  appButton="secondary"
                   type="button"
+                  appButton="secondary"
                   [disabled]="busy()"
-                  [attr.aria-label]="'Отправить приглашение повторно: ' + expert.email"
-                  (click)="invitationAction(invitationId, 'resend')"
+                  (click)="confirmingReplace.set(false)"
                 >
-                  Отправить повторно
+                  Назад
                 </button>
-              }
-              @if (expert.status === "pending") {
+                <button
+                  type="button"
+                  appButton="primary"
+                  [disabled]="busy() || stale()"
+                  (click)="save('replace')"
+                >
+                  Заменить назначения
+                </button>
+              </div>
+            } @else {
+              <fieldset class="experts__choices" [disabled]="busy() || stale()">
+                <legend>Эксперты проекта</legend>
+                @for (expert of eligibleExperts(); track expert.id) {
+                  @let ownTeam =
+                    project.teamUserIds.includes(expert.userId ?? 0) ||
+                    project.leaderId === expert.userId;
+                  @let outsideCase =
+                    expert.allCases === false && !expert.caseNames?.includes(project.caseName);
+                  @let assigned = isAssigned(expert.id);
+                  @let protectedAssignment = isProtected(expert.id);
+                  <label>
+                    <input
+                      appChoice
+                      type="checkbox"
+                      [checked]="expertIds().has(expert.id)"
+                      [disabled]="protectedAssignment || (!assigned && (ownTeam || outsideCase))"
+                      (change)="toggleExpert(expert.id)"
+                    />
+                    {{ expert.name || expert.email }}
+                    @if (ownTeam) {
+                      <span>· В команде проекта</span>
+                    }
+                    @if (outsideCase) {
+                      <span>· Другой кейс</span>
+                    }
+                    @if (protectedAssignment) {
+                      <span>· Оценка сохранена</span>
+                    }
+                  </label>
+                } @empty {
+                  <p>Назначить можно экспертов, принявших приглашение.</p>
+                }
+                @for (expert of historicalExperts(); track expert.expertId) {
+                  <label>
+                    <input
+                      appChoice
+                      type="checkbox"
+                      [checked]="expertIds().has(expert.expertId)"
+                      [disabled]="expert.protected"
+                      (change)="toggleExpert(expert.expertId)"
+                    />
+                    {{ expert.name || expert.email }} · Недоступен для новых назначений
+                    @if (expert.protected) {
+                      <span>· Оценка сохранена</span>
+                    }
+                  </label>
+                }
+              </fieldset>
+              <div class="experts__actions">
+                <button
+                  appButton="primary"
+                  type="button"
+                  [disabled]="busy() || stale() || !addIds().length"
+                  (click)="save('add')"
+                >
+                  Добавить к назначениям
+                </button>
                 <button
                   appButton="secondary"
                   type="button"
+                  [disabled]="busy() || stale() || !changed()"
+                  (click)="save('replace')"
+                >
+                  Сохранить выбранные назначения
+                </button>
+              </div>
+            }
+
+            @if (stale()) {
+              <button type="button" appButton="secondary" (click)="closeModal(); reload()">
+                Обновить список
+              </button>
+            }
+          }
+        }
+        @case ("revoke") {
+          @if (bulkRevoke()) {
+            <p>Выбранные приглашения станут недействительными.</p>
+            <div class="experts__actions">
+              <button
+                appButton="secondary"
+                type="button"
+                [disabled]="busy()"
+                (click)="closeModal()"
+              >
+                Отмена
+              </button>
+              <button
+                appButton="primary"
+                type="button"
+                [disabled]="busy() || stale()"
+                (click)="runBulkExperts('revoke')"
+              >
+                Отозвать выбранные приглашения
+              </button>
+            </div>
+            @if (stale()) {
+              <button appButton="secondary" type="button" (click)="refreshRoster()">
+                Обновить список
+              </button>
+            }
+          } @else if (revokedExpert(); as expert) {
+            <p>Приглашение для {{ expert.email }} станет недействительным.</p>
+            <div class="experts__actions">
+              <button
+                type="button"
+                appButton="secondary"
+                [disabled]="busy()"
+                (click)="closeModal()"
+              >
+                Отмена
+              </button>
+              @if (expert.invitationId; as invitationId) {
+                <button
+                  type="button"
+                  appButton="primary"
                   [disabled]="busy()"
-                  [attr.aria-label]="'Отозвать приглашение: ' + expert.email"
                   (click)="invitationAction(invitationId, 'revoke')"
                 >
                   Отозвать
@@ -67,111 +547,96 @@
               }
             </div>
           }
-        </li>
-      } @empty {
-        <li>Экспертов и приглашений пока нет.</li>
-      }
-    </ul>
-
-    <h2 class="text-heading-4">Назначения</h2>
-    <p>
-      Нужное число оценок получено у {{ data.readyProjects }} из
-      {{ data.submittedProjects }} проектов.
-    </p>
-    @if (data.projects?.length) {
-      <div class="experts__form">
-        <label for="evaluation-assignment-project">Проект</label>
-        <select
-          class="ui-field"
-          id="evaluation-assignment-project"
-          #projects
-          [disabled]="busy()"
-          [value]="selectedProjectId() ?? ''"
-          (change)="selectProject(+projects.value || null)"
-        >
-          <option value="">Выберите проект</option>
-          @for (project of data.projects; track project.id) {
-            <option [value]="project.id">
-              {{ project.name }}{{ project.caseName ? " · " + project.caseName : "" }}
-            </option>
-          }
-        </select>
-      </div>
-      @if (selectedProject(); as project) {
-        <fieldset class="experts__choices" [disabled]="busy() || stale()">
-          <legend>Эксперты проекта</legend>
-          @for (expert of eligibleExperts(); track expert.id) {
-            @let ownTeam =
-              project.teamUserIds.includes(expert.userId ?? 0) ||
-              project.leaderId === expert.userId;
-            @let outsideCase =
-              expert.allCases === false && !expert.caseNames?.includes(project.caseName);
-            @let assigned = isAssigned(expert.id);
-            @let protectedAssignment = isProtected(expert.id);
-            <label>
-              <input
-                appChoice
-                type="checkbox"
-                [checked]="expertIds().has(expert.id)"
-                [disabled]="protectedAssignment || (!assigned && (ownTeam || outsideCase))"
-                (change)="toggleExpert(expert.id)"
-              />
-              {{ expert.name || expert.email }}
-              @if (ownTeam) {
-                <span>· В команде проекта</span>
-              }
-              @if (outsideCase) {
-                <span>· Другой кейс</span>
-              }
-              @if (protectedAssignment) {
-                <span>· Оценка сохранена</span>
-              }
+        }
+        @case ("filters") {
+          @if (tab() === "experts") {
+            <label
+              >Статус
+              <select
+                appField
+                #statusSelect
+                [value]="status()"
+                (change)="setStatus(statusSelect.value)"
+              >
+                <option value="all">Все статусы</option>
+                <option value="joined">{{ statusLabels.joined }}</option>
+                <option value="pending">{{ statusLabels.pending }}</option>
+                <option value="expired">{{ statusLabels.expired }}</option>
+                <option value="revoked">{{ statusLabels.revoked }}</option>
+              </select>
             </label>
-          } @empty {
-            <p>Назначить можно экспертов, принявших приглашение.</p>
-          }
-          @for (expert of historicalExperts(); track expert.expertId) {
-            <label>
-              <input
-                appChoice
-                type="checkbox"
-                [checked]="expertIds().has(expert.expertId)"
-                [disabled]="expert.protected"
-                (change)="toggleExpert(expert.expertId)"
-              />
-              {{ expert.name || expert.email }} · Недоступен для новых назначений
-              @if (expert.protected) {
-                <span>· Оценка сохранена</span>
-              }
+          } @else {
+            <label
+              >Кейс
+              <select
+                appField
+                #caseSelect
+                [value]="caseScope()"
+                (change)="caseScope.set(caseSelect.value)"
+              >
+                <option value="all">Все кейсы</option>
+                @for (name of distributionCases(); track name) {
+                  <option [value]="caseKey(name)">{{ name ?? "Без кейса" }}</option>
+                }
+              </select>
+            </label>
+            <label
+              >Эксперт
+              <select
+                appField
+                #expertSelect
+                [value]="expertFilter() ?? ''"
+                (change)="expertFilter.set(expertSelect.value ? +expertSelect.value : null)"
+              >
+                <option value="">Все эксперты</option>
+                @for (expert of eligibleExperts(); track expert.id) {
+                  <option [value]="expert.id">{{ expert.name || expert.email }}</option>
+                }
+              </select>
             </label>
           }
-        </fieldset>
-        <div class="experts__actions">
-          <button
-            appButton="primary"
-            type="button"
-            [disabled]="busy() || stale() || !addIds().length"
-            (click)="save('add')"
-          >
-            Добавить к назначениям
-          </button>
-          <button
-            appButton="secondary"
-            type="button"
-            [disabled]="busy() || stale() || !changed()"
-            (click)="save('replace')"
-          >
-            Сохранить выбранные назначения
-          </button>
-        </div>
+          <button type="button" appButton="primary" (click)="closeModal()">Готово</button>
+        }
       }
-    } @else {
-      <p>Пока нет проектов для назначения экспертов.</p>
-    }
-    @if (stale()) {
-      <button appButton="secondary" type="button" (click)="reload()">Обновить список</button>
-    }
-  } @else {
-    <button appButton="secondary" type="button" (click)="reload()">Повторить загрузку</button>
+    </div>
   }
-</section>
+</app-modal>
+
+<ng-template #caseScopeChooser>
+  <fieldset class="experts__choices" [disabled]="busy() || (modal() === 'scope' && stale())">
+    <legend>Доступные кейсы</legend>
+    <label>
+      <input
+        appChoice
+        type="checkbox"
+        [checked]="scopeAll()"
+        (change)="scopeAll.set(!scopeAll())"
+      />
+      Все кейсы
+    </label>
+    @for (name of caseOptions(); track name) {
+      <label>
+        <input
+          appChoice
+          type="checkbox"
+          [checked]="scopeCases().has(name)"
+          [disabled]="scopeAll()"
+          (change)="toggleScopeCase(name)"
+        />
+        {{ name ?? "Без кейса" }}
+      </label>
+    }
+  </fieldset>
+</ng-template>
+
+@if (allocationOpen()) {
+  @if (workspace(); as current) {
+    <app-expert-allocation
+      [programId]="programId()"
+      [workspace]="current"
+      (closed)="allocationOpen.set(false)"
+      (updated)="acceptAllocation($event)"
+      (busyChange)="busy.set($event)"
+    />
+  }
+}

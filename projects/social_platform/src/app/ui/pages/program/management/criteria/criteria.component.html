@@ -1,5 +1,8 @@
 <!-- @format -->
 <div class="criteria">
+  @if (saved()) {
+    <p appAlert="success" role="status">Критерии сохранены.</p>
+  }
   @if (loading()) {
     <section class="criteria__card" aria-busy="true" aria-live="polite">
       Загружаем критерии…
@@ -18,35 +21,36 @@
         </button>
       </div>
     }
-    @if (saved()) {
-      <p appAlert="success" role="status">Критерии сохранены.</p>
-    }
     @if (snapshot()) {
-      <header class="criteria__heading">
-        <div>
-          <h2>Критерии оценки</h2>
-          <p>Один набор для всех кейсов программы.</p>
-        </div>
-        <button type="button" appButton="secondary" (click)="openPreview()">
-          Предпросмотр формы
-        </button>
-      </header>
-      @if (locked()) {
-        <div class="criteria__note" role="status">
-          <strong>Критерии зафиксированы</strong>
-          <p>
-            В программе уже сохранена первая оценка. Добавление, удаление и изменение критериев
-            недоступны.
-          </p>
-        </div>
-      }
-      <section class="criteria__card" aria-labelledby="criteria-heading">
-        <h3 id="criteria-heading">Критерии программы</h3>
-        <p>Настройте форму до первой сохранённой оценки.</p>
+      <section
+        class="criteria__card"
+        aria-labelledby="criteria-heading"
+        data-program-guide="evaluation-criteria"
+      >
+        <app-section-header title="Критерии оценки" titleId="criteria-heading">
+          <button
+            sectionHeaderAction
+            class="criteria__preview-trigger"
+            type="button"
+            appButton="secondary"
+            (click)="openPreview()"
+          >
+            Предпросмотр формы
+          </button>
+        </app-section-header>
+        @if (locked()) {
+          <div class="criteria__locked" appAlert="warning">
+            <strong>Критерии зафиксированы</strong>
+            <p>Первая оценка уже сохранена. Добавлять, удалять и менять критерии больше нельзя.</p>
+          </div>
+        }
+        @if (!locked()) {
+          <p>Настройте форму до первой сохраненной оценки.</p>
+        }
         <button
           class="criteria__add"
           type="button"
-          appButton="secondary"
+          appButton="primary"
           [disabled]="locked() || saving()"
           (click)="edit()"
         >
@@ -55,7 +59,7 @@
         @for (criterion of criteria(); track criterion.id) {
           <article class="criteria__row">
             <div>
-              <h4>{{ criterion.name }}</h4>
+              <h3>{{ criterion.name }}</h3>
               <p>{{ summary(criterion) }}</p>
               @if (criterion.description) {
                 <p>{{ criterion.description }}</p>
@@ -83,41 +87,34 @@
             }
           </article>
         } @empty {
-          <p class="criteria__empty">
-            Критериев пока нет. Добавьте критерий, чтобы настроить форму эксперта.
-          </p>
+          <app-state
+            title="Критериев пока нет."
+            [description]="
+              locked() ? undefined : 'Добавьте критерий, чтобы настроить форму эксперта.'
+            "
+          />
         }
         @if (!locked()) {
-          <p class="criteria__notice">
-            После первой сохранённой оценки весь набор критериев будет зафиксирован.
-          </p>
-        }
-      </section>
-      @if (!locked()) {
-        <footer class="criteria__footer">
-          <p aria-live="polite">
-            {{ dirty() ? "Есть несохранённые изменения" : "Нет несохранённых изменений" }}
-          </p>
-          <div class="criteria__actions">
+          <footer class="criteria__footer criteria__actions">
             <button
               type="button"
               appButton="primary"
-              [disabled]="!dirty() || saving() || !!conflict()"
+              [disabled]="!dirty() || !!conflict()"
+              [appButtonLoading]="saving()"
               (click)="save()"
             >
               {{ saving() ? "Сохраняем…" : "Сохранить изменения" }}</button
             ><button
               type="button"
               appButton="secondary"
-              class="criteria__quiet"
               [disabled]="!dirty() || saving()"
               (click)="cancel()"
             >
               Отменить изменения
             </button>
-          </div>
-        </footer>
-      }
+          </footer>
+        }
+      </section>
     }
   }
 </div>
@@ -128,13 +125,16 @@
   (openChange)="!$event && closeEditor()"
   labelledBy="criterion-editor-title"
 >
-  <form class="criteria__dialog" [formGroup]="editor" (ngSubmit)="apply()">
-    <header class="criteria__heading">
-      <h2 id="criterion-editor-title">
-        {{ editing() === "new" ? "Добавить критерий" : "Изменить критерий" }}
-      </h2>
-      <button type="button" appButton="secondary" (click)="closeEditor()">Закрыть</button>
-    </header>
+  <form
+    class="criteria__dialog criteria__dialog--compact-header"
+    [formGroup]="editor"
+    (ngSubmit)="apply()"
+  >
+    <app-dialog-header
+      [title]="editing() === 'new' ? 'Добавить критерий' : 'Изменить критерий'"
+      titleId="criterion-editor-title"
+      (closed)="closeEditor()"
+    />
     @if (editorError()) {
       <p appAlert="error" role="alert">{{ editorError() }}</p>
     }
@@ -209,27 +209,14 @@
   (openChange)="previewOpen.set($event)"
   labelledBy="criteria-preview-title"
 >
-  <div class="criteria__dialog">
-    <header class="criteria__heading">
-      <h2 id="criteria-preview-title">Предпросмотр формы эксперта</h2>
-      <button type="button" appButton="secondary" (click)="previewOpen.set(false)">Закрыть</button>
-    </header>
-    <p>Так эксперт увидит критерии. Ответы в предпросмотре не сохраняются и не фиксируют набор.</p>
+  <div class="criteria__dialog criteria__dialog--preview">
+    <app-dialog-header
+      title="Предпросмотр формы оценивания"
+      titleId="criteria-preview-title"
+      (closed)="previewOpen.set(false)"
+    />
+    <p class="criteria__preview-note">Ответы в предпросмотре не сохраняются.</p>
     <app-assessment-form [criteria]="previewCriteria()" [form]="previewControl()" />
-    <footer>
-      <p>
-        Целые баллы проверяются по заданной шкале. Ноль и «Нет» — допустимые ответы. Комментарий —
-        до 50 символов.
-      </p>
-      <button
-        type="button"
-        appButton="secondary"
-        class="criteria__quiet"
-        (click)="previewOpen.set(false)"
-      >
-        Закрыть предпросмотр
-      </button>
-    </footer>
   </div>
 </app-modal>
 <app-modal
@@ -238,9 +225,13 @@
   (openChange)="!$event && deleting.set(null)"
   labelledBy="criterion-delete-title"
 >
-  <div class="criteria__dialog">
-    <h2 id="criterion-delete-title">Удалить критерий?</h2>
-    <p>«{{ deleting()?.name }}» будет удалён после сохранения изменений.</p>
+  <div class="criteria__dialog criteria__dialog--compact-header">
+    <app-dialog-header
+      title="Удалить критерий?"
+      titleId="criterion-delete-title"
+      (closed)="deleting.set(null)"
+    />
+    <p>«{{ deleting()?.name }}» будет удален после сохранения изменений.</p>
     <div class="criteria__actions">
       <button type="button" appButton="primary" (click)="remove()">Удалить критерий</button
       ><button
@@ -261,13 +252,17 @@
   labelledBy="criteria-conflict-title"
 >
   <div class="criteria__dialog">
-    <h2 id="criteria-conflict-title">Появилась первая оценка</h2>
-    <p>
+    <app-dialog-header
+      title="Появилась первая оценка"
+      titleId="criteria-conflict-title"
+      (closed)="conflictOpen.set(false)"
+    />
+    <p appAlert="warning">
       Пока вы редактировали критерии, эксперт сохранил оценку. Набор зафиксирован, ваши изменения не
       применены.
     </p>
     <div class="criteria__note">
-      <strong>Несохранённый набор</strong>
+      <strong>Несохраненный набор</strong>
       @for (c of criteria(); track c.id) {
         <p>{{ c.name }} · {{ summary(c) }}</p>
       }

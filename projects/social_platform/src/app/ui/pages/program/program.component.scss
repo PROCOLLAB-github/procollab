@@ -1,36 +1,32 @@
-@use "styles/responsive";
+/** @format */
 
 .page {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
+  position: relative;
   padding-bottom: 100px;
   margin: 30px 20px 0;
 
-  @include responsive.apply-desktop {
-    display: block;
-    align-items: flex-start;
-  }
+  @media (max-width: 999px) {
+    --ui-font-h1: 16px;
 
-  &__bar {
-    width: 100%;
-    margin-bottom: 24px;
+    app-search ::ng-deep .search__input input {
+      padding-inline: 0;
+      background: transparent;
+      border: 0;
+      border-radius: 0;
 
-    app-back {
-      display: none;
-
-      @include responsive.apply-desktop {
-        display: block;
+      &:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: -2px;
+        box-shadow: none;
       }
     }
   }
-}
 
-.page__program-navigation {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  width: 100%;
-  margin-bottom: 16px;
+  @media (min-width: 1000px) {
+    &__bar {
+      --ui-back-margin-block: var(--ui-space-sm) var(--ui-space-md);
+
+      display: flow-root;
+    }
+  }
 }

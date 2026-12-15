@@ -1,13 +1,30 @@
 /** @format */
+@use "styles/ui-foundation";
+@use "styles/program-management-controls";
 
 :host {
   display: block;
   min-width: 0;
 }
 
+.ui-button.ui-button {
+  @include ui-foundation.button;
+  @include program-management-controls.compact-action;
+}
+
+.ui-field {
+  @include ui-foundation.control;
+  @include program-management-controls.field-text;
+
+  width: 100%;
+}
+
+.ui-alert {
+  @include program-management-controls.status-notice;
+}
+
 .launch {
-  font-size: 14px;
-  line-height: 1.5;
+  @include program-management-controls.body-copy;
 
   display: grid;
   gap: 20px;
@@ -17,10 +34,7 @@
   color: var(--black);
 
   h2 {
-    margin: 0;
-    font-size: 16px;
-    font-weight: 600;
-    line-height: 24px;
+    @include program-management-controls.section-title;
   }
 
   h3 {
@@ -39,6 +53,34 @@
   a:not(.ui-button) {
     color: var(--accent);
     text-decoration: none;
+  }
+
+  &__name {
+    margin-top: -16px !important;
+    overflow-wrap: anywhere;
+  }
+
+  &__status {
+    margin-top: -12px !important;
+  }
+
+  &__label {
+    color: var(--accent) !important;
+  }
+
+  &__tabs {
+    display: flex;
+    gap: 12px;
+
+    a {
+      display: flex;
+      flex: 0 1 157px;
+      align-items: center;
+      justify-content: center;
+      min-height: 32px;
+      border: 1px solid var(--accent);
+      border-radius: 30px;
+    }
   }
 
   &__card {
@@ -98,6 +140,11 @@
     color: var(--accent) !important;
   }
 
+  &__later {
+    display: grid;
+    gap: 8px;
+  }
+
   &__actions {
     display: flex;
     gap: 12px;
@@ -111,7 +158,6 @@
     margin-top: 8px;
 
     input {
-      width: 100%;
       flex: 1;
       min-width: 0;
     }
@@ -122,8 +168,7 @@
   }
 
   &__dialog {
-    font-size: 14px;
-    line-height: 1.5;
+    @include program-management-controls.body-copy;
 
     --ui-dialog-header-margin-bottom: 0;
 
@@ -145,6 +190,17 @@
 
     &__card {
       padding: 16px;
+    }
+
+    &__tabs {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 8px 12px;
+
+      a {
+        grid-column: span 2;
+        margin-block: 6px;
+      }
     }
 
     &__check {

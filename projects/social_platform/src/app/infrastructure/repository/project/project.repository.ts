@@ -120,7 +120,12 @@ export class ProjectRepository implements ProjectRepositoryPort {
       .pipe(map(page => ({ ...page, results: plainToInstance(Project, page.results) })));
   }
 
-  getOne(id: number): Observable<Project> {
+  getOne(id: number, programLinkId?: number): Observable<Project> {
+    if (programLinkId !== undefined) {
+      return this.projectAdapter
+        .fetchOne(id, programLinkId)
+        .pipe(map(dto => plainToInstance(Project, dto)));
+    }
     return this.entityCache.getOrFetch(id, () =>
       this.projectAdapter.fetchOne(id).pipe(map(dto => plainToInstance(Project, dto))),
     );

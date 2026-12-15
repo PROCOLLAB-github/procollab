@@ -1,5 +1,5 @@
 <!-- @format -->
-<main class="launch program-launch-controls">
+<main class="launch">
   @if (loading()) {
     <p role="status">Проверяем настройки программы…</p>
   }
@@ -20,9 +20,10 @@
       [name]="state.program.name"
       [draft]="state.program.draft"
       [active]="'overview'"
+      [status]="'Опубликована'"
     />
     @if (state.program.draft) {
-      <section class="launch__card">
+      <section class="launch__card" data-program-guide="launch-checklist">
         <div class="launch__card-heading">
           <h2 id="program-launch-checklist" tabindex="-1">Подготовка к запуску</h2>
           <p>{{ readyCount() }} из {{ state.checks.length }} готово</p>
@@ -30,25 +31,27 @@
         @for (check of state.checks; track check.code) {
           <div class="launch__check">
             <div>
-              <h3>{{ check.title }}</h3>
+              <h3>{{ check.code === "cases" ? "Настройка сдачи решений" : check.title }}</h3>
               <p [class.launch__ready]="check.ready">{{ check.ready ? "Готово" : check.detail }}</p>
             </div>
             <div class="launch__check-action">
               <a
-                class="ui-button ui-button--secondary"
+                appButton="secondary"
                 [routerLink]="paths.program.management(state.program.id)"
                 [queryParams]="{
-                  tab: check.code === 'cases' ? 'cases' : check.section,
+                  tab: check.code === 'cases' ? 'project-form' : check.section,
                   return: 'launch',
                   focus: check.code === 'cases' ? 'cases' : null,
                 }"
+                [attr.data-program-guide]="'launch-check-' + check.code"
                 [attr.aria-label]="
                   check.ready
-                    ? 'Изменить: ' + check.title
+                    ? 'Изменить: ' +
+                      (check.code === 'cases' ? 'Настройка сдачи решений' : check.title)
                     : check.code === 'registration'
                       ? 'Настроить регистрацию'
                       : check.code === 'cases'
-                        ? 'Добавить кейсы'
+                        ? 'Добавить кейсы программы'
                         : null
                 "
                 >{{
@@ -76,6 +79,7 @@
           appButton="primary"
           [disabled]="!state.canPublish || busy()"
           [appButtonLoading]="busy()"
+          data-program-guide="launch-publish"
           (click)="confirm($event)"
         >
           Опубликовать программу
@@ -103,7 +107,7 @@
         >
         @if (state.links.registration) {
           <label
-            >Ссылка на регистрацию
+            >Анкета регистрации
             <div class="launch__link">
               <input
                 appField
@@ -120,24 +124,11 @@
           <p>{{ warning }}</p>
         }
         <div class="launch__actions">
-          <a
-            class="ui-button ui-button--secondary"
-            [routerLink]="paths.program.management(state.program.id)"
+          <a appButton="secondary" [routerLink]="paths.program.management(state.program.id)"
             >Настройки программы</a
-          ><a
-            class="ui-button ui-button--primary"
-            [routerLink]="paths.program.detail(state.program.id)"
+          ><a appButton="primary" [routerLink]="paths.program.detail(state.program.id)"
             >Открыть программу</a
           >
-        </div>
-      </section>
-      <section class="launch__card">
-        <h2>Публикация</h2>
-        <p>После возврата в черновик программа будет скрыта от участников.</p>
-        <div class="launch__actions">
-          <button appButton="secondary" [disabled]="busy()" (click)="confirm($event)">
-            Вернуть в черновик
-          </button>
         </div>
       </section>
     }
@@ -148,23 +139,21 @@
   [labelledBy]="'program-publish-heading'"
   (openChange)="!$event && closeConfirm()"
 >
-  <section class="launch__dialog program-launch-controls" [attr.aria-busy]="busy()">
+  <section class="launch__dialog" [attr.aria-busy]="busy()">
     <app-dialog-header
-      [title]="
-        state()?.program?.draft ? 'Опубликовать программу?' : 'Вернуть программу в черновик?'
-      "
+      title="Опубликовать программу?"
       titleId="program-publish-heading"
       [closeDisabled]="busy()"
       (closed)="closeConfirm()"
     />
-    @if (state()?.program?.draft) {
-      <p>Программа появится в каталоге. Участники смогут зарегистрироваться по указанной ссылке.</p>
-    } @else {
-      <p>
-        Программа исчезнет из каталога и станет недоступна участникам. Участники, заявки, проекты и
-        оценки сохранятся.
-      </p>
-    }
+    <p>
+      Программа появится в каталоге, и откроется регистрация участников.
+      @if (state()?.program?.programFormat === "case_championship") {
+        Критерии и экспертов можно настроить позже.
+      } @else if (state()?.program?.solutionStorageMode === "solution") {
+        Форму решения и оценивание можно настроить позже.
+      }
+    </p>
     <div class="launch__actions">
       <button appButton="secondary" [disabled]="busy()" (click)="closeConfirm()">Отмена</button
       ><button
@@ -173,7 +162,7 @@
         [appButtonLoading]="busy()"
         (click)="applyPublication()"
       >
-        {{ state()?.program?.draft ? "Опубликовать" : "Вернуть в черновик" }}
+        Опубликовать
       </button>
     </div>
   </section>

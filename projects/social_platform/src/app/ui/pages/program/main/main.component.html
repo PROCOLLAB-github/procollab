@@ -1,29 +1,87 @@
 <!-- @format -->
 
 <div class="programs">
-  @if (programs()) {
-    <div class="programs__list">
-      @for (p of programs(); track p.id) {
-        <a [routerLink]="AppRoutes.program.detail(p.id)">
-          <app-program-card [program]="p"></app-program-card>
-        </a>
-      }
+  <div class="programs__filters">
+    <button
+      appButton="secondary"
+      type="button"
+      class="programs__filter-toggle"
+      aria-controls="program-catalog-filters"
+      [attr.aria-expanded]="filtersOpen()"
+      (click)="filtersOpen.set(!filtersOpen())"
+    >
+      {{ isPparticipating() ? "Фильтры (1)" : "Фильтры" }}
+    </button>
+
+    <div
+      appCard
+      id="program-catalog-filters"
+      class="programs__filter"
+      [class.programs__filter--open]="filtersOpen()"
+    >
+      <p class="text-body-14 programs__filter-title">фильтры</p>
+
+      <label class="programs__filter--block">
+        <app-checkbox
+          labelledBy="program-participation-filter"
+          [checked]="isPparticipating()"
+          (checkedChange)="onTogglePparticipating()"
+        />
+        <span id="program-participation-filter" class="text-body-12 programs__filter--text">
+          участвую
+        </span>
+      </label>
+
+      <app-select
+        class="programs__filter-select"
+        size="big"
+        placeholder="все"
+        [options]="programOptionsFilter"
+        [isDisabled]="true"
+      ></app-select>
     </div>
-  }
+  </div>
 
-  <div class="programs__filter">
-    <p class="text-body-14">фильтры</p>
-
-    <label (click)="onTogglePparticipating()" class="programs__filter--block">
-      <app-checkbox [checked]="isPparticipating()"></app-checkbox>
-      <span class="text-body-12 programs__filter--text">участвую</span>
-    </label>
-
-    <app-select
-      size="big"
-      placeholder="все"
-      [options]="programOptionsFilter"
-      [isDisabled]="true"
-    ></app-select>
+  <div class="programs__content" [attr.aria-busy]="catalog.loading()">
+    @if (catalog.loading()) {
+      <p role="status">Загружаем программы…</p>
+    } @else if (catalog.error()) {
+      <div appAlert="error" role="alert">
+        Не удалось загрузить программы.
+        <button appButton="secondary" type="button" (click)="catalog.reload()">Повторить</button>
+      </div>
+    } @else if (programs().length) {
+      <div class="programs__list">
+        @for (p of programs(); track p.id) {
+          <a [routerLink]="AppRoutes.program.detail(p.id)" [attr.aria-label]="p.name">
+            <app-program-card [program]="p"></app-program-card>
+          </a>
+        }
+      </div>
+    } @else if (catalog.offset()) {
+      <p>На этой странице программ нет.</p>
+    } @else if (catalog.search() || isPparticipating()) {
+      <p>Программы не найдены. Измените поиск или фильтры.</p>
+    } @else {
+      <p>Программ пока нет.</p>
+    }
+    @if (
+      !catalog.loading() &&
+      !catalog.error() &&
+      (catalog.count() > catalog.pageSize || catalog.offset())
+    ) {
+      <app-pagination
+        [previousDisabled]="catalog.offset() === 0"
+        [nextDisabled]="catalog.rangeEnd() >= catalog.count()"
+        (previous)="catalog.page(-1)"
+        (next)="catalog.page(1)"
+      >
+        @if (programs().length) {
+          {{ catalog.offset() + 1 }}–{{ catalog.rangeEnd() }} из {{ catalog.count() }}
+        } @else {
+          0 из {{ catalog.count() }}
+        }
+      </app-pagination>
+    }
   </div>
 </div>

@@ -1,28 +1,31 @@
 /** @format */
 @use "styles/ui-foundation";
+@use "styles/program-management-controls";
 
 :host {
   display: block;
   min-width: 0;
 }
 
-.ui-button {
+.ui-button.ui-button {
   @include ui-foundation.button;
+  @include program-management-controls.compact-action($mobile-padding: 12px);
 }
 
 .ui-field {
   @include ui-foundation.control;
+  @include program-management-controls.field-text;
 
   width: 100%;
 }
 
 .criteria,
 .criteria__dialog {
+  @include program-management-controls.body-copy;
+
   display: grid;
   gap: 20px;
   min-width: 0;
-  font-size: 12px;
-  line-height: 1.5;
   color: var(--black);
 }
 
@@ -30,23 +33,33 @@
   width: 100%;
 }
 
-h2,
-h3,
-h4 {
+.criteria__dialog--compact-header > app-dialog-header,
+.criteria__dialog--preview > app-dialog-header {
+  --ui-dialog-header-margin-bottom: 0;
+}
+
+.criteria__dialog--preview {
+  gap: var(--ui-space-sm);
+}
+
+.criteria__preview-note {
   margin: 0;
-  overflow-wrap: anywhere;
 }
 
-h2,
+// Keep the full evaluation layout and tighten its spacing in the preview alone.
+.criteria__dialog--preview ::ng-deep app-project-rating .rating {
+  gap: 12px;
+}
+
+.criteria__dialog--preview ::ng-deep app-project-rating .rating__criterion {
+  gap: 6px;
+}
+
 h3 {
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 24px;
-}
-
-h4 {
+  margin: 0;
   font-size: 14px;
   font-weight: 400;
+  overflow-wrap: anywhere;
 }
 
 p {
@@ -55,7 +68,10 @@ p {
   overflow-wrap: anywhere;
 }
 
-.criteria__heading,
+.criteria__dialog--compact-header > app-dialog-header + p {
+  margin-top: 0;
+}
+
 .criteria__row,
 .criteria__actions {
   display: flex;
@@ -64,17 +80,10 @@ p {
   justify-content: space-between;
 }
 
-.criteria__heading {
-  align-items: flex-start;
-}
-
-.criteria__heading > div,
-.criteria__heading h2,
 .criteria__row > div {
   min-width: 0;
 }
 
-.criteria__heading button,
 .criteria__row > .criteria__actions {
   flex-shrink: 0;
 }
@@ -83,6 +92,14 @@ p {
   padding: 24px;
   background: var(--light-white);
   border-radius: 15px;
+}
+
+.criteria__card > app-section-header {
+  margin-bottom: 16px;
+}
+
+.criteria__preview-trigger {
+  margin-inline-start: auto;
 }
 
 .criteria__add {
@@ -107,8 +124,7 @@ p {
 }
 
 .criteria__footer {
-  display: grid;
-  gap: 12px;
+  margin-top: 20px;
 }
 
 .criteria__range {
@@ -131,14 +147,6 @@ p {
 
 .criteria__dialog footer p {
   margin: 0 0 20px;
-}
-
-.criteria__notice {
-  margin-top: 16px;
-}
-
-.criteria__empty {
-  padding: 20px 0;
 }
 
 .criteria__note,
@@ -165,24 +173,20 @@ p {
   max-width: calc(100vw - 40px);
 }
 
+@media (max-width: 999px) {
+  .criteria__card {
+    padding: 16px;
+  }
+}
+
 @media (max-width: 650px) {
-  .criteria > .criteria__heading,
   .criteria__row {
     flex-direction: column;
     gap: 12px;
     align-items: flex-start;
   }
 
-  .criteria__card {
-    padding: 16px;
-  }
-
-  .criteria__dialog .criteria__heading {
-    gap: 12px;
-    align-items: flex-start;
-  }
-
-  .criteria__footer .criteria__actions,
+  .criteria__footer,
   .criteria__dialog footer .criteria__actions {
     flex-direction: column;
     align-items: stretch;
@@ -191,4 +195,10 @@ p {
   ::ng-deep .modal .modal__body.criteria-modal {
     padding: 20px;
   }
+}
+
+.ui-alert.ui-alert.ui-alert { @include program-management-controls.status-notice; }
+
+.criteria__card > .criteria__locked.ui-alert.ui-alert.ui-alert {
+  margin-bottom: 16px;
 }

@@ -1,51 +1,51 @@
 /** @format */
-
 import { PROGRAM_DETAIL_ROUTES } from "./detail.routes";
+import { PROGRAM_ROUTES } from "./program.routes";
 
-describe("PROGRAM_DETAIL_ROUTES", () => {
-  it("регистрирует analytics как вложенную вкладку detail программы", () => {
-    const detailRoute = PROGRAM_DETAIL_ROUTES.find(route => route.path === "");
-    const analyticsRoute = detailRoute?.children?.find(route => route.path === "analytics");
+describe("Маршруты организатора программы", () => {
+  const routes = PROGRAM_ROUTES[0].children!;
+  const publicChildren = PROGRAM_DETAIL_ROUTES.find(route => route.path === "")?.children;
 
-    expect(analyticsRoute?.component).toBeDefined();
-  });
+  it.each(["analytics", "participants", "projects", "certificates"])(
+    "открывает %s отдельно от публичной карточки и сохраняет старую ссылку",
+    section => {
+      expect(
+        routes.find(route => route.path === ":programId/management/" + section)?.loadComponent,
+      ).toBeDefined();
+      const old =
+        section === "analytics" ? ":programId/analytics" : ":programId/analytics/" + section;
+      expect(routes.find(route => route.path === old)?.redirectTo).toBeDefined();
+      expect(publicChildren?.some(route => route.path?.startsWith("analytics"))).toBe(false);
+    },
+  );
 
-  it("регистрирует список участников отдельно от публичной вкладки members", () => {
-    const detailRoute = PROGRAM_DETAIL_ROUTES.find(route => route.path === "");
-    const participantsRoute = detailRoute?.children?.find(
-      route => route.path === "analytics/participants",
-    );
-
-    expect(participantsRoute?.loadComponent).toBeDefined();
-    expect(detailRoute?.children?.find(route => route.path === "members")?.component).toBeDefined();
-  });
-
-  it("регистрирует список проектов организатора отдельно от вкладки projects", () => {
-    const children = PROGRAM_DETAIL_ROUTES.find(route => route.path === "")?.children;
-
+  it("различает режимы оценивания и сохраняет их проверки при выходе", () => {
+    for (const [section, path] of [
+      ["criteria", "settings"],
+      ["experts", "experts"],
+      ["allocation", "projects"],
+      ["results", "results"],
+    ]) {
+      const match = routes.find(route => route.data?.["evaluationSection"] === section);
+      expect(match?.path).toBe(":programId/management/" + path);
+      expect(match?.canDeactivate).toHaveLength(1);
+      expect(!!match?.canMatch).toBe(section === "criteria" || section === "allocation");
+    }
     expect(
-      children?.find(route => route.path === "analytics/projects")?.loadComponent,
-    ).toBeDefined();
-    expect(children?.find(route => route.path === "projects")?.component).toBeDefined();
+      routes.find(route => route.path === ":programId/analytics/evaluation")?.redirectTo,
+    ).toBeTypeOf("function");
+    expect(
+      routes.find(route => route.path === ":programId/management/certificates")?.canDeactivate,
+    ).toHaveLength(1);
   });
 
-  it("регистрирует сертификаты в аналитике с проверкой выхода", () => {
-    const certificatesRoute = PROGRAM_DETAIL_ROUTES.find(
-      route => route.path === "",
-    )?.children?.find(route => route.path === "analytics/certificates");
-    expect(certificatesRoute?.loadComponent).toBeDefined();
-    expect(certificatesRoute?.canDeactivate).toHaveLength(1);
-  });
-
-  it("перенаправляет legacy register URL на detail программы", () => {
-    const registerRoute = PROGRAM_DETAIL_ROUTES.find(route => route.path === "register");
-
-    expect(registerRoute).toMatchObject({
+  it("сохраняет публичные списки и старый публичный маршрут регистрации", () => {
+    expect(publicChildren?.find(route => route.path === "members")?.component).toBeDefined();
+    expect(publicChildren?.find(route => route.path === "projects")?.loadComponent).toBeDefined();
+    expect(PROGRAM_DETAIL_ROUTES.find(route => route.path === "register")).toMatchObject({
       path: "register",
       pathMatch: "full",
       redirectTo: "",
     });
-    expect(registerRoute?.component).toBeUndefined();
-    expect(registerRoute?.resolve).toBeUndefined();
   });
 });

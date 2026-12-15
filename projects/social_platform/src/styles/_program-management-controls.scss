@@ -1,5 +1,97 @@
 /** @format */
 
+// Production Mont type roles for the newer program and evaluation screens.
+@mixin body-copy {
+  font-size: var(--program-type-body-size);
+  line-height: var(--program-type-body-line);
+}
+
+@mixin page-title {
+  font-size: var(--program-type-page-size);
+  font-weight: 400;
+  line-height: var(--program-type-page-line);
+}
+
+@mixin card-title {
+  font-size: var(--program-type-card-size);
+  font-weight: 600;
+  line-height: var(--program-type-card-line);
+}
+
+@mixin field-text {
+  font-size: var(--program-type-field-size);
+}
+
+@mixin export-trigger {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  color: var(--accent);
+  background: transparent;
+  border: 1px solid var(--medium-grey-for-outline);
+  border-radius: 8px;
+
+  &:disabled {
+    opacity: 0.35;
+  }
+
+  &:hover:not(:disabled) {
+    background: var(--accent-light);
+    border-color: var(--medium-grey-for-outline);
+  }
+
+  @media (max-width: 999px) {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+  }
+}
+
+@mixin section-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+  overflow-wrap: anywhere;
+}
+
+@mixin section-tabs {
+  display: flex;
+  min-width: 0;
+  border-bottom: 1px solid var(--medium-grey-for-outline);
+
+  button {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    padding: 8px;
+    font: inherit;
+    color: var(--black);
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid transparent;
+
+    &[aria-current] {
+      color: var(--accent-text);
+      border-bottom-color: var(--accent);
+    }
+    &:hover { color: var(--accent-text); }
+
+    &:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -3px;
+    }
+  }
+}
+
 @mixin status-notice {
   box-sizing: border-box;
   padding: 12px 16px;
@@ -23,7 +115,7 @@
 @mixin status-badge {
   display: inline-block;
   padding: 3px 8px;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 16px;
   color: var(--black);
   background: color-mix(in srgb, var(--gold) 28%, var(--light-white));
@@ -33,7 +125,7 @@
 }
 
 // Opt-in sizing for program management; fields and unrelated product buttons keep their sizing.
-@mixin compact-action {
+@mixin compact-action($mobile-padding: 16px) {
   position: relative;
   box-sizing: border-box;
   min-height: 32px;
@@ -49,16 +141,12 @@
   }
 
   @media (max-width: 999px) {
-    padding-inline: 16px;
+    min-height: 44px;
+    padding-inline: $mobile-padding;
 
-    &::after {
-      position: absolute;
-      inset: -6px 0;
-      content: "";
-    }
-
-    &.ui-button--icon::after {
-      inset: -6px;
+    &.ui-button--icon {
+      width: 44px;
+      min-width: 44px;
     }
   }
 }

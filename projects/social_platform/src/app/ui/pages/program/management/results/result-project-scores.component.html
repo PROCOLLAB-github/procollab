@@ -1,7 +1,13 @@
 <!-- @format -->
 <div class="results__detail-heading">
-  <strong>Оценки экспертов</strong
-  ><a [routerLink]="paths.projects.detail(project().projectId)">Открыть проект</a>
+  <strong>Оценки экспертов</strong>
+  @if (project().projectId; as projectId) {
+    <a [routerLink]="paths.projects.detail(projectId)">Открыть проект</a>
+  } @else if (solutionProgramId(); as programId) {
+    @if (project().solutionId; as solutionId) {
+      <a [routerLink]="paths.program.solution(programId, solutionId)">Открыть заявку</a>
+    }
+  }
 </div>
 @if (!project().experts.length) {
   <p class="results__muted">Оценок пока нет.</p>
@@ -13,9 +19,11 @@
           <th>Критерий</th>
           @for (expert of project().experts; track expert.userId) {
             <th>
-              <app-avatar [url]="href(expert.avatar) ?? undefined" [size]="32" /><a
-                [routerLink]="paths.profile.detail(expert.userId)"
-                >{{ expert.name }}</a
+              <app-avatar
+                [url]="href(expert.avatar) ?? undefined"
+                [size]="32"
+                [fallbackLabel]="initials(expert)"
+              /><a [routerLink]="paths.profile.detail(expert.userId)">{{ expert.name }}</a
               ><small class="results__badge" [class.results__badge--ready]="expert.complete">{{
                 expert.complete ? "Оценено" : "Ожидается оценка"
               }}</small>
@@ -71,7 +79,11 @@
   <div class="results__expert-list">
     @for (expert of project().experts; track expert.userId) {
       <article class="results__expert" [class.results__expert--unscored]="!hasNumeric()">
-        <app-avatar [url]="href(expert.avatar) ?? undefined" [size]="32" /><span
+        <app-avatar
+          [url]="href(expert.avatar) ?? undefined"
+          [size]="32"
+          [fallbackLabel]="initials(expert)"
+        /><span
           ><a [routerLink]="paths.profile.detail(expert.userId)">{{ expert.name }}</a
           ><small>{{ expert.complete ? "Оценено" : "Ожидается оценка" }}</small></span
         >

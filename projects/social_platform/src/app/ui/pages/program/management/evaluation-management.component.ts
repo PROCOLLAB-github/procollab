@@ -1,25 +1,46 @@
 /** @format */
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from "@angular/core";
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  signal,
+  viewChild,
+} from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
-import { ActivatedRoute, RouterLink } from "@angular/router";
+import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { map } from "rxjs";
 import { AppRoutes } from "@api/paths/app-routes";
+import { programManagementStatus } from "@utils/program-deadlines";
 import { ProgramDetailMainUIInfoService } from "@api/program/facades/detail/ui/program-detail-main-ui-info.service";
-import { ButtonDirective, StateComponent } from "@uilib";
+import { ButtonDirective, DialogHeaderComponent, StateComponent } from "@uilib";
+import { ModalComponent } from "@ui/primitives/modal/modal.component";
 import { ManagementCriteriaComponent } from "./criteria/criteria.component";
 import { ManagementResultsComponent } from "./results/results.component";
+import { SolutionExpertsComponent } from "./experts/solution-experts.component";
 import { ManagementExpertsComponent } from "./experts/experts.component";
+import { ProgramManagementHeaderComponent } from "./management-header.component";
 
-type EvaluationSection = "criteria" | "experts" | "results";
+const SECTIONS = [
+  { key: "criteria", path: "settings", query: { tab: "criteria" }, label: "Критерии" },
+  { key: "experts", path: "experts", query: null, label: "Эксперты" },
+  { key: "allocation", path: "projects", query: { tab: "allocation" }, label: "Распределение" },
+  { key: "results", path: "results", query: null, label: "Результаты" },
+] as const;
 
 @Component({
   selector: "app-evaluation-management",
   imports: [
     RouterLink,
     ButtonDirective,
+    DialogHeaderComponent,
     StateComponent,
+    ModalComponent,
+    ProgramManagementHeaderComponent,
     ManagementCriteriaComponent,
     ManagementExpertsComponent,
+    SolutionExpertsComponent,
     ManagementResultsComponent,
   ],
   templateUrl: "./evaluation-management.component.html",
@@ -28,42 +49,83 @@ type EvaluationSection = "criteria" | "experts" | "results";
 })
 export class EvaluationManagementComponent {
   private readonly route = inject(ActivatedRoute);
-  private readonly program = inject(ProgramDetailMainUIInfoService).program;
+  private readonly router = inject(Router);
+  private readonly currentProgram = inject(ProgramDetailMainUIInfoService).program;
   private readonly routeProgramId = toSignal(
-    this.route.parent!.paramMap.pipe(map(params => Number(params.get("programId")))),
+    this.route.paramMap.pipe(map(params => Number(params.get("programId")))),
   );
-  protected readonly programId = computed(() => {
-    const program = this.program();
-    return program && program.id === this.routeProgramId() && program.isUserManager
-      ? program.id
-      : null;
+  private readonly criteria = viewChild(ManagementCriteriaComponent);
+  private readonly routeSection = toSignal(
+    this.route.data.pipe(map(data => data["evaluationSection"])),
+  );
+  private readonly queryParams = toSignal(this.route.queryParamMap, { requireSync: true });
+  protected readonly allocationExpertId = computed(() => this.selectionId("expert"));
+  protected readonly allocationProjectLinkId = computed(() => this.selectionId("project"));
+
+  private selectionId(param: string): number | null {
+    const id = Number(this.queryParams().get(param));
+    return Number.isSafeInteger(id) && id > 0 ? id : null;
+  }
+  protected readonly paths = AppRoutes;
+  private discardPending: Promise<boolean> | null = null;
+  private finishDiscard?: (allow: boolean) => void;
+
+  protected readonly program = computed(() => {
+    const program = this.currentProgram();
+    return program?.isUserManager && program.id === this.routeProgramId() ? program : null;
   });
   protected readonly accessError = computed(() => {
-    const program = this.program();
+    const program = this.currentProgram();
     return (
       !!program && (!program.id || (program.id === this.routeProgramId() && !program.isUserManager))
     );
   });
-  protected readonly analyticsPath = AppRoutes.program.analytics;
-  protected readonly section = signal<EvaluationSection>("criteria");
-  protected readonly sections: { key: EvaluationSection; label: string }[] = [
-    { key: "criteria", label: "Критерии" },
-    { key: "experts", label: "Эксперты и назначения" },
-    { key: "results", label: "Результаты" },
-  ];
-  protected readonly criteriaState = signal({ dirty: false, busy: false });
+  protected readonly programStatus = computed(() => {
+    const program = this.program();
+    return !program || program.draft
+      ? ""
+      : programManagementStatus(program.datetimeRegistrationEnds, program.datetimeFinished);
+  });
+  protected readonly sections = SECTIONS;
+  protected readonly section = computed(
+    () => SECTIONS.find(section => section.key === this.routeSection())?.key ?? "criteria",
+  );
   protected readonly expertsBusy = signal(false);
-  protected readonly confirmDiscard = async () =>
-    window.confirm("Отменить несохранённые изменения критериев?");
+  protected readonly solutionExpertStatus = signal({ dirty: false, busy: false });
+  protected readonly discardOpen = signal(false);
 
-  async canLeave(): Promise<boolean> {
-    if (this.expertsBusy() || this.criteriaState().busy) return false;
-    return !this.criteriaState().dirty || this.confirmDiscard();
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.resolveDiscard(false));
   }
 
-  protected async select(section: EvaluationSection): Promise<void> {
-    if (section === this.section() || !(await this.canLeave())) return;
-    this.criteriaState.set({ dirty: false, busy: false });
-    this.section.set(section);
+  protected readonly confirmDiscard = (): Promise<boolean> => {
+    if (this.discardPending) return this.discardPending;
+    this.discardOpen.set(true);
+    this.discardPending = new Promise(resolve => (this.finishDiscard = resolve));
+    return this.discardPending;
+  };
+
+  protected openSolutionExperts(programId: number): void {
+    void this.router.navigateByUrl(AppRoutes.program.management(programId, "experts"));
+  }
+
+  protected resolveDiscard(allow: boolean): void {
+    this.discardOpen.set(false);
+    this.finishDiscard?.(allow);
+    this.finishDiscard = undefined;
+    this.discardPending = null;
+  }
+
+  canLeave(): boolean | Promise<boolean> {
+    const criteria = this.criteria();
+    const solutionExperts =
+      this.program()?.solutionStorageMode === "solution" &&
+      (this.section() === "experts" || this.section() === "allocation")
+        ? this.solutionExpertStatus()
+        : null;
+    if (this.expertsBusy() || solutionExperts?.busy || criteria?.loading() || criteria?.saving()) {
+      return false;
+    }
+    return (!criteria?.dirty() && !solutionExperts?.dirty) || this.confirmDiscard();
   }
 }

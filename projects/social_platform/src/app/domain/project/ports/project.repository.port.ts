@@ -12,7 +12,7 @@ export abstract class ProjectRepositoryPort {
   abstract readonly countState$: BehaviorSubject<ProjectCountLoadState>;
 
   abstract getAll(params?: HttpParams): Observable<ApiPagination<Project>>;
-  abstract getOne(id: number): Observable<Project>;
+  abstract getOne(id: number, programLinkId?: number): Observable<Project>;
   abstract getMy(params?: HttpParams): Observable<ApiPagination<Project>>;
   abstract postOne(): Observable<Project>;
   abstract update(id: number, data: Partial<Project>): Observable<Project>;

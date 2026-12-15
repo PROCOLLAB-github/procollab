@@ -123,7 +123,7 @@
       <label class="canvas__family">
         <span>Шрифт</span>
         <select
-          class="ui-field"
+          appField
           [ngModel]="font(selected()).key"
           [disabled]="selected() === 'signature' || preview() || disabled() || fontLoadError()"
           (ngModelChange)="familyChanged($event)"

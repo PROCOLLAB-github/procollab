@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  Injector,
   computed,
   effect,
   inject,
@@ -10,22 +11,36 @@ import {
   signal,
   untracked,
 } from "@angular/core";
-import { NgTemplateOutlet } from "@angular/common";
 import { CdkMenuModule } from "@angular/cdk/menu";
 import { ConnectedPosition } from "@angular/cdk/overlay";
 import { PluralizePipe } from "@corelib";
 import { FormBuilder, ReactiveFormsModule } from "@angular/forms";
 import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
-import { Subject, finalize, switchMap, catchError, of, tap, takeUntil } from "rxjs";
+import {
+  Observable,
+  Subject,
+  finalize,
+  switchMap,
+  catchError,
+  map,
+  of,
+  tap,
+  takeUntil,
+} from "rxjs";
 import { saveAs } from "file-saver";
 import {
   AlertDirective,
+  DialogHeaderComponent,
+  SectionHeaderComponent,
+  StateComponent,
   ButtonDirective,
   ChoiceDirective,
   FieldDirective,
   IconComponent,
 } from "@uilib";
 import { EvaluationUseCase } from "@api/program/use-cases/evaluation.use-case";
+import { GetSolutionResultsUseCase } from "@api/solution/use-cases/solution-evaluation.use-cases";
+import { ExportSolutionResultsUseCase } from "@api/solution/use-cases/solution-results-export.use-case";
 import { ProgramResults, ResultProject, ResultsQuery } from "@domain/program/program-results.model";
 import { ModalComponent } from "@ui/primitives/modal/modal.component";
 import { ResultProjectScoresComponent } from "./result-project-scores.component";
@@ -36,12 +51,17 @@ import { TransientNoticeComponent } from "@ui/primitives/transient-notice/transi
   selector: "app-management-results",
   imports: [
     TransientNoticeComponent,
+    DialogHeaderComponent,
+    SectionHeaderComponent,
+    StateComponent,
     CdkMenuModule,
     IconComponent,
     PluralizePipe,
     ReactiveFormsModule,
-    NgTemplateOutlet,
     AlertDirective,
+    DialogHeaderComponent,
+    SectionHeaderComponent,
+    StateComponent,
     ButtonDirective,
     ChoiceDirective,
     FieldDirective,
@@ -54,6 +74,9 @@ import { TransientNoticeComponent } from "@ui/primitives/transient-notice/transi
 })
 export class ManagementResultsComponent {
   readonly programId = input.required<number>();
+  readonly solutionMode = input(false);
+  readonly submissionApplicable = input(true);
+  private readonly injector = inject(Injector);
   private readonly api = inject(EvaluationUseCase);
   private readonly destroyRef = inject(DestroyRef);
   private readonly fb = inject(FormBuilder).nonNullable;
@@ -96,9 +119,6 @@ export class ManagementResultsComponent {
     value == null
       ? "—"
       : value.toLocaleString("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  readonly numericCriteria = computed(
-    () => this.snapshot()?.criteria.filter(c => c.type === "int" || c.type === "float") ?? [],
-  );
   readonly matchingGroups = computed(() => {
     const key = this.caseValue(),
       query = this.searchValue().trim().toLocaleLowerCase("ru");
@@ -197,7 +217,28 @@ export class ManagementResultsComponent {
         switchMap(id => {
           this.loading.set(true);
           this.error.set(false);
-          return this.api.results(id).pipe(
+          const request: Observable<ProgramResults> = this.solutionMode()
+            ? this.injector
+                .get(GetSolutionResultsUseCase)
+                .execute(id)
+                .pipe(
+                  map(result => {
+                    if (!result.ok) throw result.error;
+                    const data = result.value;
+                    return {
+                      ...data,
+                      groups: data.groups.map(group => ({
+                        caseName: group.caseName,
+                        projects: group.solutions.map(solution => ({
+                          ...solution,
+                          id: solution.solutionId,
+                        })),
+                      })),
+                    } satisfies ProgramResults;
+                  }),
+                )
+            : this.api.results(id);
+          return request.pipe(
             tap(data => {
               this.snapshot.set(data);
               this.page.set(this.currentPage());
@@ -214,6 +255,7 @@ export class ManagementResultsComponent {
       .subscribe();
     effect(() => {
       const id = this.programId();
+      this.solutionMode();
       untracked(() => {
         this.snapshot.set(null);
         this.expanded.set(new Set());
@@ -286,8 +328,18 @@ export class ManagementResultsComponent {
     this.exporting.set(true);
     this.exportError.set(false);
     this.exportSuccess.set(false);
-    this.api
-      .exportResults(this.programId(), query)
+    const request: Observable<Blob> = this.solutionMode()
+      ? this.injector
+          .get(ExportSolutionResultsUseCase)
+          .execute(this.programId(), query)
+          .pipe(
+            map(result => {
+              if (!result.ok) throw result.error;
+              return result.value;
+            }),
+          )
+      : this.api.exportResults(this.programId(), query);
+    request
       .pipe(
         takeUntil(this.requests),
         takeUntilDestroyed(this.destroyRef),

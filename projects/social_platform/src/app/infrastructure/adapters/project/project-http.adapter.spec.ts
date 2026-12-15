@@ -38,6 +38,14 @@ describe("ProjectHttpAdapter", () => {
     expect(api.get).toHaveBeenCalledExactlyOnceWith("/projects/42/");
   });
 
+  it("передаёт идентификатор конкретной связи программы при запросе карточки", () => {
+    setup();
+    api.get.mockReturnValue(of({} as ProjectDto));
+    adapter.fetchOne(42, 700).subscribe();
+    expect(api.get.mock.calls[0][0]).toBe("/projects/42/");
+    expect(api.get.mock.calls[0][1].get("program_link_id")).toBe("700");
+  });
+
   it("fetchCount идет в GET /projects/count/", () => {
     setup();
     api.get.mockReturnValue(of({} as ProjectCountDto));

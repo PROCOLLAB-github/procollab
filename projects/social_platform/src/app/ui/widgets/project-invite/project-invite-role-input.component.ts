@@ -32,6 +32,7 @@ let nextRoleId = 0;
 export class ProjectInviteRoleInputComponent implements OnInit {
   protected readonly releaseDesktop = injectReleaseLayout(ReleaseDesktopLayoutService).desktop;
 
+  readonly label = input("Роль в проекте");
   readonly control = input.required<FormControl<string>>();
   readonly readonly = input(false);
   readonly id = "invite-role-" + ++nextRoleId;

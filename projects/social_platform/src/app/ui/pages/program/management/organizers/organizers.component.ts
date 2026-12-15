@@ -22,6 +22,7 @@ import {
   ButtonDirective,
   DialogHeaderComponent,
   FieldDirective,
+  SectionHeaderComponent,
   StateComponent,
 } from "@uilib";
 import { ProgramOrganizersUseCase } from "@api/program/use-cases/program-organizers.use-case";
@@ -49,6 +50,7 @@ import { presentationHref } from "@utils/program-case-analytics";
     ButtonDirective,
     DialogHeaderComponent,
     FieldDirective,
+    SectionHeaderComponent,
     StateComponent,
     ModalComponent,
     RowActionsComponent,

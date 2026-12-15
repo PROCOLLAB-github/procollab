@@ -7,12 +7,24 @@
     [style.width]="size() + 'px'"
     [style.height]="size() + 'px'"
   >
-    <img
-      [src]="url() || placeholderUrl"
-      [style.width]="size() + 'px'"
-      [style.height]="size() + 'px'"
-      alt="avatar"
-    />
+    @if (showInitials()) {
+      <span
+        class="avatar__initials"
+        [style.width.px]="size()"
+        [style.height.px]="size()"
+        [style.font-size.px]="size() * 0.32"
+        aria-hidden="true"
+        >{{ fallbackLabel() }}</span
+      >
+    } @else {
+      <img
+        [src]="url() || placeholderUrl"
+        [style.width]="size() + 'px'"
+        [style.height]="size() + 'px'"
+        (error)="showFallback()"
+        alt="avatar"
+      />
+    }
     @if (isOnline()) {
       <div
         [style.width]="onlineBadgeSize() + 'px'"
@@ -41,13 +53,25 @@
         ></div>
       }
 
-      <img
-        [src]="url() || placeholderUrl"
-        [style.width]="size() + 'px'"
-        [style.height]="size() + 'px'"
-        [style.border-color]="'var(--' + borderColor() + ')'"
-        alt="avatar"
-      />
+      @if (showInitials()) {
+        <span
+          class="avatar__initials"
+          [style.width.px]="size()"
+          [style.height.px]="size()"
+          [style.font-size.px]="size() * 0.32"
+          aria-hidden="true"
+          >{{ fallbackLabel() }}</span
+        >
+      } @else {
+        <img
+          [src]="url() || placeholderUrl"
+          [style.width]="size() + 'px'"
+          [style.height]="size() + 'px'"
+          [style.border-color]="'var(--' + borderColor() + ')'"
+          (error)="showFallback()"
+          alt="avatar"
+        />
+      }
 
       @if (isOnline()) {
         <div

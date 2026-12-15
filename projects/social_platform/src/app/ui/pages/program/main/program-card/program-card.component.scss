@@ -1,136 +1,222 @@
 /** @format */
-@use "styles/responsive";
 @use "styles/ui-foundation";
+@use "styles/program-management-controls";
 
-.card {
-  position: relative;
+:host {
+  display: block;
+  min-width: 0;
+  height: 100%;
+}
+
+.program-card {
+  box-sizing: border-box;
   display: flex;
-  gap: 20px;
-  align-items: center;
-  max-width: 333px;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  height: 100%;
+  min-height: 176px;
+  padding: 15px var(--ui-card-padding);
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-card);
 
-  &__photo {
-    position: relative;
-    z-index: 10;
-    flex-shrink: 0;
-    width: 123px;
-    height: 123px;
-    padding: 12px;
-    background: var(--white);
-    border: 0.5px solid var(--dark-grey);
-    border-radius: 50%;
+  &__link {
+    color: inherit;
+    text-decoration: none;
   }
 
-  &__info {
-    position: relative;
-    z-index: 1;
-    min-width: 0;
-    padding: 22px;
-    margin-left: -18%;
-    overflow: hidden;
-    border: 0.5px solid var(--dark-grey);
-    border-radius: var(--rounded-lg);
+  &__link:focus-visible {
+    outline: 2px solid var(--accent-dark);
+    outline-offset: 3px;
   }
 
-  &__name {
-    overflow: hidden;
-    color: var(--black);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  &__dates {
+  &__footer {
     display: flex;
-    gap: 2px;
-    white-space: nowrap;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: auto;
   }
 
-  &__description {
-    color: var(--dark-grey);
+  &__actions {
+    max-width: 100%;
+    margin-inline-start: auto;
   }
 
-  &__registration {
-    padding: 2px 2px 2px 25px;
-    margin-top: 2px;
-    margin-bottom: 6px;
-    overflow: hidden;
-    color: var(--ui-on-accent);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    border-radius: var(--rounded-lg);
+  .ui-button.ui-button {
+    @include ui-foundation.button;
+    @include program-management-controls.compact-action;
 
-    &--actual {
-      background-color: var(--accent);
-    }
+    min-width: min(116px, 100%);
+    max-width: 100%;
+    min-height: 30px;
+    padding: 4px 12px;
+    text-align: center;
+    white-space: normal;
+  }
 
-    &--ended {
-      background-color: var(--red) !important;
-    }
-
-    &--participating {
-      background-color: var(--green);
-    }
+  &__more {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 112px;
+    min-height: 30px;
+    padding: 4px 12px;
+    font-size: 12px;
+    color: var(--accent-text);
+    border: 1px solid var(--accent);
+    border-radius: var(--ui-radius-control);
   }
 }
 
-// Адаптив из dev применяется только ниже desktop breakpoint.
-@media screen and (max-width: 999px) {
-  .card {
-    @include ui-foundation.card;
+.card {
+  min-width: 0;
 
-    display: grid;
-    grid-template-columns: 64px minmax(0, 1fr);
-    gap: 12px;
-    align-items: start;
-    width: 100%;
-    max-width: none;
+  &__statuses {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    align-items: center;
+    min-width: 0;
+    min-height: 22px;
+  }
 
-    &__photo {
-      width: 64px;
-      height: 64px;
-      padding: 0;
-      border: 0;
+  &__registration,
+  &__publication {
+    padding: 4px 9px;
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 14px;
+    overflow-wrap: anywhere;
+    border-radius: 12px;
+  }
+
+  &__publication {
+    color: var(--accent-text);
+    background: var(--accent-light);
+  }
+
+  &__registration--draft,
+  &__registration--not-set,
+  &__registration--ended {
+    color: var(--dark-grey);
+    background: var(--medium-grey-for-outline);
+  }
+
+  &__registration--actual,
+  &__registration--participating {
+    color: var(--green-dark);
+    background: var(--green-light);
+  }
+
+  &__identity {
+    display: flex;
+    gap: 11px;
+    align-items: center;
+    min-width: 0;
+    min-height: 72px;
+  }
+
+  &__photo {
+    flex: 0 0 72px;
+  }
+
+  &__photo--image {
+    display: block;
+    height: 72px;
+    overflow: hidden;
+    border-radius: 50%;
+
+    img {
+      display: block;
+      width: 100%;
+      height: 100%;
     }
+  }
 
-    &__info {
-      display: grid;
-      gap: 8px;
-      padding: 0;
-      margin-left: 0;
-      overflow: visible;
-      border: 0;
-      border-radius: 0;
-    }
+  &__photo--placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 72px;
+    color: var(--accent-text);
+    background: var(--accent-light);
+    border-radius: 50%;
+  }
 
-    &__name {
-      /* stylelint-disable-next-line value-no-vendor-prefix */
-      display: -webkit-box;
-      font-size: var(--ui-font-body);
-      font-weight: 600;
-      line-height: 20px;
-      overflow-wrap: anywhere;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 3;
-      white-space: normal;
-    }
+  &__name,
+  &__description {
+    /* stylelint-disable-next-line value-no-vendor-prefix */
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
 
-    &__dates {
-      display: grid;
-      gap: 4px;
-      white-space: normal;
-    }
+  &__name {
+    @include program-management-controls.card-title;
 
-    &__description {
-      font-size: var(--ui-font-small);
-      line-height: 18px;
-    }
+    min-width: 0;
+    margin: 0;
+    font-size: max(13px, var(--program-type-card-size));
+    line-height: 17px;
+    color: var(--ui-text);
+    overflow-wrap: anywhere;
+  }
 
-    &__registration {
-      justify-self: start;
-      max-width: 100%;
-      padding: 4px 8px;
-      overflow-wrap: anywhere;
-      white-space: normal;
-    }
+  &__description,
+  &__dates {
+    margin: 0;
+    color: var(--ui-text-muted);
+    overflow-wrap: anywhere;
+  }
+
+  &__description {
+    font-size: 11.5px;
+    line-height: 16px;
+  }
+
+  &__dates {
+    flex: 1 1 120px;
+    min-width: 0;
+    font-size: 11px;
+    line-height: 15px;
+  }
+
+  &__copy {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 999px) {
+  .program-card .ui-button.ui-button,
+  .program-card__more {
+    min-height: 44px;
+  }
+
+  .card__registration,
+  .card__publication {
+    font-size: 12px;
+    line-height: 16px;
+  }
+
+  .card__name {
+    line-height: var(--program-type-card-line);
+  }
+
+  .card__description {
+    font-size: 12px;
+    line-height: 18px;
+  }
+
+  .card__dates {
+    font-size: 12px;
+    line-height: 16px;
   }
 }

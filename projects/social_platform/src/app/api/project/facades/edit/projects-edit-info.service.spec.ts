@@ -184,6 +184,62 @@ describe("ProjectsEditInfoService canonical relation integration", () => {
     additional = TestBed.inject(ProjectAdditionalService);
   });
 
+  it("keeps hidden project sections out of writes and preserves their saved form values", () => {
+    const sections = { partners: false, achievements: false, vacancies: false, programData: false };
+    repo.getProgramLinkFields.mockReturnValue(of(programLinkFields({ fields: [], sections })));
+    service.projectForm.addControl("achievements", service.achievements);
+    service.achievements.push(new FormControl("", Validators.required));
+    service.loadProgramTagsAndProject();
+
+    expect(service.isStepVisible("contacts")).toBe(false);
+    expect(service.isStepVisible("achievements")).toBe(false);
+    expect(service.isStepVisible("vacancies")).toBe(false);
+    expect(service.isStepVisible("additional")).toBe(false);
+    service.saveProjectAsDraft();
+
+    expect(update.execute).toHaveBeenCalledExactlyOnceWith({
+      id: 55,
+      data: { name: "Project", draft: true },
+    });
+    expect(service.achievements.getRawValue()).toEqual([""]);
+  });
+
+  it("keeps the active case accessible on the main step when the program data tab is hidden", () => {
+    const snapshot = programLinkFields();
+    repo.getProgramLinkFields.mockReturnValue(
+      of(
+        programLinkFields({
+          fields: [snapshot.fields[0]],
+          sections: { partners: true, achievements: true, vacancies: true, programData: false },
+        }),
+      ),
+    );
+    service.loadProgramTagsAndProject();
+    expect(service.isStepVisible("additional")).toBe(false);
+    expect(service.programFieldsInMain()).toBe(true);
+    expect(service.additionalForm.get("case")?.hasError("required")).toBe(true);
+    service.saveProjectAsPublished();
+    expect(step.setStepFromRoute).toHaveBeenLastCalledWith("main");
+  });
+
+  it("does not save any program answers from a shared project's generic editor", () => {
+    const shared = project();
+    shared.partnerProgram!.programLinkCount = 2;
+    query.next({});
+    data.next({ data: [shared, [], [], [], []] });
+    service.loadProgramTagsAndProject();
+
+    expect(service.isStepVisible("additional")).toBe(false);
+    expect(service.isStepVisible("achievements")).toBe(true);
+    service.saveProjectAsDraft();
+    expect(repo.getProgramLinkFields).not.toHaveBeenCalled();
+    expect(repo.updateProgramLinkFields).not.toHaveBeenCalled();
+    expect(update.execute).toHaveBeenCalledExactlyOnceWith({
+      id: 55,
+      data: { name: "Project", draft: true },
+    });
+  });
+
   it("initializes from GET A, not embedded B, and fromProgram reload never chooses a case", () => {
     service.loadProgramTagsAndProject();
     expect(repo.getProgramLinkFields).toHaveBeenCalledExactlyOnceWith(700);

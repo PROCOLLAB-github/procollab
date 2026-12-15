@@ -44,6 +44,7 @@
 
                   @if (profile() !== undefined) {
                     <app-profile-control-panel
+                      #notificationPanel
                       [notifications]="notifications()"
                       [unreadCount]="notificationUnreadCount()"
                       [loading]="notificationsLoading()"
@@ -59,7 +60,14 @@
                       (retry)="onRetryNotifications()"
                       (openChange)="onNotificationsOpenChange($event)"
                       (logout)="onLogout()"
-                    ></app-profile-control-panel>
+                    >
+                      @if (notificationPanel.showNotifications) {
+                        <app-solution-invitation-inbox
+                          programInvitations
+                          (handled)="notificationPanel.onClickOutside()"
+                        />
+                      }
+                    </app-profile-control-panel>
                   }
                 </div>
                 <router-outlet></router-outlet>
@@ -154,6 +162,7 @@
 
                   @if (profile() !== undefined) {
                     <app-profile-control-panel
+                      #notificationPanel
                       [notifications]="notifications()"
                       [unreadCount]="notificationUnreadCount()"
                       [loading]="notificationsLoading()"
@@ -169,7 +178,14 @@
                       (retry)="onRetryNotifications()"
                       (openChange)="onNotificationsOpenChange($event)"
                       (logout)="onLogout()"
-                    ></app-profile-control-panel>
+                    >
+                      @if (notificationPanel.showNotifications) {
+                        <app-solution-invitation-inbox
+                          programInvitations
+                          (handled)="notificationPanel.onClickOutside()"
+                        />
+                      }
+                    </app-profile-control-panel>
                   }
                 </div>
                 <router-outlet></router-outlet>

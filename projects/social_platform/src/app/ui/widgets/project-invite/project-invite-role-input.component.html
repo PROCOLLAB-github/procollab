@@ -2,7 +2,7 @@
 <!-- Desktop сохраняет production-разметку; адаптив ниже 1000px. -->
 @if (releaseDesktop()) {
   <div class="invite-role">
-    <label [for]="id">Роль в проекте</label>
+    <label [for]="id">{{ label() }}</label>
     <input
       [id]="id"
       [formControl]="control()"
@@ -56,7 +56,7 @@
   </div>
 } @else {
   <div class="invite-role">
-    <label [for]="id">Роль в проекте</label>
+    <label [for]="id">{{ label() }}</label>
     <input
       appField
       [id]="id"

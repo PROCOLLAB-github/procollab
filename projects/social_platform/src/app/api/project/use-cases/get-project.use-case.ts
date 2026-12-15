@@ -11,8 +11,15 @@ import { fail, ok, Result } from "@domain/shared/result.type";
 export class GetProjectUseCase {
   private readonly projectRepositoryPort = inject(ProjectRepositoryPort);
 
-  execute(id: number): Observable<Result<Project, { kind: "get_project_error"; cause?: unknown }>> {
-    return this.projectRepositoryPort.getOne(id).pipe(
+  execute(
+    id: number,
+    programLinkId?: number,
+  ): Observable<Result<Project, { kind: "get_project_error"; cause?: unknown }>> {
+    const project =
+      programLinkId === undefined
+        ? this.projectRepositoryPort.getOne(id)
+        : this.projectRepositoryPort.getOne(id, programLinkId);
+    return project.pipe(
       map(project => ok<Project>(project)),
       catchError(error => of(fail({ kind: "get_project_error" as const, cause: error }))),
     );

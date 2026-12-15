@@ -68,10 +68,10 @@ function setup() {
 describe("Организаторы программы", () => {
   it("показывает счетчик и приглашение в общем заголовке, а диапазон — в пагинации", () => {
     const { fixture, component } = setup();
-    const title = fixture.nativeElement.querySelector(".organizers__heading h2") as HTMLElement;
+    const title = fixture.nativeElement.querySelector("#organizers-heading") as HTMLElement;
     expect(title.textContent).toContain("Организаторы · 2");
     const invite = fixture.nativeElement.querySelector(
-      ".organizers__heading button",
+      ".organizers__card button[sectionHeaderAction]",
     ) as HTMLButtonElement;
     expect(invite.textContent?.trim()).toBe("Пригласить");
     expect(fixture.nativeElement.textContent).not.toContain("Приглашений:");
@@ -129,7 +129,7 @@ describe("Организаторы программы", () => {
     await new Promise(resolve => setTimeout(resolve, 0));
     fixture.detectChanges();
     const close = document.querySelector(
-      'app-dialog-header button[aria-label="Закрыть"]',
+      'app-dialog-header button[aria-label="Закрыть окно"]',
     ) as HTMLButtonElement;
     expect(close.disabled).toBe(true);
     await component.close();

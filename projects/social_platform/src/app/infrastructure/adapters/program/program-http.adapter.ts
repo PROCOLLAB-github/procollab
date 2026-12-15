@@ -105,8 +105,11 @@ export class ProgramHttpAdapter {
   }
 
   /** Отдельный ролевой endpoint: доступ и агрегации проверяет сервер. */
-  getRoleWidget(programId: number): Observable<ProgramRoleWidget> {
-    return this.apiService.get(`${this.PROGRAMS_URL}/${programId}/analytics-widget/`);
+  getRoleWidget(programId: number, role?: "participant"): Observable<ProgramRoleWidget> {
+    const path = `${this.PROGRAMS_URL}/${programId}/analytics-widget/`;
+    return role
+      ? this.apiService.get(path, new HttpParams().set("role", role))
+      : this.apiService.get(path);
   }
   private readonly PROGRAMS_URL = "/programs";
   private readonly AUTH_PUBLIC_USERS_URL = "/auth/public-users";
@@ -230,6 +233,10 @@ export class ProgramHttpAdapter {
 
   getAllProjects(programId: number, params?: HttpParams): Observable<ApiPagination<Project>> {
     return this.apiService.get(`${this.PROGRAMS_URL}/${programId}/projects/`, params);
+  }
+
+  getPublishedProjects(programId: number, params?: HttpParams): Observable<ApiPagination<Project>> {
+    return this.apiService.get(`${this.PROGRAMS_URL}/${programId}/published-projects/`, params);
   }
 
   getAllMembers(programId: number, skip: number, take: number): Observable<ApiPagination<User>> {

@@ -7,7 +7,9 @@ import { TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 import { TooltipComponent } from "@ui/primitives/tooltip/tooltip.component";
 import { ExportFileInfoService } from "@api/export-file/facades/export-file-info.service";
-import { ProgramManagementHelpService } from "@api/program/program-management-help.service";
+import { ProgramDetailMainUIInfoService } from "@api/program/facades/detail/ui/program-detail-main-ui-info.service";
+import { Program } from "@domain/program/program.model";
+import { ApiService } from "@corelib";
 import { ProgramAnalyticsInfoService } from "@api/program/facades/detail/program-analytics-info.service";
 import { ProgramAnalyticsOverview } from "@domain/program/program-analytics.model";
 import { initial } from "@domain/shared/async-state";
@@ -119,6 +121,7 @@ function overview(overrides: Partial<ProgramAnalyticsOverview> = {}): ProgramAna
 }
 
 describe("ProgramAnalyticsComponent", () => {
+  const program = signal<Program | undefined>(undefined);
   const data = signal<ProgramAnalyticsOverview | null>(overview());
   const pending = signal(false);
   const failed = signal(false);
@@ -151,6 +154,7 @@ describe("ProgramAnalyticsComponent", () => {
       addEventListener: () => {},
       removeEventListener: () => {},
     }));
+    program.set({ ...Program.default(), id: 12, name: "Тестовая программа", isUserManager: true });
     data.set(overview());
     analytics.programId.set(12);
     analytics.scheduleDates.set(null);
@@ -172,7 +176,8 @@ describe("ProgramAnalyticsComponent", () => {
           useValue: { getCaseProjects: () => of({}), exportCaseProjects: vi.fn() },
         },
         provideRouter([]),
-        { provide: ProgramManagementHelpService, useValue: {} },
+        { provide: ProgramDetailMainUIInfoService, useValue: { program } },
+        { provide: ApiService, useValue: { get: () => of({ seen: [] }) } },
         { provide: GetProgramManagerProjectsNotSubmittedUseCase, useValue: { execute: vi.fn() } },
         {
           provide: GetProgramManagerParticipantsWithoutTeamUseCase,
@@ -211,30 +216,22 @@ describe("ProgramAnalyticsComponent", () => {
     const fixture = TestBed.createComponent(ProgramAnalyticsComponent);
     const host = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
-    expect(host.querySelector(".analytics__settings-link")?.getAttribute("href")).toBe(
+    const heading = host.querySelector("app-program-management-header")!;
+    const destinations = Array.from(heading.querySelectorAll("nav a")).map(link =>
+      link.getAttribute("href"),
+    );
+    expect(destinations).toEqual([
+      "/office/program/12/management/analytics",
+      "/office/program/12/management/participants",
+      "/office/program/12/management/projects",
+      "/office/program/12/management/settings?tab=criteria",
       "/office/program/12/management/settings",
-    );
-    expect(host.querySelector(".analytics__participants-link")?.getAttribute("href")).toBe(
-      "/office/program/12/analytics/participants",
-    );
-    expect(host.querySelector(".analytics__projects-link")?.getAttribute("href")).toBe(
-      "/office/program/12/analytics/projects",
-    );
-    expect(host.querySelector(".analytics__certificates-link")?.getAttribute("href")).toBe(
-      "/office/program/12/analytics/certificates",
-    );
+    ]);
+    expect(heading.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe("Обзор");
 
-    expect(host.querySelector("app-program-management-help button")?.textContent?.trim()).toBe(
-      "Инструкции",
-    );
-
-    analytics.programId.set(null);
+    program.set({ ...Program.default(), id: 12, isUserMember: true, isUserExpert: true });
     fixture.detectChanges();
-    expect(host.querySelector("app-program-management-help")).toBeNull();
-    expect(host.querySelector(".analytics__settings-link")).toBeNull();
-    expect(host.querySelector(".analytics__participants-link")).toBeNull();
-    expect(host.querySelector(".analytics__projects-link")).toBeNull();
-    expect(host.querySelector(".analytics__certificates-link")).toBeNull();
+    expect(host.querySelector("app-program-management-header")).toBeNull();
   });
 
   describe("cases from manager overview", () => {
@@ -454,7 +451,7 @@ describe("ProgramAnalyticsComponent", () => {
     expect(root.textContent).not.toContain("Участников на проект");
     expect(
       root.querySelector('[data-testid="summary-participants-per-project"]')?.textContent,
-    ).toContain("3");
+    ).toContain("2,6");
     expect(root.querySelector('[data-testid="summary-team"]')).toBeNull();
     expect(root.querySelector('[data-testid="summary-regions"]')).toBeNull();
     expect(root.querySelector('[data-testid="project-regions"]')?.textContent).toContain("Москва");
@@ -808,7 +805,7 @@ describe("ProgramAnalyticsComponent", () => {
       (fixture.nativeElement as HTMLElement)
         .querySelector('[data-testid="summary-participants-per-project"] .summary-card__value')
         ?.textContent?.trim();
-    expect(participantsPerProjectValue()).toBe("4");
+    expect(participantsPerProjectValue()).toBe("3,5");
 
     data.set({
       ...base,
@@ -819,7 +816,7 @@ describe("ProgramAnalyticsComponent", () => {
       },
     });
     fixture.detectChanges();
-    expect(participantsPerProjectValue()).toBe("3");
+    expect(participantsPerProjectValue()).toBe("3,0");
 
     data.set({
       ...base,
@@ -830,7 +827,7 @@ describe("ProgramAnalyticsComponent", () => {
       },
     });
     fixture.detectChanges();
-    expect(participantsPerProjectValue()).toBe("0");
+    expect(participantsPerProjectValue()).toBe("0,0");
   });
 
   it("строит воронки только из participantFunnel и solutionFunnel", () => {

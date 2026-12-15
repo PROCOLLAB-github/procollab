@@ -15,12 +15,21 @@ import {
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormBuilder, ReactiveFormsModule, Validators } from "@angular/forms";
 import { FileService } from "@corelib";
-import { AlertDirective, ButtonDirective, DialogHeaderComponent, FieldDirective } from "@uilib";
+import {
+  AlertDirective,
+  ButtonDirective,
+  ChoiceDirective,
+  DialogHeaderComponent,
+  FieldDirective,
+  SectionHeaderComponent,
+  StateComponent,
+} from "@uilib";
 import {
   ProgramManagementMaterialsService,
   ProgramMaterial,
 } from "@api/program/program-management-materials.service";
 import { ModalComponent } from "@ui/primitives/modal/modal.component";
+import { RowAction, RowActionsComponent } from "@ui/primitives/row-actions/row-actions.component";
 import { evaluationError } from "@utils/evaluation-workspace";
 import { finalize, Observable } from "rxjs";
 
@@ -36,11 +45,15 @@ function materialError(error: unknown): string {
   imports: [
     AlertDirective,
     ButtonDirective,
+    ChoiceDirective,
     DialogHeaderComponent,
     FieldDirective,
     ModalComponent,
     NgTemplateOutlet,
     ReactiveFormsModule,
+    RowActionsComponent,
+    SectionHeaderComponent,
+    StateComponent,
   ],
   templateUrl: "./program-materials.component.html",
   styleUrl: "./program-materials.component.scss",
@@ -53,6 +66,10 @@ export class ProgramMaterialsComponent implements OnInit {
   private readonly fb = inject(FormBuilder).nonNullable;
 
   readonly programId = input.required<number>();
+  protected readonly materialActions: readonly RowAction[] = [
+    { id: "edit", label: "Изменить" },
+    { id: "delete", label: "Удалить", destructive: true },
+  ];
   readonly materials = signal<ProgramMaterial[] | null>(null);
   readonly loading = signal(false);
   readonly loadError = signal<string | null>(null);
@@ -62,6 +79,8 @@ export class ProgramMaterialsComponent implements OnInit {
   readonly uploading = signal<string | null>(null);
   readonly busy = computed(() => this.saving() || this.uploading() !== null);
   readonly fileName = signal("");
+  readonly dragActive = signal(false);
+  readonly confirmingDiscard = signal(false);
   readonly actionError = signal<string | null>(null);
   readonly stale = signal(false);
   readonly savedMessage = signal<string | null>(null);
@@ -103,6 +122,11 @@ export class ProgramMaterialsComponent implements OnInit {
       });
   }
 
+  protected materialAction(material: ProgramMaterial, action: string): void {
+    if (action === "edit") this.openEditor(material);
+    else if (action === "delete") this.openDelete(material);
+  }
+
   openEditor(material: ProgramMaterial | "new"): void {
     this.resetFeedback();
     const current = material === "new" ? null : material;
@@ -117,9 +141,23 @@ export class ProgramMaterialsComponent implements OnInit {
   }
 
   closeEditor(): void {
-    if (this.busy()) return;
-    if (this.hasUnsavedChanges() && !window.confirm("Выйти без сохранения материала?")) return;
+    if (this.busy() || this.confirmingDiscard()) return;
+    this.dragActive.set(false);
+    if (this.hasUnsavedChanges()) {
+      this.confirmingDiscard.set(true);
+      return;
+    }
+    this.discardEditor();
+  }
+
+  resolveDiscard(discard: boolean): void {
+    this.confirmingDiscard.set(false);
+    if (discard) this.discardEditor();
+  }
+
+  private discardEditor(): void {
     this.editing.set(null);
+    this.form.markAsPristine();
     this.resetFeedback();
   }
 
@@ -138,11 +176,20 @@ export class ProgramMaterialsComponent implements OnInit {
   allowDrop(event: DragEvent): void {
     if (!event.dataTransfer?.types.includes("Files")) return;
     event.preventDefault();
+    this.dragActive.set(!this.busy());
     event.dataTransfer.dropEffect = this.busy() ? "none" : "copy";
+  }
+
+  leaveDropzone(event: DragEvent): void {
+    const zone = event.currentTarget as HTMLElement;
+    if (!(event.relatedTarget instanceof Node) || !zone.contains(event.relatedTarget)) {
+      this.dragActive.set(false);
+    }
   }
 
   dropFile(event: DragEvent): void {
     event.preventDefault();
+    this.dragActive.set(false);
     if (this.busy()) return;
     const files = event.dataTransfer?.files;
     if (files?.length === 1) this.uploadFile(files[0]);
@@ -177,7 +224,7 @@ export class ProgramMaterialsComponent implements OnInit {
 
   save(): void {
     const target = this.editing();
-    if (!target || this.busy() || this.stale()) return;
+    if (!target || this.busy() || this.stale() || this.confirmingDiscard()) return;
     const { title, mode, url, file } = this.form.getRawValue();
     if (this.form.invalid) {
       this.form.markAllAsTouched();
