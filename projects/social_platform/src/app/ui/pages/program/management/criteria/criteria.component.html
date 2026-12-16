@@ -216,7 +216,11 @@
       (closed)="previewOpen.set(false)"
     />
     <p class="criteria__preview-note">Ответы в предпросмотре не сохраняются.</p>
-    <app-assessment-form [criteria]="previewCriteria()" [form]="previewControl()" />
+    <app-assessment-form
+      [criteria]="previewCriteria()"
+      [form]="previewControl()"
+      [preview]="true"
+    />
   </div>
 </app-modal>
 <app-modal

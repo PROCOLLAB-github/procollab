@@ -140,18 +140,20 @@
           @if (hasFilters()) {
             <p class="participants__meta" role="status">Найдено: {{ page.data.count }}</p>
           }
-          @let selectedCount = selectedRemovalIds().size;
+          @let count = selectedCount();
+          @let allSelected = allMatchingSelected();
           <div class="participants__selection participants__mobile-selection">
             <label>
               <input
                 #selectMobile
                 appChoice
                 type="checkbox"
-                [checked]="selectedCount === page.data.results.length"
-                [indeterminate]="selectedCount > 0 && selectedCount < page.data.results.length"
-                (change)="selectPageForRemoval(selectMobile.checked)"
+                [checked]="allSelected"
+                [indeterminate]="count > 0 && !allSelected"
+                [disabled]="!!removalRequest()"
+                (change)="selectAllMatching(selectMobile.checked)"
               />
-              Все участники на странице
+              Выбрать всех участников по фильтрам
             </label>
           </div>
           <table appTable class="participants__table">
@@ -162,13 +164,14 @@
               <tr>
                 <th scope="col" class="participants__selection">
                   <input
-                    #selectPage
+                    #selectAll
                     appChoice
                     type="checkbox"
-                    aria-label="Выбрать всех на странице"
-                    [checked]="selectedCount === page.data.results.length"
-                    [indeterminate]="selectedCount > 0 && selectedCount < page.data.results.length"
-                    (change)="selectPageForRemoval(selectPage.checked)"
+                    aria-label="Выбрать всех участников по фильтрам"
+                    [checked]="allSelected"
+                    [indeterminate]="count > 0 && !allSelected"
+                    [disabled]="!!removalRequest()"
+                    (change)="selectAllMatching(selectAll.checked)"
                   />
                 </th>
                 <th scope="col">№</th>
@@ -189,7 +192,7 @@
             <tbody class="participants__rows">
               @for (person of page.data.results; track person.id; let i = $index) {
                 @let name = person.fullName || "Имя не указано";
-                @let selected = selectedRemovalIds().has(person.id);
+                @let selected = isSelected(person.id);
                 <tr [class.participants__row-selected]="selected">
                   <td class="participants__row-pick">
                     <input
@@ -198,7 +201,8 @@
                       type="checkbox"
                       [checked]="selected"
                       [attr.aria-label]="'Выбрать участника: ' + name"
-                      (change)="toggleRemovalSelection(person.id, selectRegistration.checked)"
+                      [disabled]="!!removalRequest()"
+                      (change)="toggleSelection(person.id, selectRegistration.checked)"
                     />
                   </td>
                   <td data-label="№">{{ query().offset + i + 1 }}</td>
@@ -241,12 +245,33 @@
               }
             </tbody>
           </table>
-          <div class="participants__bulk" [hidden]="!selectedCount">
-            <strong role="status">Выбрано участников: {{ selectedCount }}</strong>
+          <div class="participants__bulk" [hidden]="!count">
+            <strong role="status">Выбрано участников: {{ count }}</strong>
+            <button
+              type="button"
+              appButton="icon"
+              aria-label="Выгрузить выбранных участников в Excel"
+              title="Выгрузить выбранных участников в Excel"
+              [disabled]="!canExport() || !!removalRequest()"
+              (click)="createExport(true)"
+            >
+              <i appIcon icon="download" appSquare="18" aria-hidden="true"></i>
+            </button>
+            @if (count && !canRemoveSelection() && selectedPageIds().length) {
+              <button
+                type="button"
+                appButton="secondary"
+                [disabled]="!!removalRequest()"
+                (click)="keepPageSelection()"
+              >
+                Оставить выбор на этой странице
+              </button>
+            }
             <button
               type="button"
               appButton="secondary"
-              [disabled]="!selectedCount"
+              [disabled]="!canRemoveSelection()"
+              [title]="canRemoveSelection() ? '' : 'Для удаления оставьте выбор на одной странице'"
               (click)="openRemoval()"
             >
               Удалить из программы
@@ -255,7 +280,8 @@
               type="button"
               appButton="icon"
               aria-label="Снять весь выбор"
-              (click)="selectPageForRemoval(false)"
+              [disabled]="!!removalRequest()"
+              (click)="clearSelection()"
             >
               <i appIcon icon="cross" appSquare="12" aria-hidden="true"></i>
             </button>

@@ -4,6 +4,7 @@
     <app-dialog-header
       [title]="titles[step()]"
       titleId="expert-allocation-title"
+      [closeDisabled]="busy()"
       (closed)="close()"
     />
 
@@ -16,54 +17,41 @@
 
     @switch (step()) {
       @case ("options") {
-        <div class="allocation-modal__quota" data-program-guide="allocation-quota">
-          <label for="allocation-quota">Экспертов на проект</label>
-          <input
-            appField
-            id="allocation-quota"
-            type="number"
-            min="1"
-            max="1000"
-            step="1"
-            [formControl]="quota"
-            [readOnly]="busy()"
-            (input)="quotaPreview.set(null)"
-          />
-          @if (quotaChanged()) {
-            <button type="button" appButton="secondary" [disabled]="busy()" (click)="resetQuota()">
-              Сбросить
-            </button>
-            @if (quotaPreview(); as review) {
-              <button type="button" appButton="primary" [disabled]="busy()" (click)="saveQuota()">
-                Сохранить квоту
-              </button>
+        <app-expert-quota
+          data-program-guide="allocation-quota"
+          label="Экспертов на проект"
+          [control]="quota"
+          [busy]="busy()"
+          [changed]="quotaChanged()"
+          [previewReady]="!!quotaPreview()"
+          (preview)="previewQuota()"
+          (save)="saveQuota()"
+          (resetQuota)="resetQuota()"
+        >
+          @if (quotaPreview(); as review) {
+            <div [appAlert]="review.projectsMissingExperts ? 'warning' : 'success'" role="status">
+              <strong
+                >Полностью оцененных проектов во всей программе: {{ review.readyBefore }} →
+                {{ review.readyAfter }}</strong
+              >
               <p>
-                Полностью оценено до изменения: {{ review.readyBefore }}, после изменения:
-                {{ review.readyAfter }}. Не хватает назначений: {{ review.missingAssignments }}.
+                Проектов, в которые нужно добавить экспертов: {{ review.projectsMissingExperts }}.
               </p>
+              <p>Сохраненные оценки и текущие назначения останутся.</p>
               @if (review.maxProjectRatesAfter; as maximum) {
                 <p>
                   Предел оценок на проект увеличится до {{ maximum }}, чтобы можно было выполнить
                   новую квоту.
                 </p>
               }
-            } @else {
-              <button
-                type="button"
-                appButton="secondary"
-                [disabled]="quota.invalid || busy()"
-                (click)="previewQuota()"
-              >
-                Проверить квоту
-              </button>
-            }
+            </div>
           }
-        </div>
+        </app-expert-quota>
 
         <div class="allocation-modal__choices">
           <article data-program-guide="allocation-manual-choice">
             <h3>Вручную</h3>
-            <p>Откройте список и выберите экспертов для проекта.</p>
+            <p>Выберите проекты из одного кейса.</p>
             <button type="button" appButton="secondary" [disabled]="busy()" (click)="close()">
               К проектам
             </button>
@@ -78,9 +66,7 @@
               type="button"
               appButton="primary"
               data-program-guide="allocation-auto"
-              [disabled]="
-                busy() || quotaChanged() || !roster().length || !workspace().projects?.length
-              "
+              [disabled]="busy() || quotaChanged() || (!!poolMissing().size && !roster().length)"
               (click)="preview()"
             >
               Распределить автоматически
@@ -97,6 +83,11 @@
               Настроить экспертов
             </button>
           </div>
+          @if (review.shortages.length) {
+            <p appAlert="warning" data-program-guide="allocation-shortage-v1">
+              Не удалось назначить всех экспертов.
+            </p>
+          }
           <div class="allocation-modal__scroll">
             @for (project of projects(); track project.projectId) {
               <article class="allocation-modal__project">
@@ -132,11 +123,11 @@
                   </div>
                 }
                 @if (project.missing) {
-                  <p appAlert="warning">Не хватает экспертов: {{ project.missing }}</p>
+                  <p appAlert="warning">Осталось назначить: {{ project.missing }}</p>
                 }
               </article>
             } @empty {
-              <p>Для выбранных проектов дополнительные назначения не нужны.</p>
+              <p>Все проекты уже распределены.</p>
             }
             @for (project of review.unavailableProjects; track project.projectId) {
               <p>{{ project.projectName }} · черновик заявки</p>
@@ -147,7 +138,11 @@
               <summary>Нагрузка после распределения</summary>
               <ul>
                 @for (expert of review.load; track expert.expertId) {
-                  <li>{{ expert.name }} · {{ expert.before }} → {{ expert.after }}</li>
+                  <li>
+                    <strong>{{ expert.name }}</strong>
+                    <span>Назначено проектов: {{ expert.assignedAfter }}</span>
+                    <span>Осталось оценить: {{ expert.after }}</span>
+                  </li>
                 }
               </ul>
             </details>
@@ -156,22 +151,29 @@
             <button type="button" appButton="secondary" [disabled]="busy()" (click)="close()">
               К проектам
             </button>
-            <button
-              type="button"
-              appButton="secondary"
-              [disabled]="busy() || !review.canReroll"
-              (click)="reroll()"
-            >
-              Другой вариант
-            </button>
+            @if (review.canReroll && !hasOverrides()) {
+              <button type="button" appButton="secondary" [disabled]="busy()" (click)="reroll()">
+                Другой вариант
+              </button>
+            }
             <button
               type="button"
               appButton="primary"
-              [disabled]="busy() || !review.assignments.length"
+              [disabled]="busy() || !!review.shortages.length || !review.assignments.length"
               (click)="apply()"
             >
               Подтвердить
             </button>
+          </footer>
+        } @else {
+          @if (workspace().projects?.length) {
+            <p>Все проекты уже распределены.</p>
+          } @else {
+            <p>Пока нет проектов для распределения.</p>
+            <p>Проекты появятся после сдачи решения и публикации автором.</p>
+          }
+          <footer class="allocation-modal__actions">
+            <button type="button" appButton="secondary" (click)="close()">К проектам</button>
           </footer>
         }
       }
@@ -179,25 +181,25 @@
       @case ("pools") {
         <div class="allocation-modal__scroll">
           @for (pool of pools(); track pool.caseName) {
-            <fieldset>
-              <legend>{{ pool.caseName || "Без кейса" }}</legend>
-              @for (expert of roster(); track expert.id) {
-                @if (expert.allCases !== false || expert.caseNames?.includes(pool.caseName)) {
-                  <label>
-                    <input
-                      appChoice
-                      type="checkbox"
-                      [checked]="pool.expertIds.includes(expert.id)"
-                      [disabled]="busy()"
-                      (change)="changePool(pool, expert.id, $any($event.target).checked)"
-                    />
-                    {{ expert.name || expert.email }}
-                  </label>
+            @if (poolMissing().get(pool.caseName); as missing) {
+              <article class="allocation-modal__pool">
+                <div>
+                  <h3>{{ pool.caseName || "Без выбранного кейса" }}</h3>
+                  <p>Проектов, в которые нужно назначить экспертов: {{ missing }}</p>
+                </div>
+                <button
+                  type="button"
+                  appButton="secondary"
+                  [disabled]="busy()"
+                  (click)="openPool(pool.caseName)"
+                >
+                  Эксперты · {{ pool.expertIds.length }}
+                </button>
+                @if (!pool.expertIds.length) {
+                  <p appAlert="warning">Для этого кейса пока не выбраны эксперты.</p>
                 }
-              } @empty {
-                <p>У программы пока нет подключённых экспертов.</p>
-              }
-            </fieldset>
+              </article>
+            }
           }
         </div>
         <footer class="allocation-modal__actions">
@@ -211,14 +213,73 @@
             [disabled]="busy() || !poolHasExperts()"
             (click)="preview(true)"
           >
-            Проверить назначения
+            Посмотреть результат
           </button>
+        </footer>
+      }
+
+      @case ("pool") {
+        <strong>{{ poolCase() || "Без выбранного кейса" }}</strong>
+        <div class="allocation-modal__plan-head">
+          <strong aria-live="polite">Выбрано: {{ selected().length }}</strong>
+          @if (selected().length < poolCandidates().length) {
+            <button type="button" appButton="text" (click)="selectAllPool()">Выбрать всех</button>
+          }
+        </div>
+        <label class="allocation-modal__search">
+          Поиск по имени или почте
+          <input
+            appField
+            type="search"
+            [formControl]="search"
+            placeholder="Найти эксперта"
+            maxlength="200"
+          />
+        </label>
+        <fieldset class="allocation-modal__scroll">
+          <legend>Доступные эксперты</legend>
+          @for (expert of poolRoster(); track expert.id) {
+            <label>
+              <input
+                appChoice
+                type="checkbox"
+                [checked]="selected().includes(expert.id)"
+                (change)="toggleSelected(expert.id, $any($event.target).checked)"
+              />
+              {{ expert.name || expert.email }}
+            </label>
+          } @empty {
+            <p>
+              {{
+                poolCandidates().length
+                  ? "Эксперты не найдены. Измените поиск."
+                  : "В этом кейсе нет экспертов для автоматического распределения."
+              }}
+            </p>
+          }
+        </fieldset>
+        <footer class="allocation-modal__actions">
+          <button type="button" appButton="secondary" (click)="show('pools')">Назад</button>
+          <button type="button" appButton="primary" (click)="savePool()">Применить</button>
         </footer>
       }
 
       @case ("project") {
         @if (activeProject(); as project) {
           <strong>{{ project.projectName }}</strong>
+          @if (project.existing.length) {
+            <p>Уже назначенные эксперты останутся в составе.</p>
+          }
+          <label class="allocation-modal__search">
+            Поиск по имени или почте
+            <input
+              appField
+              type="search"
+              [formControl]="search"
+              placeholder="Найти эксперта"
+              maxlength="200"
+            />
+          </label>
           <div class="allocation-modal__scroll">
             <fieldset>
               <legend>Эксперты</legend>
@@ -229,29 +290,44 @@
                 >
               }
               @for (expert of projectRoster(); track expert.id) {
+                @let reason = projectCandidateReason(expert);
                 <label>
                   <input
                     appChoice
                     type="checkbox"
                     [checked]="selected().includes(expert.id)"
-                    [disabled]="
-                      busy() ||
-                      (!selected().includes(expert.id) &&
-                        selected().length + project.existing.length >=
-                          workspace().requiredEvaluators)
-                    "
+                    [disabled]="busy() || !!reason"
                     (change)="toggleSelected(expert.id, $any($event.target).checked)"
                   />
-                  {{ expert.name || expert.email }}
+                  <span
+                    >{{ expert.name || expert.email }}
+                    @if (reason) {
+                      <small>{{ reason }}</small>
+                    }
+                  </span>
                 </label>
+              } @empty {
+                <p>Эксперты не найдены.</p>
               }
             </fieldset>
           </div>
+          <p aria-live="polite">
+            Выбрано {{ selected().length + project.existing.length }} из
+            {{ workspace().requiredEvaluators }}
+          </p>
           <footer class="allocation-modal__actions">
             <button type="button" appButton="secondary" [disabled]="busy()" (click)="show('plan')">
-              Отмена
+              Назад
             </button>
-            <button type="button" appButton="primary" [disabled]="busy()" (click)="saveProject()">
+            <button
+              type="button"
+              appButton="primary"
+              [disabled]="
+                busy() ||
+                selected().length + project.existing.length !== workspace().requiredEvaluators
+              "
+              (click)="saveProject()"
+            >
               Применить к предпросмотру
             </button>
           </footer>

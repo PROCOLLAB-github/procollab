@@ -22,6 +22,7 @@ import { ButtonDirective, FieldDirective } from "@uilib";
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AssessmentFormComponent {
+  readonly preview = input(false);
   protected readonly commentMaxLength = EVALUATION_COMMENT_MAX_LENGTH;
   readonly criteria = input.required<ProjectRatingCriterion[]>();
   readonly form = input.required<FormRecord<FormControl>>();

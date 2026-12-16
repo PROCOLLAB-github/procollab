@@ -46,6 +46,10 @@ export interface ProgramManagementParticipantAnswers extends ProgramManagementPa
   answers: { key: string | null; label: string | null; text: string }[];
 }
 
+export type ParticipantExportSelection =
+  | { selectedParticipantIds: number[]; excludedParticipantIds?: never }
+  | { selectedParticipantIds?: never; excludedParticipantIds: number[] };
+
 export interface ProgramManagementParticipantExport {
   id: string;
   status: "queued" | "ready" | "failed" | "expired";
@@ -107,8 +111,12 @@ export class ProgramManagementParticipantsService {
   createExport(
     programId: number,
     query: ParticipantListFilters,
+    selection?: ParticipantExportSelection,
   ): Observable<ProgramManagementParticipantExport> {
-    return this.api.post(this.exportJobsUrl(programId), { query });
+    const url = selection
+      ? `/programs/${programId}/management/participants/export-selection-jobs/`
+      : this.exportJobsUrl(programId);
+    return this.api.post(url, { query, ...selection });
   }
 
   exportStatus(programId: number, jobId: string): Observable<ProgramManagementParticipantExport> {

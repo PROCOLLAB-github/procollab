@@ -69,6 +69,10 @@ import {
 import { SolutionRegistrationRemovalComponent } from "@ui/pages/program/management/solution-applications/solution-registration-removal.component";
 import { ParticipantRemovalDialogComponent } from "./participant-removal-dialog.component";
 
+type ParticipantSelection =
+  | { mode: "selected"; ids: ReadonlySet<number> }
+  | { mode: "filtered"; excludedIds: ReadonlySet<number> };
+
 const EXPORT_POLL_INTERVAL_MS = 3000;
 const DEFAULT_ORDER = "activity_desc";
 const ACTIVITY_ORDER = [
@@ -187,9 +191,16 @@ export class ProgramManagementParticipantsComponent {
     source: this.pageScope,
     computation: (): number | null => null,
   });
-  protected readonly selectedRemovalIds = linkedSignal({
-    source: this.pageScope,
-    computation: () => new Set<number>(),
+  private readonly selectionFilters = computed(() => this.scope(), {
+    equal: (previous, current) => JSON.stringify(previous) === JSON.stringify(current),
+  });
+  private readonly selectionScope = computed(() => ({
+    programId: this.managerProgramId(),
+    filters: this.selectionFilters(),
+  }));
+  private readonly selection = linkedSignal({
+    source: this.selectionScope,
+    computation: (): ParticipantSelection => ({ mode: "selected", ids: new Set() }),
   });
   protected readonly removalRequest = linkedSignal({
     source: this.pageScope,
@@ -204,6 +215,39 @@ export class ProgramManagementParticipantsComponent {
   protected readonly pageState = signal<AsyncState<ProgramManagementParticipantsPage>>(initial());
   protected readonly answerState =
     signal<AsyncState<ProgramManagementParticipantAnswers>>(initial());
+  protected readonly selectedCount = computed(() => {
+    const selection = this.selection();
+    if (selection.mode === "selected") return selection.ids.size;
+    const page = this.pageState();
+    return page.status === "success"
+      ? Math.max(0, page.data.count - selection.excludedIds.size)
+      : 0;
+  });
+  protected readonly allMatchingSelected = computed(() => {
+    const page = this.pageState();
+    return (
+      page.status === "success" && page.data.count > 0 && this.selectedCount() === page.data.count
+    );
+  });
+  protected readonly selectedPageIds = computed(() => {
+    const page = this.pageState();
+    return page.status === "success"
+      ? page.data.results.filter(row => this.isSelected(row.id)).map(row => row.id)
+      : [];
+  });
+  protected readonly canRemoveSelection = computed(() => {
+    const page = this.pageState();
+    if (page.status !== "success") return false;
+
+    const pageIds = this.selectedPageIds();
+    return (
+      pageIds.length > 0 &&
+      pageIds.length <= this.pageSize &&
+      (this.selection().mode === "filtered"
+        ? page.data.count === page.data.results.length
+        : pageIds.length === this.selectedCount())
+    );
+  });
 
   private exportProgramId: number | null = null;
   private exportSearchRevision = 0;
@@ -397,42 +441,59 @@ export class ProgramManagementParticipantsComponent {
     this.query.update(query => ({ ...query }));
   }
 
-  protected toggleRemovalSelection(registrationId: number, checked: boolean): void {
-    const page = this.pageState();
-    if (this.removalRequest() || page.status !== "success") return;
-
-    const selected = new Set(this.selectedRemovalIds());
-    if (!checked) {
-      selected.delete(registrationId);
-    } else if (
-      selected.size < this.pageSize &&
-      page.data.results.some(row => row.id === registrationId)
-    ) {
-      selected.add(registrationId);
-    }
-    this.selectedRemovalIds.set(selected);
+  protected isSelected(registrationId: number): boolean {
+    const selection = this.selection();
+    return selection.mode === "filtered"
+      ? !selection.excludedIds.has(registrationId)
+      : selection.ids.has(registrationId);
   }
 
-  protected selectPageForRemoval(checked: boolean): void {
+  protected toggleSelection(registrationId: number, checked: boolean): void {
+    const page = this.pageState();
+    if (
+      this.removalRequest() ||
+      page.status !== "success" ||
+      !page.data.results.some(row => row.id === registrationId)
+    )
+      return;
+
+    const selection = this.selection();
+    if (selection.mode === "filtered") {
+      const excludedIds = new Set(selection.excludedIds);
+      if (checked) excludedIds.delete(registrationId);
+      else excludedIds.add(registrationId);
+      this.selection.set({ mode: "filtered", excludedIds });
+    } else {
+      const ids = new Set(selection.ids);
+      if (checked) ids.add(registrationId);
+      else ids.delete(registrationId);
+      this.selection.set({ mode: "selected", ids });
+    }
+  }
+
+  protected selectAllMatching(checked: boolean): void {
     const page = this.pageState();
     if (this.removalRequest() || page.status !== "success") return;
 
-    this.selectedRemovalIds.set(
-      new Set(checked ? page.data.results.slice(0, this.pageSize).map(row => row.id) : []),
-    );
+    if (checked) this.selection.set({ mode: "filtered", excludedIds: new Set() });
+    else this.clearSelection();
+  }
+
+  protected clearSelection(): void {
+    if (!this.removalRequest()) this.selection.set({ mode: "selected", ids: new Set() });
+  }
+
+  protected keepPageSelection(): void {
+    if (!this.removalRequest()) {
+      this.selection.set({ mode: "selected", ids: new Set(this.selectedPageIds()) });
+    }
   }
 
   protected openRemoval(): void {
     const programId = this.managerProgramId();
-    const page = this.pageState();
-    const selection = this.selectedRemovalIds();
-    if (programId === null || this.removalRequest() || page.status !== "success") return;
+    if (programId === null || this.removalRequest() || !this.canRemoveSelection()) return;
 
-    const registrationIds = page.data.results
-      .filter(row => selection.has(row.id))
-      .map(row => row.id);
-    if (!registrationIds.length || registrationIds.length > this.pageSize) return;
-
+    const registrationIds = this.selectedPageIds();
     this.removalMessage.set("");
     this.removalRequest.set({ programId, registrationIds });
   }
@@ -441,7 +502,7 @@ export class ProgramManagementParticipantsComponent {
     if (request !== this.removalRequest() || request.programId !== this.managerProgramId()) return;
 
     this.removalRequest.set(null);
-    this.selectedRemovalIds.set(new Set());
+    this.clearSelection();
     const expandedId = this.selectedRegistration();
     if (expandedId !== null && request.registrationIds.includes(expandedId)) {
       this.selectedRegistration.set(null);
@@ -474,14 +535,24 @@ export class ProgramManagementParticipantsComponent {
     this.answerRefresh.update(value => value + 1);
   }
 
-  protected createExport(): void {
+  protected createExport(selectedOnly = false): void {
     const programId = this.managerProgramId();
     if (programId === null || programId !== this.exportProgramId || !this.canExport()) return;
+
+    const selection = selectedOnly ? this.selection() : null;
+    if (selectedOnly && (!this.selectedCount() || this.removalRequest())) return;
+
+    const exportSelection =
+      selection?.mode === "selected"
+        ? { selectedParticipantIds: [...selection.ids] }
+        : selection?.excludedIds.size
+          ? { excludedParticipantIds: [...selection.excludedIds] }
+          : undefined;
 
     this.exportActionError.set(null);
     const searchRevision = this.exportSearchRevision;
     let requestedJobId: string | undefined;
-    const request = this.participants.createExport(programId, this.scope()).pipe(
+    const request = this.participants.createExport(programId, this.scope(), exportSelection).pipe(
       tap(job => {
         requestedJobId = job.id;
       }),
@@ -501,7 +572,8 @@ export class ProgramManagementParticipantsComponent {
       if (
         job?.status === "ready" &&
         job.id === requestedJobId &&
-        searchRevision === this.exportSearchRevision
+        searchRevision === this.exportSearchRevision &&
+        (!selection || selection === this.selection())
       ) {
         this.downloadExport(true);
       }

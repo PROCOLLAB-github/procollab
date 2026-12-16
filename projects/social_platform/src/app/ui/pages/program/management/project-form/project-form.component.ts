@@ -536,7 +536,7 @@ export class ManagementProjectFormComponent {
   }
   previewError(control: FormControl): string | null {
     if (!control.touched) return null;
-    if (control.hasError("required")) return "Заполните обязательное поле.";
+    if (control.hasError("required")) return "Заполните поле перед сдачей решения.";
     if (control.hasError("caseUnavailable")) return "Выберите один из доступных вариантов.";
     if (control.hasError("url"))
       return "Введите ссылку, которая начинается с http:// или https://.";

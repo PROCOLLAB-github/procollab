@@ -9,7 +9,7 @@ import {
   output,
   signal,
 } from "@angular/core";
-import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
 import { FormControl, ReactiveFormsModule, Validators } from "@angular/forms";
 import { finalize, Observable } from "rxjs";
 import { EvaluationUseCase } from "@api/program/use-cases/evaluation.use-case";
@@ -29,8 +29,9 @@ import {
   DialogHeaderComponent,
   FieldDirective,
 } from "@uilib";
+import { ExpertQuotaComponent } from "./expert-quota.component";
 
-type AllocationStep = "options" | "plan" | "pools" | "project";
+type AllocationStep = "options" | "plan" | "pools" | "pool" | "project";
 
 @Component({
   selector: "app-expert-allocation",
@@ -39,6 +40,7 @@ type AllocationStep = "options" | "plan" | "pools" | "project";
     ButtonDirective,
     ChoiceDirective,
     DialogHeaderComponent,
+    ExpertQuotaComponent,
     FieldDirective,
     ModalComponent,
     ReactiveFormsModule,
@@ -61,22 +63,27 @@ export class ExpertAllocationComponent {
   protected readonly pools = signal<ExpertCasePool[]>([]);
   protected readonly error = signal("");
   protected readonly busy = signal(false);
-  protected readonly quota = new FormControl(1, {
-    nonNullable: true,
-    validators: [
-      Validators.required,
-      Validators.min(1),
-      Validators.max(1000),
-      Validators.pattern(/^\d+$/),
-    ],
-  });
+  protected readonly quota = new FormControl<number | null>(1, [
+    Validators.required,
+    Validators.min(1),
+    Validators.max(1000),
+    Validators.pattern(/^\d+$/),
+  ]);
+  private readonly quotaValue = toSignal(this.quota.valueChanges, { initialValue: 1 });
+  protected readonly quotaChanged = computed(
+    () => this.quotaValue() !== this.workspace().requiredEvaluators,
+  );
   protected readonly quotaPreview = signal<ExpertQuotaPreview | null>(null);
+  protected readonly search = new FormControl("", { nonNullable: true });
+  private readonly query = toSignal(this.search.valueChanges, { initialValue: "" });
+  protected readonly poolCase = signal<string | null>(null);
   protected readonly projectId = signal<number | null>(null);
   protected readonly selected = signal<number[]>([]);
   protected readonly titles: Record<AllocationStep, string> = {
     options: "Распределить проекты",
     plan: "Предпросмотр распределения",
     pools: "Эксперты по кейсам",
+    pool: "Эксперты для кейса",
     project: "Изменить экспертов проекта",
   };
   protected readonly roster = computed(() =>
@@ -106,17 +113,37 @@ export class ExpertAllocationComponent {
     if (!project) return [];
     const pool = this.pools().find(item => item.caseName === project.caseName)?.expertIds ?? [];
     const existing = new Set(project.existing.map(expert => expert.expertId));
-    return this.roster().filter(expert => pool.includes(expert.id) && !existing.has(expert.id));
+    return this.matchingRoster(expert => pool.includes(expert.id) && !existing.has(expert.id));
+  });
+  protected readonly poolCandidates = computed(() =>
+    this.roster().filter(expert => this.scopeIncludes(expert, this.poolCase())),
+  );
+  protected readonly poolRoster = computed(() =>
+    this.matchingRoster(expert => this.scopeIncludes(expert, this.poolCase())),
+  );
+  protected readonly poolMissing = computed(() => {
+    const missing = new Map<string | null, number>();
+    for (const project of this.workspace().projects ?? []) {
+      if (project.experts.length < this.workspace().requiredEvaluators) {
+        missing.set(project.caseName, (missing.get(project.caseName) ?? 0) + 1);
+      }
+    }
+    return missing;
   });
   protected readonly poolHasExperts = computed(() =>
-    this.pools().some(pool => pool.expertIds.length),
+    [...this.poolMissing().keys()].every(name =>
+      this.pools().some(pool => pool.caseName === name && pool.expertIds.length),
+    ),
   );
+  protected readonly hasOverrides = signal(false);
   private seed = 0;
   private activePools?: ExpertCasePool[];
-  private previousOverrides?: { projectId: number; expertIds: number[] }[];
 
   ngOnInit(): void {
     this.resetQuota();
+    this.quota.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.quotaPreview.set(null));
     this.pools.set(this.defaultPools());
   }
 
@@ -126,13 +153,10 @@ export class ExpertAllocationComponent {
     this.error.set("");
   }
 
-  protected quotaChanged(): boolean {
-    return this.quota.value !== this.workspace().requiredEvaluators;
-  }
-
   protected previewQuota(): void {
-    if (this.busy() || this.quota.invalid || !this.quotaChanged()) return;
-    this.perform(this.api.previewExpertQuota(this.programId(), this.quota.value), value => {
+    const quota = this.quota.value;
+    if (this.busy() || quota === null || this.quota.invalid || !this.quotaChanged()) return;
+    this.perform(this.api.previewExpertQuota(this.programId(), quota), value => {
       this.quotaPreview.set(value);
     });
   }
@@ -147,14 +171,23 @@ export class ExpertAllocationComponent {
     });
   }
 
-  protected changePool(pool: ExpertCasePool, id: number, checked: boolean): void {
+  protected openPool(caseName: string | null): void {
+    this.poolCase.set(caseName);
+    this.selected.set(this.pools().find(pool => pool.caseName === caseName)?.expertIds ?? []);
+    this.show("pool");
+  }
+
+  protected selectAllPool(): void {
+    this.selected.set(this.poolCandidates().map(expert => expert.id));
+  }
+
+  protected savePool(): void {
     this.pools.update(pools =>
-      pools.map(item =>
-        item.caseName === pool.caseName
-          ? { ...item, expertIds: this.toggle(item.expertIds, id, checked) }
-          : item,
+      pools.map(pool =>
+        pool.caseName === this.poolCase() ? { ...pool, expertIds: this.selected() } : pool,
       ),
     );
+    this.show("pools");
   }
 
   protected setupPools(): void {
@@ -166,12 +199,16 @@ export class ExpertAllocationComponent {
     const pools = custom
       ? this.pools().map(pool => ({ ...pool, expertIds: [...pool.expertIds] }))
       : undefined;
+    if (!this.poolMissing().size) {
+      this.show("plan");
+      return;
+    }
     this.calculate(pools, 0);
   }
 
   protected reroll(): void {
     const plan = this.plan();
-    if (!plan?.canReroll) return;
+    if (!plan?.canReroll || this.hasOverrides()) return;
     this.calculate(this.activePools, (this.seed + 1) % 2147483648, plan.planToken);
   }
 
@@ -187,9 +224,16 @@ export class ExpertAllocationComponent {
   }
 
   protected saveProject(): void {
-    const projectId = this.projectId();
-    if (projectId === null) return;
-    const overrides = new Map(this.previousOverrides?.map(row => [row.projectId, row.expertIds]));
+    const project = this.activeProject();
+    if (
+      !project ||
+      this.selected().length + project.existing.length !== this.workspace().requiredEvaluators
+    )
+      return;
+    const projectId = project.projectId;
+    const overrides = new Map(
+      this.projects().map(row => [row.projectId, row.additions.map(expert => expert.expertId)]),
+    );
     overrides.set(projectId, this.selected());
     this.calculate(
       this.activePools,
@@ -201,7 +245,7 @@ export class ExpertAllocationComponent {
 
   protected apply(): void {
     const plan = this.plan();
-    if (!plan?.assignments.length || this.busy()) return;
+    if (!plan?.assignments.length || plan.shortages.length || this.busy()) return;
     this.perform(this.api.applyExpertAllocation(this.programId(), plan.planToken), value => {
       this.updated.emit(value);
       this.closed.emit();
@@ -210,6 +254,7 @@ export class ExpertAllocationComponent {
 
   protected show(step: AllocationStep): void {
     this.error.set("");
+    this.search.reset();
     this.step.set(step);
   }
 
@@ -240,10 +285,42 @@ export class ExpertAllocationComponent {
       plan => {
         this.activePools = pools;
         this.seed = seed;
-        this.previousOverrides = assignmentOverrides;
+        this.hasOverrides.set(!!assignmentOverrides?.length);
         this.plan.set(plan);
         this.show("plan");
       },
+    );
+  }
+
+  protected projectCandidateReason(expert: ExpertRow & { id: number }): string | null {
+    const currentProject = this.workspace().projects?.find(row => row.id === this.projectId());
+    if (
+      expert.userId &&
+      (expert.userId === currentProject?.leaderId ||
+        currentProject?.teamUserIds.includes(expert.userId))
+    ) {
+      return "Проект собственной команды";
+    }
+    if (
+      !this.selected().includes(expert.id) &&
+      this.selected().length + (currentProject?.experts.length ?? 0) >=
+        this.workspace().requiredEvaluators
+    ) {
+      return "Сначала снимите другого эксперта";
+    }
+    return null;
+  }
+
+  private scopeIncludes(expert: ExpertRow, caseName: string | null): boolean {
+    return expert.allCases !== false || !!expert.caseNames?.includes(caseName);
+  }
+
+  private matchingRoster(eligible: (expert: ExpertRow & { id: number }) => boolean) {
+    const query = this.query().trim().toLocaleLowerCase("ru");
+    return this.roster().filter(
+      expert =>
+        eligible(expert) &&
+        `${expert.name ?? ""} ${expert.email}`.toLocaleLowerCase("ru").includes(query),
     );
   }
 
@@ -252,7 +329,7 @@ export class ExpertAllocationComponent {
     return [...cases].map(caseName => ({
       caseName,
       expertIds: this.roster()
-        .filter(expert => expert.allCases !== false || expert.caseNames?.includes(caseName))
+        .filter(expert => this.scopeIncludes(expert, caseName))
         .map(expert => expert.id),
     }));
   }

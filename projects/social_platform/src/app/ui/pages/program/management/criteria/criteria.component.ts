@@ -262,7 +262,10 @@ export class ManagementCriteriaComponent {
   }
   openPreview(): void {
     this.previewCriteria.set(
-      this.criteria().map(c => ({
+      [
+        ...this.criteria().filter(c => c.type !== "str"),
+        ...this.criteria().filter(c => c.type === "str"),
+      ].map(c => ({
         ...c,
         description: c.description ?? "",
         value: "",

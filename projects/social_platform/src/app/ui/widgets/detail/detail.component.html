@@ -100,16 +100,6 @@
                 @if (appWidth >= 1000) {
                   <h1 class="text-body-14">{{ info().name }}</h1>
                 }
-                @if (info().isCompetitive) {
-                  <button
-                    type="button"
-                    class="program-launch-action"
-                    appButton="secondary"
-                    disabled
-                  >
-                    Создать заявку
-                  </button>
-                }
               } @else if (userType() !== undefined) {
                 @if (isUserManager() || info().canManageProgram) {
                   <a
@@ -920,16 +910,6 @@
               @if (info().preview) {
                 @if (appWidth >= 1000) {
                   <h1 class="text-body-14">{{ info().name }}</h1>
-                }
-                @if (info().isCompetitive) {
-                  <button
-                    type="button"
-                    class="program-launch-action"
-                    appButton="secondary"
-                    disabled
-                  >
-                    Создать заявку
-                  </button>
                 }
               } @else if (userType() !== undefined) {
                 @if (isUserManager() || info().canManageProgram) {

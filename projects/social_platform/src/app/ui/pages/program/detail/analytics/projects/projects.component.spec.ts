@@ -282,7 +282,7 @@ describe("Список проектов программы", () => {
     const dialog = () => document.querySelector<HTMLElement>(".project-submit-dialog")!;
     expect(dialog().textContent).toContain("Срок сдачи прошёл");
     Array.from(dialog().querySelectorAll<HTMLButtonElement>("button"))
-      .find(item => item.textContent?.trim() === "Подтвердить сдачу")!
+      .find(item => item.textContent?.trim() === "Сдать решения")!
       .click();
     harness.detectChanges();
     const apply = http.expectOne({ method: "POST", url: root + "apply/" });

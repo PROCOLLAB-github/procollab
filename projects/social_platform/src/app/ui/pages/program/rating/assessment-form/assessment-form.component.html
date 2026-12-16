@@ -2,8 +2,12 @@
 <div class="rating" [formGroup]="form()">
   @for (criterion of criteria(); track criterion.id) {
     <section class="rating__criterion" [attr.data-criterion]="criterion.id">
-      <h3>{{ criterion.name }}</h3>
-      @if (criterion.description) {
+      @if (preview()) {
+        <h4>{{ criterion.name }}</h4>
+      } @else {
+        <h3>{{ criterion.name }}</h3>
+      }
+      @if (criterion.description && (!preview() || criterion.type !== "str")) {
         <p>{{ criterion.description }}</p>
       }
       @if (criterion.type === "int" || criterion.type === "float") {
@@ -48,9 +52,16 @@
           [attr.aria-label]="criterion.name"
           [formControlName]="criterion.id"
           [maxlength]="commentMaxLength"
+          [attr.placeholder]="preview() ? 'Впечатления и рекомендации эксперта' : null"
           rows="4"
         ></textarea>
-        <p>Необязательно · до {{ commentMaxLength }} символов</p>
+        @if (preview()) {
+          <p>
+            {{ control(criterion.id).value?.length ?? 0 }} / {{ commentMaxLength }} · необязательно
+          </p>
+        } @else {
+          <p>Необязательно · до {{ commentMaxLength }} символов</p>
+        }
       }
       @if (control(criterion.id).invalid && control(criterion.id).touched) {
         <p class="rating__error" role="alert">
