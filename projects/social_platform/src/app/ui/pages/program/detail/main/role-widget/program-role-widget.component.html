@@ -175,7 +175,10 @@
           >
         }
         @case ("participant") {
-          @if (!participantView()?.applicationLink && data.participant.submissionOpen) {
+          @if (
+            !participantView()?.applicationLink &&
+            (data.participant.submissionOpen || (program()?.preview && data.isCompetitive))
+          ) {
             <button
               appButton="primary"
               type="button"

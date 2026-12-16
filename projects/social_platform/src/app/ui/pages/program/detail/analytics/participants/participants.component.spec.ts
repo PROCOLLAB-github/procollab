@@ -21,6 +21,7 @@ describe("Список участников программы", () => {
   const listUrl = "/api/programs/12/management/participants/";
   const answersUrl = `${listUrl}51/answers/`;
   const jobsUrl = `${listUrl}export-jobs/`;
+  const selectionUrl = `${listUrl}export-selection-jobs/`;
   const jobId = "62c51964-64dd-415a-a5a2-3f45ef493bb4";
   const jobUrl = `${jobsUrl}${jobId}/`;
   const downloadUrl = `${jobUrl}download/`;
@@ -194,6 +195,8 @@ describe("Список участников программы", () => {
     });
     harness.detectChanges();
     expect(button("Удалить из программы").disabled).toBe(true);
+    button("Снять весь выбор").click();
+    harness.detectChanges();
     selectRegistration();
     openAnswers();
     http.expectOne(answersUrl).flush({
@@ -306,6 +309,10 @@ describe("Список участников программы", () => {
         '.participants__selection input[type="checkbox"]',
       )!
       .click();
+    harness.detectChanges();
+    expect(button("Удалить из программы").disabled).toBe(true);
+    http.expectNone(previewUrl);
+    button("Оставить выбор на этой странице").click();
     harness.detectChanges();
     const pending = await openRemovalDialog();
     expect(pending.request.body).toEqual({ registration_ids: results.map(row => row.id) });
@@ -461,6 +468,93 @@ describe("Список участников программы", () => {
       query: { search: "", order: "activity_desc", region_scope: "selected", region: "Москва" },
     });
     exportRequest.flush({ ...readyJob, status: "failed" });
+  });
+
+  it("выбирает все записи по поиску и учитывает исключения на других страницах", async () => {
+    program.set({ ...Program.default(), id: 12, isUserManager: true });
+    await open();
+    expectLatestExport().flush({ job: null });
+    expectPage(0).flush(emptyPage);
+    enterSearch("Котова");
+    submitSearch();
+    expectPage(0, "Котова").flush({ ...emptyPage, count: 26, results: [participant] });
+    harness.detectChanges();
+    const root = harness.routeNativeElement!;
+    const selectAll = () =>
+      root.querySelector<HTMLInputElement>(
+        'thead [aria-label="Выбрать всех участников по фильтрам"]',
+      )!;
+    const rowCheckbox = () =>
+      root.querySelector<HTMLInputElement>('.participants__rows input[type="checkbox"]')!;
+
+    selectAll().click();
+    harness.detectChanges();
+    expect(selectAll().checked).toBe(true);
+    expect(root.textContent).toContain("Выбрано участников: 26");
+    expect(button("Удалить из программы").disabled).toBe(true);
+
+    button("Выгрузить выбранных участников в Excel").click();
+    const entireFilter = http.expectOne({ method: "POST", url: jobsUrl });
+    const query = { search: "Котова", order: "activity_desc" };
+    expect(entireFilter.request.body).toEqual({ query });
+    entireFilter.flush({ ...readyJob, status: "failed" });
+
+    button("Далее").click();
+    harness.detectChanges();
+    expectPage(25, "Котова").flush({
+      ...emptyPage,
+      count: 26,
+      results: [{ ...participant, id: 76, user_id: 1076 }],
+    });
+    harness.detectChanges();
+    expect(rowCheckbox().checked).toBe(true);
+    rowCheckbox().click();
+    harness.detectChanges();
+    expect(selectAll().indeterminate).toBe(true);
+    expect(root.textContent).toContain("Выбрано участников: 25");
+
+    button("Выгрузить выбранных участников в Excel").click();
+    const withExclusion = http.expectOne({ method: "POST", url: selectionUrl });
+    expect(withExclusion.request.body).toEqual({ query, excluded_participant_ids: [76] });
+    withExclusion.flush({ ...readyJob, status: "failed" });
+
+    enterSearch("Мария");
+    submitSearch();
+    expectPage(0, "Мария").flush({ ...emptyPage, count: 1, results: [participant] });
+    harness.detectChanges();
+    expect(rowCheckbox().checked).toBe(false);
+    expect(selectAll().indeterminate).toBe(false);
+    expect(root.querySelector(".participants__bulk")?.hasAttribute("hidden")).toBe(true);
+  });
+
+  it("выгружает явный выбор регистраций с разных страниц и скачивает подготовленный файл", async () => {
+    program.set({ ...Program.default(), id: 12, isUserManager: true });
+    await open();
+    expectLatestExport().flush({ job: null });
+    expectPage(0).flush({ ...emptyPage, count: 26, results: [participant] });
+    harness.detectChanges();
+    selectRegistration();
+
+    button("Далее").click();
+    harness.detectChanges();
+    expectPage(25).flush({
+      ...emptyPage,
+      count: 26,
+      results: [{ ...participant, id: 76, user_id: 1076 }],
+    });
+    harness.detectChanges();
+    selectRegistration();
+    expect(button("Удалить из программы").disabled).toBe(true);
+    button("Выгрузить выбранных участников в Excel").click();
+    const create = http.expectOne({ method: "POST", url: selectionUrl });
+    expect(create.request.body).toEqual({
+      query: { search: "", order: "activity_desc" },
+      selected_participant_ids: [51, 76],
+    });
+    create.flush(readyJob, { status: 202, statusText: "Accepted" });
+    const file = new Blob(["Excel"]);
+    http.expectOne({ method: "GET", url: downloadUrl }).flush(file);
+    expect(saveAs).toHaveBeenCalledExactlyOnceWith(file, "program-12-participants.xlsx");
   });
 
   it("выгружает применённый поиск без пагинации и скачивает новый готовый Excel", async () => {

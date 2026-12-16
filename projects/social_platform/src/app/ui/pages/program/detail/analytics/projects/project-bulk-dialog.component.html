@@ -4,13 +4,21 @@
   <section class="project-submit-dialog">
     @let assignment = request().action === "assign";
     <app-dialog-header
-      [title]="assignment ? 'Назначить экспертов' : 'Сдать проекты'"
+      [title]="
+        assignment ? 'Назначить экспертов нескольким проектам' : 'Сдать решения за участников'
+      "
       titleId="project-bulk-title"
       [closeDisabled]="pending() === 'apply'"
       (closed)="close()"
     />
 
-    <p>Выбрано проектов: {{ request().ids.length }}.</p>
+    <p>Выбрано проектов: {{ request().ids.length }}</p>
+    @if (!assignment) {
+      <p>
+        Сдадим текущую заявку с сохраненными материалами, в том числе после срока сдачи. Перед
+        сдачей проверим обязательные поля и состав команды.
+      </p>
+    }
     @if (pending()) {
       <p role="status">
         {{
@@ -63,7 +71,7 @@
         }
         @if (issues().length) {
           <div class="project-submit-dialog__checks" appAlert="error">
-            <strong>Исправьте ошибки во всех выбранных проектах, чтобы продолжить</strong>
+            <p>Сдача не выполнена. Исправьте перечисленные заявки или исключите их из выбора.</p>
             @for (item of issues(); track item.id) {
               <div>
                 <strong>{{ item.name }}</strong>
@@ -92,11 +100,20 @@
         [disabled]="pending() === 'apply'"
         (click)="close()"
       >
-        {{ preview()?.canApply || !preview() ? "Отмена" : "Закрыть" }}
+        Отмена
       </button>
-      @if (preview()?.canApply) {
+      @if (!assignment) {
+        <button
+          type="button"
+          appButton="primary"
+          [disabled]="!!pending() || !preview()?.canApply"
+          (click)="confirm()"
+        >
+          Сдать решения
+        </button>
+      } @else if (preview()?.canApply) {
         <button type="button" appButton="primary" [disabled]="!!pending()" (click)="confirm()">
-          {{ assignment ? "Подтвердить назначение" : "Подтвердить сдачу" }}
+          Подтвердить назначение
         </button>
       } @else if (assignment && experts()?.length && !preview()) {
         <button
@@ -107,7 +124,8 @@
         >
           Проверить назначение
         </button>
-      } @else if (error() && !experts()) {
+      }
+      @if (error() && !experts()) {
         <button type="button" appButton="primary" [disabled]="!!pending()" (click)="check()">
           Проверить ещё раз
         </button>

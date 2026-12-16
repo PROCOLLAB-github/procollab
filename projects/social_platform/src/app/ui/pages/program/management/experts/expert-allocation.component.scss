@@ -1,3 +1,5 @@
+/** @format */
+
 .allocation-modal {
   display: grid;
   gap: 16px;
@@ -14,7 +16,6 @@
   }
 }
 
-.allocation-modal__quota,
 .allocation-modal__plan-head,
 .allocation-modal__line {
   display: flex;
@@ -24,21 +25,9 @@
   justify-content: space-between;
 }
 
-.allocation-modal__quota {
-  justify-content: flex-start;
-
-  input {
-    width: 96px;
-  }
-
-  p {
-    flex-basis: 100%;
-  }
-}
-
 .allocation-modal__choices {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: 1fr;
   gap: 12px;
 
   article {
@@ -108,4 +97,24 @@ fieldset {
   .allocation-modal__choices {
     grid-template-columns: 1fr;
   }
+}
+
+.allocation-modal__search {
+  display: grid;
+  gap: 8px;
+}
+
+.allocation-modal__pool {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px;
+  border-bottom: 1px solid var(--ui-border, #e1dee6);
+}
+
+.allocation-modal li span,
+.allocation-modal small {
+  display: block;
 }

@@ -10,6 +10,7 @@ import {
   input,
   model,
   output,
+  OnInit,
   viewChild,
 } from "@angular/core";
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from "@angular/forms";
@@ -50,9 +51,10 @@ import { IconComponent } from "../icon/icon.component";
   ],
   imports: [ClickOutsideModule, IconComponent],
 })
-export class SearchComponent implements ControlValueAccessor {
+export class SearchComponent implements ControlValueAccessor, OnInit {
   /** Текст подсказки */
   placeholder = input("");
+  readonly ariaLabel = input("Поиск");
 
   /** Тип поля ввода */
   type = input<"text" | "password" | "email">("text");
@@ -79,7 +81,7 @@ export class SearchComponent implements ControlValueAccessor {
   open = false;
   private readonly cdRef = inject(ChangeDetectorRef);
 
-  constructor() {
+  ngOnInit(): void {
     this.open = !this.openable();
   }
 
@@ -145,10 +147,7 @@ export class SearchComponent implements ControlValueAccessor {
   }
 
   /** Обработчик клика вне поля - сворачивает поиск */
-  onClickOutside(event: Event) {
-    event.stopPropagation();
-    event.preventDefault();
-
+  onClickOutside(_: Event) {
     this.onSwitchSearch(false);
   }
 }

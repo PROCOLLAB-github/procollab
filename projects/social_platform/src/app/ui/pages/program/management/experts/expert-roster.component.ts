@@ -41,7 +41,7 @@ import {
 })
 export class ExpertRosterComponent {
   readonly rows = input.required<ExpertRow[]>();
-  readonly selectedIds = input.required<Set<number | string>>();
+  readonly selectedIds = input.required<ReadonlySet<ExpertRow["id"]>>();
   readonly allSelected = input(false);
   readonly busy = input(false);
   readonly loading = input(false);

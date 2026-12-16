@@ -1,5 +1,4 @@
 /** @format */
-@use "styles/ui-foundation";
 
 :host {
   display: block;
@@ -57,14 +56,4 @@
       text-underline-offset: 2px;
     }
   }
-}
-
-.catalog-toolbar__create.ui-button {
-  @include ui-foundation.button;
-
-  gap: 8px;
-  min-height: 32px;
-  padding-inline: 20px;
-  font-size: 12px;
-  white-space: nowrap;
 }

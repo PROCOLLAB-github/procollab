@@ -4,15 +4,10 @@
   <div class="catalog-toolbar__search"><ng-content /></div>
   <div class="catalog-toolbar__action">
     @if (canCreate()) {
-      <button
-        appButton="primary"
-        type="button"
-        class="catalog-toolbar__create"
-        (click)="createProgram()"
-      >
-        <span>создать программу</span>
+      <app-button size="medium" customTypographyClass="text-body-12" (click)="createProgram()">
+        <span class="text-body-12">создать программу</span>
         <i appIcon icon="plus" appSquare="10" aria-hidden="true"></i>
-      </button>
+      </app-button>
     } @else if (canCreate() === false) {
       <app-interactive-tooltip label="Как создать программу?">
         <div class="creation-help">

@@ -107,7 +107,12 @@ async function setupRoster(tab: "experts" | "distribution", data = workspace) {
 
 async function setup(tab: "experts" | "distribution" = "distribution") {
   const { api, click, element, fixture } = await setupRoster(tab);
-  click(tab === "experts" ? "Пригласить эксперта" : "Изменить", element);
+  if (tab === "experts") {
+    element.querySelector<HTMLButtonElement>('[aria-label="Пригласить эксперта"]')!.click();
+    fixture.detectChanges();
+  } else {
+    click("Изменить", element);
+  }
   const selector = '[aria-labelledby="expert-action-title"]';
   await vi.waitFor(() => expect(document.querySelector(selector)).toBeTruthy());
   const dialog = document.querySelector<HTMLElement>(selector)!;
@@ -117,11 +122,17 @@ async function setup(tab: "experts" | "distribution" = "distribution") {
 }
 
 it("отправляет приглашение из формы без перезагрузки", async () => {
-  const { api, dialog, fixture } = await setup("experts");
+  const { api, dialog, fixture, options } = await setup("experts");
   const email = dialog.querySelector<HTMLInputElement>("#evaluation-expert-email")!;
   email.value = "guest@example.com";
   email.dispatchEvent(new Event("input"));
+  expect(options.every(option => !option.checked)).toBe(true);
   const submit = new Event("submit", { bubbles: true, cancelable: true });
+  email.closest("form")!.dispatchEvent(submit);
+  fixture.detectChanges();
+  expect(api.invite).not.toHaveBeenCalled();
+  expect(dialog.textContent).toContain("Выберите хотя бы один кейс");
+  options[0].click();
   email.closest("form")!.dispatchEvent(submit);
   fixture.detectChanges();
 
@@ -146,12 +157,14 @@ it("сохраняет выбранный кейс для эксперта и п
     cases: ["Кейс А"],
     experts: [workspace.experts[0], invitation],
   });
-  const select = element.querySelector<HTMLInputElement>(".experts__select-all input")!;
+  const select = element.querySelector<HTMLInputElement>(
+    'thead input[aria-label="Выбрать всех экспертов по фильтрам"]',
+  )!;
   select.click();
   fixture.detectChanges();
   const bulk = element.querySelector(".experts__roster-bulk")!;
   const resend = [...bulk.querySelectorAll("button")].find(
-    button => button.textContent?.trim() === "Отправить приглашения",
+    button => button.textContent?.trim() === "Отправить повторно",
   );
   expect(resend?.disabled).toBe(true);
   click("Изменить кейсы", bulk);
@@ -160,7 +173,7 @@ it("сохраняет выбранный кейс для эксперта и п
   const scopeDialog = document.querySelector<HTMLElement>(dialog)!;
   const choices = scopeDialog.querySelectorAll<HTMLInputElement>("fieldset input");
   choices[1].click();
-  click("Сохранить кейсы", scopeDialog);
+  click("Сохранить", scopeDialog);
   expect(api.bulkExperts).toHaveBeenCalledExactlyOnceWith(12, {
     action: "cases",
     revision: "assignment-revision",
@@ -187,7 +200,7 @@ it("открывает кейсы через меню и предлагает о
         }),
     ),
   );
-  element.querySelector<HTMLButtonElement>('[aria-label="Действия для Защищённый"]')!.click();
+  element.querySelector<HTMLButtonElement>('[aria-label="Действия эксперта: Защищённый"]')!.click();
   fixture.detectChanges();
   await vi.waitFor(() => expect(document.querySelector('[role="menu"]')).toBeTruthy());
   click("Изменить кейсы", document.querySelector('[role="menu"]')!);
@@ -197,7 +210,7 @@ it("открывает кейсы через меню и предлагает о
   const choices = dialog.querySelectorAll<HTMLInputElement>("fieldset input");
   expect(choices[1].checked).toBe(true);
   choices[0].click();
-  click("Сохранить кейсы", dialog);
+  click("Сохранить", dialog);
   expect(api.saveCaseScope).toHaveBeenCalledExactlyOnceWith(12, 8, {
     revision: "assignment-revision",
     allCases: true,
@@ -232,26 +245,103 @@ it("обновляет статус письма, пока приглашени�
   }
 });
 
-it("передаёт в Excel текущий поиск и статус экспертов", async () => {
+it("применяет и сбрасывает статус отдельно от черновика и передаёт фильтры в Excel", async () => {
   const { api, click, element, fixture } = await setupRoster("experts", {
     ...workspace,
     experts: [workspace.experts[0], invitation],
   });
+  const selector = '[aria-labelledby="experts-filter-title"]';
+  const openFilters = async (label: string) => {
+    click(label, element);
+    await vi.waitFor(() => expect(document.querySelector(selector)).toBeTruthy());
+    return document.querySelector<HTMLElement>(selector)!;
+  };
+  const draft = (dialog: HTMLElement, value: string) => {
+    const status = dialog.querySelector<HTMLSelectElement>("select")!;
+    status.value = value;
+    status.dispatchEvent(new Event("change"));
+    fixture.detectChanges();
+  };
+
+  let dialog = await openFilters("Фильтры");
+  draft(dialog, "pending");
+  expect(element.querySelectorAll("tbody tr")).toHaveLength(2);
+  dialog.querySelector<HTMLButtonElement>('[aria-label="Закрыть фильтры"]')!.click();
+  fixture.detectChanges();
+  await vi.waitFor(() => expect(document.querySelector(selector)).toBeNull());
+
+  dialog = await openFilters("Фильтры");
+  expect(dialog.querySelector("select")!.value).toBe("all");
+  draft(dialog, "pending");
+  click("Применить", dialog);
+  expect(element.querySelectorAll("tbody tr")).toHaveLength(1);
+  expect(element.querySelector("tbody")?.textContent).toContain(invitation.email);
+  await vi.waitFor(() => expect(document.querySelector(selector)).toBeNull());
+
   const search = element.querySelector<HTMLInputElement>('input[type="search"]')!;
   search.value = " pending ";
   search.dispatchEvent(new Event("input"));
-  click("Фильтры", element);
-  const selector = '[aria-labelledby="expert-action-title"]';
-  await vi.waitFor(() => expect(document.querySelector(selector)).toBeTruthy());
-  const dialog = document.querySelector<HTMLElement>(selector)!;
-  const status = dialog.querySelector<HTMLSelectElement>("select")!;
-  status.value = "pending";
-  status.dispatchEvent(new Event("change"));
   fixture.detectChanges();
-  click("Готово", dialog);
-  click("Скачать Excel", element);
+  element.querySelector<HTMLButtonElement>('[aria-label="Выгрузить экспертов в Excel"]')!.click();
   expect(api.exportExperts).toHaveBeenCalledExactlyOnceWith(12, "pending", "pending");
   expect(saveAs).toHaveBeenCalledWith(expect.any(Blob), "program-12-experts.xlsx");
+
+  search.value = "";
+  search.dispatchEvent(new Event("input"));
+  dialog = await openFilters("Фильтры · 1");
+  click("Сбросить", dialog);
+  expect(dialog.querySelector("select")!.value).toBe("all");
+  expect(element.querySelectorAll("tbody tr")).toHaveLength(1);
+  click("Применить", dialog);
+  expect(element.querySelectorAll("tbody tr")).toHaveLength(2);
+});
+
+it("выбирает экспертов со всех страниц по текущим фильтрам", async () => {
+  const { click, element, fixture } = await setupRoster("experts", {
+    ...workspace,
+    experts: [
+      ...Array.from({ length: 21 }, (_, index) => ({
+        ...workspace.experts[0],
+        id: index + 100,
+        email: "selected" + index + "@example.com",
+      })),
+      invitation,
+    ],
+  });
+  const search = element.querySelector<HTMLInputElement>('input[type="search"]')!;
+  search.value = "selected";
+  search.dispatchEvent(new Event("input"));
+  fixture.detectChanges();
+  expect(element.querySelectorAll("tbody tr")).toHaveLength(20);
+  element
+    .querySelector<HTMLInputElement>(
+      'thead input[aria-label="Выбрать всех экспертов по фильтрам"]',
+    )!
+    .click();
+  fixture.detectChanges();
+  expect(element.textContent).toContain("Выбрано экспертов: 21");
+  click("Далее", element);
+  expect(element.querySelector<HTMLInputElement>("tbody input")!.checked).toBe(true);
+  search.value = "pending";
+  search.dispatchEvent(new Event("input"));
+  fixture.detectChanges();
+  expect(element.querySelector(".experts__roster-bulk")).toBeNull();
+  expect(element.querySelector<HTMLInputElement>("tbody input")!.checked).toBe(false);
+});
+
+it("задаёт доступ к проектам без кейса при приглашении", async () => {
+  const { api, click, dialog, fixture, options } = await setup("experts");
+  const email = dialog.querySelector<HTMLInputElement>("#evaluation-expert-email")!;
+  email.value = "guest@example.com";
+  email.dispatchEvent(new Event("input"));
+  options[1].click();
+  expect(options[1].parentElement?.textContent?.trim()).toBe("Без кейса");
+  click("Отправить приглашение");
+  fixture.detectChanges();
+  expect(api.invite).toHaveBeenCalledExactlyOnceWith(12, "guest@example.com", {
+    allCases: false,
+    caseNames: [null],
+  });
 });
 
 describe("Ручное назначение эксперта", () => {
@@ -294,5 +384,72 @@ describe("Ручное назначение эксперта", () => {
       expertIds: [8, 10],
       mode: "replace",
     });
+  });
+});
+
+describe("Массовое распределение экспертов", () => {
+  const selector = '[aria-labelledby="expert-action-title"]';
+  const empty = { ...workspace.projects![0], experts: [] };
+
+  it("выбирает проекты на всех страницах фильтра и назначает эксперта одним запросом", async () => {
+    const projects = [
+      ...Array.from({ length: 22 }, (_, index) => ({
+        ...empty,
+        id: index + 1,
+        name: "Подходит " + (index + 1),
+        caseName: "Кейс",
+      })),
+      { ...empty, id: 99, name: "Другой кейс", caseName: "Другой" },
+    ];
+    const { api, click, element, fixture } = await setupRoster("distribution", {
+      ...workspace,
+      projects,
+    });
+    const search = element.querySelector<HTMLInputElement>('input[type="search"]')!;
+    search.value = "подходит";
+    search.dispatchEvent(new Event("input"));
+    fixture.detectChanges();
+    expect(element.querySelectorAll("tbody tr")).toHaveLength(20);
+    element.querySelector<HTMLInputElement>('thead input[type="checkbox"]')!.click();
+    fixture.detectChanges();
+    expect(element.textContent).toContain("Выбрано проектов: 22");
+    click("Назначить экспертов", element);
+    await vi.waitFor(() => expect(document.querySelector(selector)).toBeTruthy());
+    const dialog = document.querySelector<HTMLElement>(selector)!;
+    dialog.querySelector<HTMLInputElement>("fieldset input")!.click();
+    click("Назначить 22 проектам", dialog);
+    expect(api.saveProjectExperts).toHaveBeenCalledExactlyOnceWith(12, {
+      revision: workspace.revision,
+      projectIds: projects.slice(0, 22).map(project => project.id),
+      expertIds: [8],
+      mode: "add",
+    });
+  });
+
+  it("фильтрует проекты без экспертов и запрещает массовый выбор разных кейсов для назначения", async () => {
+    const projects = [
+      { ...empty, id: 1, name: "Без назначений 1", caseName: "Кейс" },
+      { ...empty, id: 2, name: "Без назначений 2", caseName: "Другой" },
+      { ...workspace.projects![0], name: "С назначениями" },
+    ];
+    const { api, click, element, fixture } = await setupRoster("distribution", {
+      ...workspace,
+      projects,
+    });
+    click("Фильтры", element);
+    const filters = '[aria-labelledby="experts-filter-title"]';
+    await vi.waitFor(() => expect(document.querySelector(filters)).toBeTruthy());
+    const dialog = document.querySelector<HTMLElement>(filters)!;
+    dialog.querySelector<HTMLInputElement>('[formControlName="unassigned"]')!.click();
+    click("Применить", dialog);
+    expect(element.querySelectorAll("tbody tr")).toHaveLength(2);
+    element.querySelector<HTMLInputElement>('thead input[type="checkbox"]')!.click();
+    fixture.detectChanges();
+    expect(element.textContent).toContain("Для ручного назначения выберите проекты одного кейса.");
+    const assign = [...element.querySelectorAll("button")].find(
+      button => button.textContent?.trim() === "Назначить экспертов",
+    );
+    expect(assign?.disabled).toBe(true);
+    expect(api.saveProjectExperts).not.toHaveBeenCalled();
   });
 });
