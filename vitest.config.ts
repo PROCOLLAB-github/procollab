@@ -31,6 +31,8 @@ export default defineConfig({
           },
         }
       : {}),
+    // В CI перезапускаем потоки между файлами, пока Angular и jsdom не исчерпали память.
+    poolOptions: process.env.CI ? { vmThreads: { memoryLimit: "768MB" } } : undefined,
     globals: true,
     environment: "jsdom",
     testTimeout: 10000,
