@@ -18,7 +18,8 @@ import {
 } from "@angular/core";
 import { MatProgressBarModule } from "@angular/material/progress-bar";
 import { DOCUMENT } from "@angular/common";
-import { RouterLink } from "@angular/router";
+import type { SheetData } from "write-excel-file/browser";
+import { SnackbarService } from "@domain/shared/snackbar.service";
 import { ExportFileInfoService } from "@api/export-file/facades/export-file-info.service";
 import { ProgramCaseSelection } from "@domain/program/program-case-analytics.model";
 import { ProgramAnalyticsInfoService } from "@api/program/facades/detail/program-analytics-info.service";
@@ -69,7 +70,6 @@ interface AnalyticsCaseRow extends ProgramAnalyticsCaseMetrics {
   styleUrl: "./analytics.component.scss",
   imports: [
     CdkMenuModule,
-    RouterLink,
     StateComponent,
     ButtonDirective,
     SectionHeaderComponent,
@@ -90,6 +90,7 @@ interface AnalyticsCaseRow extends ProgramAnalyticsCaseMetrics {
 export class ProgramAnalyticsComponent implements OnInit {
   private readonly analytics = inject(ProgramAnalyticsInfoService);
   private readonly currentProgram = inject(ProgramDetailMainUIInfoService).program;
+  private readonly snackbar = inject(SnackbarService);
   private readonly exports = inject(ExportFileInfoService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly zone = inject(NgZone);
@@ -125,6 +126,13 @@ export class ProgramAnalyticsComponent implements OnInit {
       new Date(this.currentTime()),
     ),
   );
+  protected readonly deadlinesHint = computed(() =>
+    [
+      "Текущий этап выделен. Даты показаны по времени вашего устройства.",
+      ...this.deadlines().map(deadline => `${deadline.label} — ${deadline.status.toLowerCase()}.`),
+    ].join(" "),
+  );
+  protected readonly caseExportPending = signal(false);
   protected readonly activeTooltip = signal<string | null>(null);
   protected readonly pinnedTooltip = signal<string | null>(null);
   protected readonly casesExpanded = signal(false);
@@ -340,6 +348,37 @@ export class ProgramAnalyticsComponent implements OnInit {
       point => point.registrations > 0 || point.submittedSolutions > 0,
     ),
   );
+
+  protected async downloadCases(): Promise<void> {
+    const programId = this.programId();
+    const overview = this.data();
+    const rows = this.caseRows();
+    if (programId === null || !overview || !rows.length || this.caseExportPending()) return;
+
+    const includeSubmitted = overview.cases.submissionApplicable;
+    const headers = ["Кейс", "Проекты", ...(includeSubmitted ? ["Сдано"] : []), "Участники"];
+    const sheetData: SheetData = [
+      headers.map(value => ({ type: String, value, fontWeight: "bold" })),
+      ...rows.map(row => [
+        { type: String, value: row.name },
+        { type: Number, value: row.projectsTotal },
+        ...(includeSubmitted ? [{ type: Number, value: row.submitted }] : []),
+        { type: Number, value: row.participantsTotal },
+      ]),
+    ];
+    this.caseExportPending.set(true);
+    try {
+      const { default: writeExcelFile } = await import("write-excel-file/browser");
+      await writeExcelFile(sheetData, {
+        sheet: "Кейсы",
+        columns: headers.map((_, index) => ({ width: index === 0 ? 48 : 16 })),
+      }).toFile(`program-${programId}-cases.xlsx`);
+    } catch {
+      this.snackbar.error("Не удалось выгрузить кейсы. Повторите попытку.");
+    } finally {
+      this.caseExportPending.set(false);
+    }
+  }
 
   protected async downloadRegions(kind: RegionExportKind): Promise<void> {
     const card = this.regionCards().find(item => item.key === kind);

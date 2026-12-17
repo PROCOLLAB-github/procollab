@@ -45,6 +45,7 @@ import { IconComponent } from "../icon/icon.component";
 export class TooltipComponent {
   protected readonly releaseDesktop = injectReleaseLayout(ReleaseDesktopLayoutService).desktop;
 
+  readonly keyboardAccessible = input(false);
   readonly mobileOverlay = signal(this.prefersTouch());
 
   private prefersTouch(): boolean {

@@ -7,7 +7,7 @@
           <button
             appButton="icon"
             type="button"
-            class="regions__export analytics__export-trigger"
+            class="analytics__download analytics__export-trigger"
             [cdkMenuTriggerFor]="solutionExports"
             [disabled]="exporting()"
             [attr.aria-busy]="exporting()"
@@ -70,6 +70,7 @@
             <div class="analytics__heading-row">
               <h2 class="summary-card__label text-body-10">{{ card.label }}</h2>
               <app-tooltip
+                [keyboardAccessible]="true"
                 [text]="card.tooltip"
                 [isVisible]="activeTooltip() === card.key"
                 [useOverlay]="true"
@@ -87,6 +88,7 @@
         <div class="analytics__heading-row">
           <h2 class="text-body-12" data-program-guide="analytics-attention">Требует внимания</h2>
           <app-tooltip
+            [keyboardAccessible]="true"
             text="Показатели, которые могут потребовать действия организатора."
             [isVisible]="activeTooltip() === 'attention'"
             [useOverlay]="true"
@@ -113,6 +115,7 @@
                 <strong>{{ row.value }}</strong>
               </button>
               <app-tooltip
+                [keyboardAccessible]="true"
                 [text]="row.tooltip"
                 [isVisible]="activeTooltip() === row.key"
                 [useOverlay]="true"
@@ -128,6 +131,7 @@
         <div class="analytics__heading-row">
           <h2 class="analytics-card__title">Сроки программы</h2>
           <app-tooltip
+            [keyboardAccessible]="true"
             text="Текущий этап выделен. Даты из настроек программы, по времени вашего устройства. Если отдельный срок приема решений не задан, действует срок регистрации."
             [isVisible]="activeTooltip() === 'deadlines'"
             [useOverlay]="true"
@@ -168,6 +172,7 @@
         <div class="analytics__heading-row">
           <h2 class="analytics-card__title">Воронка участников</h2>
           <app-tooltip
+            [keyboardAccessible]="true"
             text="Регистрация в программе → зафиксированное посещение платформы → участие в команде. Показано текущее состояние участников; посещение учитывается и до регистрации в этой программе."
             [isVisible]="activeTooltip() === 'participant-funnel'"
             [useOverlay]="true"
@@ -189,6 +194,7 @@
         <div class="analytics__heading-row">
           <h2 class="analytics-card__title">Воронка заявок</h2>
           <app-tooltip
+            [keyboardAccessible]="true"
             text="Путь заявок программы от создания до завершения работы."
             [isVisible]="activeTooltip() === 'solution-funnel'"
             [useOverlay]="true"
@@ -223,6 +229,7 @@
               </p>
             </div>
             <app-tooltip
+              [keyboardAccessible]="true"
               text="Доля выполненных назначений экспертов. Назначение выполнено, когда эксперт заполнил все критерии сданного решения."
               [isVisible]="activeTooltip() === 'evaluation-status'"
               [useOverlay]="true"
@@ -269,6 +276,7 @@
         <div class="analytics__heading-row">
           <h2 class="cases-card__title" id="solution-analytics-cases-title">Кейсы</h2>
           <app-tooltip
+            [keyboardAccessible]="true"
             text="Распределение заявок и участников по кейсам программы."
             [isVisible]="activeTooltip() === 'cases'"
             [useOverlay]="true"
@@ -364,6 +372,7 @@
             }
           </div>
           <app-tooltip
+            [keyboardAccessible]="true"
             [text]="
               overview.solutionFunnel.submissionApplicable
                 ? 'Ежедневные новые регистрации и отправленные решения за последние 30 дней.'
@@ -391,6 +400,7 @@
         <div class="analytics__heading-row">
           <h2 class="text-body-12">Регионы участников</h2>
           <app-tooltip
+            [keyboardAccessible]="true"
             text="Количество участников программы по региону, указанному в профиле."
             [isVisible]="activeTooltip() === 'participant-regions'"
             [useOverlay]="true"
@@ -414,6 +424,7 @@
         <div class="analytics__heading-row">
           <h2 class="analytics-card__title">Материалы решений</h2>
           <app-tooltip
+            [keyboardAccessible]="true"
             text="Учитываются только поля, применимые к заявке. Число 0 и ответ «Нет» считаются заполненными. Нажмите на поле, чтобы увидеть заявки без ответа."
             [isVisible]="activeTooltip() === 'field-coverage'"
             [useOverlay]="true"

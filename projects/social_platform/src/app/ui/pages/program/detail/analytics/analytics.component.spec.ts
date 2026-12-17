@@ -1,5 +1,6 @@
 /** @format */
 
+import { SnackbarService } from "@domain/shared/snackbar.service";
 import { ProgramRepositoryPort } from "@domain/program/ports/program.repository.port";
 
 import { signal } from "@angular/core";
@@ -27,6 +28,8 @@ import { delayedExpert, scoreDetail } from "@domain/program/program-analytics-as
 import { AnalyticsDrilldownComponent } from "./drilldown/analytics-drilldown.component";
 import { ProgramScheduleDates } from "@utils/program-deadlines";
 
+const { writeCases, saveCases } = vi.hoisted(() => ({ writeCases: vi.fn(), saveCases: vi.fn() }));
+vi.mock("write-excel-file/browser", () => ({ default: writeCases }));
 vi.mock("@utils/export-regions", () => ({ exportRegions: vi.fn().mockResolvedValue(undefined) }));
 
 vi.mock("chart.js", async importOriginal => {
@@ -146,6 +149,8 @@ describe("ProgramAnalyticsComponent", () => {
   };
 
   beforeEach(() => {
+    saveCases.mockReset().mockResolvedValue(undefined);
+    writeCases.mockReset().mockReturnValue({ toFile: saveCases });
     vi.mocked(exportRegions).mockReset().mockResolvedValue(undefined);
     vi.stubGlobal("matchMedia", () => ({
       matches: true,
@@ -210,6 +215,86 @@ describe("ProgramAnalyticsComponent", () => {
         },
       })
       .compileComponents();
+  });
+
+  it.each([true, false])(
+    "выгружает все кейсы по данным обзора, включая свёрнутые, со сдачей %s",
+    async applicable => {
+      const cases = overview().cases;
+      cases.items = Array.from({ length: 10 }, (_, i) => ({
+        ...cases.items[0],
+        name: i === 9 ? "=A1" : "Кейс " + i,
+      }));
+      cases.submissionApplicable = applicable;
+      data.set(overview({ cases }));
+      const fixture = TestBed.createComponent(ProgramAnalyticsComponent);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelectorAll(".cases-card__list li").length).toBe(8);
+      const trigger = host.querySelector<HTMLButtonElement>(
+        '[aria-label="Скачать сводку по кейсам в Excel"]',
+      )!;
+      trigger.click();
+      trigger.click();
+      await vi.waitFor(() => expect(saveCases).toHaveBeenCalledWith("program-12-cases.xlsx"));
+      expect(writeCases).toHaveBeenCalledTimes(1);
+      const [sheet, options] = writeCases.mock.calls[0];
+      const values = sheet.map((row: { value: string | number }[]) => row.map(cell => cell.value));
+      expect(options.sheet).toBe("Кейсы");
+      expect(values).toHaveLength(12);
+      expect(values[0]).toEqual(
+        applicable ? ["Кейс", "Проекты", "Сдано", "Участники"] : ["Кейс", "Проекты", "Участники"],
+      );
+      expect(values[10]).toEqual(applicable ? ["=A1", 3, 2, 7] : ["=A1", 3, 7]);
+      expect(sheet[10][0].type).toBe(String);
+      expect(values[11]).toEqual(
+        applicable ? ["Без выбранного кейса", 2, 0, 3] : ["Без выбранного кейса", 2, 3],
+      );
+    },
+  );
+
+  it("повторяет выгрузку после ошибки и не выгружает пустой список", async () => {
+    const error = vi.spyOn(TestBed.inject(SnackbarService), "error");
+    saveCases.mockRejectedValueOnce(new Error("details"));
+    const fixture = TestBed.createComponent(ProgramAnalyticsComponent);
+    fixture.detectChanges();
+    const trigger = fixture.nativeElement.querySelector(
+      '[aria-label="Скачать сводку по кейсам в Excel"]',
+    ) as HTMLButtonElement;
+    trigger.click();
+    await vi.waitFor(() =>
+      expect(error).toHaveBeenCalledWith("Не удалось выгрузить кейсы. Повторите попытку."),
+    );
+    fixture.detectChanges();
+    expect(trigger.disabled).toBe(false);
+    trigger.click();
+    await vi.waitFor(() => expect(saveCases).toHaveBeenCalledTimes(2));
+    const cases = overview().cases;
+    data.set(
+      overview({
+        cases: { ...cases, items: [], withoutCase: { ...cases.withoutCase, projectsTotal: 0 } },
+      }),
+    );
+    fixture.detectChanges();
+    expect(trigger.disabled).toBe(true);
+    error.mockRestore();
+  });
+
+  it("открывает подсказку показателя с клавиатуры и закрывает по Escape", () => {
+    const fixture = TestBed.createComponent(ProgramAnalyticsComponent);
+    fixture.detectChanges();
+    const hint = fixture.nativeElement.querySelector(
+      '.summary-card app-tooltip [role="button"]',
+    ) as HTMLElement;
+    expect(hint.tabIndex).toBe(0);
+    for (const key of ["Enter", " "]) {
+      hint.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+      fixture.detectChanges();
+      expect(hint.getAttribute("aria-expanded")).toBe("true");
+      hint.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      fixture.detectChanges();
+      expect(hint.getAttribute("aria-expanded")).toBe("false");
+    }
   });
 
   it("показывает ссылки на списки только в контексте программы организатора", () => {

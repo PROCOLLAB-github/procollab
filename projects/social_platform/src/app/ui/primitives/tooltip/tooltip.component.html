@@ -1,6 +1,6 @@
 <!-- @format -->
 <!-- Desktop сохраняет production-разметку; адаптив ниже 1000px. -->
-@if (releaseDesktop()) {
+@if (releaseDesktop() && !keyboardAccessible()) {
   <i
     cdkOverlayOrigin
     #tooltipOrigin="cdkOverlayOrigin"
@@ -59,7 +59,11 @@
     (mouseleave)="!mobileOverlay() && hide.emit()"
     (click)="$event.stopPropagation(); isVisible() ? hide.emit() : show.emit()"
     (keydown.enter)="$event.stopPropagation(); isVisible() ? hide.emit() : show.emit()"
+    (keydown.space)="
+      $event.preventDefault(); $event.stopPropagation(); isVisible() ? hide.emit() : show.emit()
+    "
     (keydown.escape)="hide.emit()"
+    (blur)="keyboardAccessible() && hide.emit()"
     [style.color]="color() === 'accent' ? 'var(--accent)' : 'var(--grey-for-text)'"
   ></i>
   @if (!useOverlay() && !mobileOverlay()) {

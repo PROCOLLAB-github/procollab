@@ -13,32 +13,33 @@
   <div class="analytics">
     <header class="analytics__header">
       <app-section-header title="Аналитика" titleId="program-analytics-title">
-        @if (data()) {
-          <button
-            appButton="icon"
-            type="button"
-            sectionHeaderAction
-            class="regions__export analytics__export-trigger"
-            data-program-guide="analytics-export"
-            [cdkMenuTriggerFor]="analyticsExports"
-            [disabled]="loadingExports()"
-            [attr.aria-busy]="loadingExports()"
-            aria-label="Выгрузить данные программы"
-            title="Выгрузить данные программы"
-          >
-            <i appIcon icon="download" appSquare="18" aria-hidden="true"></i>
-          </button>
-          <ng-template #analyticsExports>
-            <div cdkMenu class="analytics-export-menu" aria-label="Выгрузки программы">
-              <button cdkMenuItem type="button" (click)="downloadProgram()">Вся программа</button>
-              <button cdkMenuItem type="button" (click)="downloadProjects()">Все проекты</button>
-              <button cdkMenuItem type="button" (click)="downloadSubmittedProjects()">
-                Сданные проекты
-              </button>
-              <button cdkMenuItem type="button" (click)="downloadRates()">Оценки проектов</button>
-            </div>
-          </ng-template>
-        }
+        <div class="analytics__title-actions">
+          @if (data()) {
+            <button
+              appButton="icon"
+              type="button"
+              class="analytics__download analytics__export-trigger"
+              data-program-guide="analytics-export"
+              [cdkMenuTriggerFor]="analyticsExports"
+              [disabled]="loadingExports()"
+              [attr.aria-busy]="loadingExports()"
+              aria-label="Выгрузить данные программы"
+              title="Выгрузить данные программы"
+            >
+              <i appIcon icon="download" appSquare="18" aria-hidden="true"></i>
+            </button>
+            <ng-template #analyticsExports>
+              <div cdkMenu class="analytics-export-menu" aria-label="Выгрузки программы">
+                <button cdkMenuItem type="button" (click)="downloadProgram()">Вся программа</button>
+                <button cdkMenuItem type="button" (click)="downloadProjects()">Все проекты</button>
+                <button cdkMenuItem type="button" (click)="downloadSubmittedProjects()">
+                  Сданные проекты
+                </button>
+                <button cdkMenuItem type="button" (click)="downloadRates()">Оценки проектов</button>
+              </div>
+            </ng-template>
+          }
+        </div>
       </app-section-header>
       @if (loadingExports()) {
         <p class="text-body-10" role="status">Подготавливаем Excel…</p>
@@ -98,6 +99,7 @@
               }}</strong>
             </div>
             <app-tooltip
+              [keyboardAccessible]="true"
               data-testid="metric-tooltip"
               [text]="card.tooltip"
               [isVisible]="isTooltipVisible(card.key)"
@@ -120,6 +122,7 @@
           <div class="analytics__heading-row">
             <h2 class="text-body-12">Требует внимания</h2>
             <app-tooltip
+              [keyboardAccessible]="true"
               text="Показатели, которые могут потребовать действия организатора."
               [isVisible]="isTooltipVisible('attention')"
               [useOverlay]="true"
@@ -128,7 +131,7 @@
               (hide)="hideTooltip('attention')"
             ></app-tooltip>
           </div>
-          @if (hasValues(attention()) || data()?.attention?.projectsNotSubmitted?.applicable) {
+          @if (attention().length) {
             <ul class="attention__list">
               @for (item of attention(); track item.key) {
                 <li
@@ -136,10 +139,10 @@
                   [attr.data-attention-kind]="item.key"
                 >
                   <button
-                    appButton="primary"
                     #attentionTrigger
                     type="button"
                     class="attention__action"
+                    aria-haspopup="dialog"
                     [disabled]="item.value === 0"
                     (click)="
                       drilldown.openAttention(
@@ -152,20 +155,6 @@
                       )
                     "
                   >
-                    <span class="attention__icon"
-                      ><i
-                        appIcon
-                        [icon]="
-                          item.key === 'without-visit'
-                            ? 'person'
-                            : item.key === 'without-team'
-                              ? 'analytics-team'
-                              : 'pen'
-                        "
-                        appSquare="20"
-                        aria-hidden="true"
-                      ></i
-                    ></span>
                     <span class="text-body-10">{{ item.label }}</span
                     ><strong>{{ item.value }}</strong>
                   </button>
@@ -192,7 +181,10 @@
             </ul>
           }
           @if (!hasValues(attention())) {
-            <p class="analytics-empty-state attention__empty text-body-10">
+            <p
+              class="analytics-empty-state attention__empty text-body-10"
+              [class.cdk-visually-hidden]="attention().length > 0"
+            >
               Ничего не требует внимания
             </p>
           }
@@ -201,7 +193,8 @@
           <div class="analytics__heading-row">
             <h2 class="analytics-card__title">Сроки программы</h2>
             <app-tooltip
-              text="Текущий этап выделен. Даты из настроек программы, по времени вашего устройства. Если отдельный срок приема решений не задан, действует срок регистрации."
+              [keyboardAccessible]="true"
+              [text]="deadlinesHint()"
               [isVisible]="isTooltipVisible('program-deadlines')"
               [useOverlay]="true"
               (click)="toggleTooltip('program-deadlines')"
@@ -217,16 +210,16 @@
                   [class.program-deadlines__row--active]="deadline.active"
                   [class.program-deadlines__row--ended]="deadline.ended"
                   [attr.data-deadline]="deadline.key"
+                  [attr.title]="deadline.status"
+                  [attr.aria-current]="deadline.active ? 'step' : null"
                 >
-                  <div class="program-deadlines__content">
-                    <h3 class="program-deadlines__label">{{ deadline.label }}</h3>
-                    <time class="program-deadlines__date" [attr.datetime]="deadline.datetime">
-                      {{ deadline.dateLabel }}
-                    </time>
-                    @if (deadline.usesRegistrationDeadline) {
-                      <span class="program-deadlines__hint">По сроку регистрации</span>
-                    }
-                  </div>
+                  <h3 class="program-deadlines__label">{{ deadline.label }}</h3>
+                  <time class="program-deadlines__date" [attr.datetime]="deadline.datetime">
+                    {{ deadline.dateLabel }}
+                  </time>
+                  @if (deadline.usesRegistrationDeadline) {
+                    <span class="cdk-visually-hidden">По сроку регистрации</span>
+                  }
                   <span class="program-deadlines__status">{{ deadline.status }}</span>
                 </li>
               }
@@ -246,6 +239,7 @@
           <div class="analytics__heading-row">
             <h2 class="text-body-12">Воронка участников</h2>
             <app-tooltip
+              [keyboardAccessible]="true"
               text="Регистрация в программе → зафиксированное посещение платформы → участие в команде. Показано текущее состояние участников; посещение учитывается и до регистрации в этой программе."
               [isVisible]="isTooltipVisible('participant-funnel')"
               [useOverlay]="true"
@@ -269,6 +263,7 @@
           <div class="analytics__heading-row">
             <h2 class="text-body-12">Воронка проектов</h2>
             <app-tooltip
+              [keyboardAccessible]="true"
               text="Путь проектов программы от создания до оценки."
               [isVisible]="isTooltipVisible('solution-funnel')"
               [useOverlay]="true"
@@ -292,11 +287,9 @@
       <section class="analytics-grid analytics-grid--evaluation" aria-label="Ход оценивания">
         <article class="analytics-card evaluation" data-testid="evaluation-statuses">
           <div class="analytics__heading-row">
-            <div>
-              <h2 class="analytics-card__title">Ход оценивания</h2>
-              <p class="evaluation__mode analytics-card__subtitle">{{ evaluationModeLabel() }}</p>
-            </div>
+            <h2 class="analytics-card__title">Ход оценивания</h2>
             <app-tooltip
+              [keyboardAccessible]="true"
               text="Доля выполненных назначений экспертов. Назначение выполнено, когда эксперт заполнил все критерии сданного проекта."
               [isVisible]="isTooltipVisible('evaluation-status')"
               [useOverlay]="true"
@@ -305,6 +298,7 @@
               (hide)="hideTooltip('evaluation-status')"
             ></app-tooltip>
           </div>
+          <p class="evaluation__mode analytics-card__subtitle">{{ evaluationModeLabel() }}</p>
           <app-analytics-evaluation-progress
             [programId]="programId()"
             [status]="overview.evaluationStatus"
@@ -318,6 +312,7 @@
           <div class="analytics__heading-row">
             <h2 class="cases-card__title" id="analytics-cases-title">Кейсы</h2>
             <app-tooltip
+              [keyboardAccessible]="true"
               text="Распределение проектов и участников по кейсам программы. Один участник может учитываться в нескольких кейсах."
               [isVisible]="isTooltipVisible('cases')"
               [useOverlay]="true"
@@ -325,6 +320,18 @@
               (show)="showTooltip('cases')"
               (hide)="hideTooltip('cases')"
             ></app-tooltip>
+            <button
+              appButton="icon"
+              type="button"
+              class="analytics__download"
+              aria-label="Скачать сводку по кейсам в Excel"
+              title="Скачать сводку по кейсам в Excel"
+              [disabled]="!caseRows().length || caseExportPending()"
+              [attr.aria-busy]="caseExportPending()"
+              (click)="downloadCases()"
+            >
+              <i appIcon icon="download" appSquare="18" aria-hidden="true"></i>
+            </button>
           </div>
           @if (caseEmptyMessage(); as message) {
             <p class="analytics-empty-state text-body-10">{{ message }}</p>
@@ -406,13 +413,9 @@
 
         <article class="activity" data-testid="activity-dynamics">
           <div class="analytics__heading-row">
-            <div>
-              <h2 class="analytics-card__title">Динамика активности</h2>
-              @if (hasActivity()) {
-                <p class="activity__note analytics-card__subtitle">Последние 30 дней</p>
-              }
-            </div>
+            <h2 class="analytics-card__title">Динамика активности</h2>
             <app-tooltip
+              [keyboardAccessible]="true"
               text="Ежедневные новые регистрации и отправленные решения за последние 30 дней."
               [isVisible]="isTooltipVisible('activity')"
               [useOverlay]="true"
@@ -423,6 +426,7 @@
             ></app-tooltip>
           </div>
           @if (hasActivity()) {
+            <p class="activity__note analytics-card__subtitle">Последние 30 дней</p>
             <app-analytics-activity-chart [points]="overview.activity" />
           } @else {
             <p class="analytics-empty-state text-body-12">
@@ -441,10 +445,19 @@
           >
             <div class="analytics__heading-row">
               <h2 [id]="card.key + '-title'" class="text-body-12">{{ card.title }}</h2>
+              <app-tooltip
+                [keyboardAccessible]="true"
+                [text]="card.tooltip"
+                [isVisible]="isTooltipVisible(card.key)"
+                [useOverlay]="true"
+                (click)="toggleTooltip(card.key)"
+                (show)="showTooltip(card.key)"
+                (hide)="hideTooltip(card.key)"
+              ></app-tooltip>
               <button
-                appButton="secondary"
+                appButton="icon"
                 type="button"
-                class="regions__export"
+                class="analytics__download regions__export"
                 [attr.aria-label]="'Выгрузить ' + card.title.toLowerCase() + ' в Excel'"
                 [attr.title]="card.items.length ? 'Скачать XLSX' : 'Нет данных для выгрузки'"
                 [disabled]="!card.items.length || regionExportState()[card.key].pending"
@@ -453,14 +466,6 @@
               >
                 <i appIcon icon="download" appSquare="18" aria-hidden="true"></i>
               </button>
-              <app-tooltip
-                [text]="card.tooltip"
-                [isVisible]="isTooltipVisible(card.key)"
-                [useOverlay]="true"
-                (click)="toggleTooltip(card.key)"
-                (show)="showTooltip(card.key)"
-                (hide)="hideTooltip(card.key)"
-              ></app-tooltip>
             </div>
             @if (regionExportState()[card.key].pending) {
               <app-state
