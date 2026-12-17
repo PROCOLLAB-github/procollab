@@ -91,6 +91,7 @@ export class EvaluationManagementComponent {
     () => SECTIONS.find(section => section.key === this.routeSection())?.key ?? "criteria",
   );
   protected readonly expertsBusy = signal(false);
+  protected readonly projectExpertsDirty = signal(false);
   protected readonly solutionExpertStatus = signal({ dirty: false, busy: false });
   protected readonly discardOpen = signal(false);
 
@@ -109,6 +110,20 @@ export class EvaluationManagementComponent {
     void this.router.navigateByUrl(AppRoutes.program.management(programId, "experts"));
   }
 
+  protected updateAllocationExpert(filter: string): void {
+    const current = this.allocationExpertId();
+    if (this.section() !== "allocation" || current === null) return;
+    const expert = filter.startsWith("expert:") ? Number(filter.slice(7)) : null;
+    if (expert === current) return;
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { expert },
+      queryParamsHandling: "merge",
+      preserveFragment: true,
+      replaceUrl: true,
+    });
+  }
+
   protected resolveDiscard(allow: boolean): void {
     this.discardOpen.set(false);
     this.finishDiscard?.(allow);
@@ -118,14 +133,15 @@ export class EvaluationManagementComponent {
 
   canLeave(): boolean | Promise<boolean> {
     const criteria = this.criteria();
-    const solutionExperts =
-      this.program()?.solutionStorageMode === "solution" &&
-      (this.section() === "experts" || this.section() === "allocation")
-        ? this.solutionExpertStatus()
-        : null;
+    const isExpertSection = this.section() === "experts" || this.section() === "allocation";
+    const solutionMode = this.program()?.solutionStorageMode === "solution";
+    const solutionExperts = isExpertSection && solutionMode ? this.solutionExpertStatus() : null;
+    const projectDirty = isExpertSection && !solutionMode && this.projectExpertsDirty();
     if (this.expertsBusy() || solutionExperts?.busy || criteria?.loading() || criteria?.saving()) {
       return false;
     }
-    return (!criteria?.dirty() && !solutionExperts?.dirty) || this.confirmDiscard();
+    return (
+      (!criteria?.dirty() && !solutionExperts?.dirty && !projectDirty) || this.confirmDiscard()
+    );
   }
 }

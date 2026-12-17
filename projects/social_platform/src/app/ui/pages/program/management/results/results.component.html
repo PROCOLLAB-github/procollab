@@ -5,9 +5,11 @@
   [class.results--unscored]="snapshot() && !snapshot()?.hasNumericCriteria"
   [attr.aria-busy]="loading()"
 >
-  <app-transient-notice [source]="exportSuccess" (dismissed)="exportSuccess.set(false)"
-    >Выгрузка Excel скачана.</app-transient-notice
-  >
+  @if (exportSuccess()) {
+    <app-transient-notice [source]="exportSuccess" (dismissed)="exportSuccess.set(false)">
+      Выгрузка Excel скачана.
+    </app-transient-notice>
+  }
   <app-section-header
     [title]="
       snapshot() && !snapshot()?.hasNumericCriteria
@@ -331,8 +333,9 @@
         двух знаков.
       </p>
       <p>
-        Место появляется после получения {{ snapshot()?.requiredEvaluators }} полных оценок. Места
-        рассчитываются внутри кейса, равные баллы дают одинаковое место.
+        Для места в рейтинге нужны полные оценки от разных экспертов. Требуемое число оценок —
+        {{ snapshot()?.requiredEvaluators }}. Места рассчитываются внутри кейса, равные баллы дают
+        одинаковое место.
       </p>
     } @else {
       <fieldset class="results__scope">

@@ -89,6 +89,29 @@ describe("Organizer evaluation criteria", () => {
     component.discard();
     expect(component.locked()).toBe(true);
   });
+  it("показывает шкалу и позволяет переключать Да и Нет в предпросмотре без сохранения", async () => {
+    const { component, fixture } = await setup();
+    component.edit();
+    component.editor.patchValue({ name: "Есть прототип", type: "bool" });
+    component.apply();
+    component.openPreview();
+    await fixture.whenStable();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    fixture.detectChanges();
+    const preview = document.querySelector("app-assessment-form")!;
+    expect(preview.querySelector("input[type=number]")?.getAttribute("placeholder")).toBe(
+      "Введите баллы",
+    );
+    const choices = preview.querySelectorAll<HTMLInputElement>("input[type=radio]");
+    expect(choices).toHaveLength(2);
+    const id = component.previewCriteria().find(c => c.type === "bool")!.id;
+    choices[0].click();
+    expect(component.previewControl().controls[id].value).toBe(true);
+    choices[1].click();
+    expect(component.previewControl().controls[id].value).toBe(false);
+    expect(choices[0].checked).toBe(false);
+    expect(api.saveCriteria).not.toHaveBeenCalled();
+  });
   it("locked snapshot stays readable; preview makes no API writes", async () => {
     const { fixture, component, pending } = await setup();
     pending.next({ ...initial(), locked: true });

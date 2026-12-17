@@ -73,7 +73,6 @@ export class ManagementProjectFormComponent {
   readonly programId = input.required<number>();
   readonly focusCases = input(false);
   readonly confirmDiscard = input.required<() => Promise<boolean>>();
-  readonly statusChange = output<{ dirty: boolean; busy: boolean }>();
   readonly savedAt = output<string>();
   readonly materials = output<void>();
   readonly materialsUrl = computed(
@@ -112,6 +111,7 @@ export class ManagementProjectFormComponent {
   readonly removed = signal<{ field: ManagementFormField; index: number } | null>(null);
   readonly loading = signal(false);
   readonly saving = signal(false);
+  readonly busy = computed(() => this.saving() || this.loading());
   readonly error = signal<string | null>(null);
   readonly conflict = signal(false);
   readonly caseIndex = signal<number | null>(null); // -1 is new
@@ -182,9 +182,6 @@ export class ManagementProjectFormComponent {
         this.load(id);
       });
     });
-    effect(() =>
-      this.statusChange.emit({ dirty: this.dirty(), busy: this.saving() || this.loading() }),
-    );
     effect(() => {
       if (this.focusCases()) this.casesOpen.set(true);
     });
@@ -534,9 +531,11 @@ export class ManagementProjectFormComponent {
         : "Все поля заполнены. Форма готова к сдаче. Это предпросмотр — решение не отправлено.",
     );
   }
-  previewError(control: FormControl): string | null {
+  previewError(name: string, control: FormControl): string | null {
     if (!control.touched) return null;
-    if (control.hasError("required")) return "Заполните поле перед сдачей решения.";
+    if (control.hasError("required")) {
+      return name === "case" ? "Выберите кейс." : "Заполните поле перед сдачей решения.";
+    }
     if (control.hasError("caseUnavailable")) return "Выберите один из доступных вариантов.";
     if (control.hasError("url"))
       return "Введите ссылку, которая начинается с http:// или https://.";

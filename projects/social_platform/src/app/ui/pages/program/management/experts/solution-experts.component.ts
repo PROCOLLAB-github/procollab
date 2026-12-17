@@ -156,6 +156,7 @@ export class SolutionExpertsComponent {
   readonly distributionSelection = signal(new Set<number>());
   readonly tab = input<"experts" | "distribution">("experts");
   readonly allocationExpertId = input<number | null>(null);
+  readonly allocationExpertChange = output<string>();
   readonly modal = signal<"invite" | "scope" | "assignments" | "method" | null>(null);
   readonly selected = signal<ExpertRow | null>(null);
   readonly selectedExperts = signal(new Set<number | string>());
@@ -185,6 +186,7 @@ export class SolutionExpertsComponent {
     validators: [Validators.required, Validators.email, Validators.maxLength(254)],
   });
   readonly emailValue = toSignal(this.email.valueChanges, { initialValue: "" });
+  readonly inviteAttempted = signal(false);
   readonly quota = new FormControl<number | null>(1, {
     validators: [
       Validators.required,
@@ -237,7 +239,7 @@ export class SolutionExpertsComponent {
   readonly dirty = computed(() => {
     switch (this.modal()) {
       case "invite":
-        return !!this.emailValue() || this.scopeKey() !== "all";
+        return !!this.emailValue().trim() || this.scopeKey() !== "all";
       case "scope":
         return this.scopeKey() !== this.initialScope();
       case "method":
@@ -364,6 +366,7 @@ export class SolutionExpertsComponent {
       if (draft.case !== this.caseFilter.value) this.caseFilter.setValue(draft.case);
       const expert = draft.unassigned ? "unassigned" : draft.expert;
       if (expert !== this.expertFilter.value) this.expertFilter.setValue(expert);
+      if (this.allocationExpertId() !== null) this.allocationExpertChange.emit(expert);
     }
     this.filtersOpen.set(false);
   }
@@ -391,9 +394,13 @@ export class SolutionExpertsComponent {
     if (action !== "cases" && !this.canBulkInvite()) return;
     if (action === "cases" && !this.bulkScope()) {
       this.open("scope");
+      if (this.modal() !== "scope") return;
       this.bulkScope.set(true);
+      this.scopeAll.set(false);
+      this.initialScope.set(this.scopeKey());
       return;
     }
+    if (action === "cases" && !this.scopeAll() && !this.scopeCases().size) return;
     this.write(
       this.roster.bulkExperts(this.programId(), {
         action,
@@ -424,10 +431,18 @@ export class SolutionExpertsComponent {
     )
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.clearDistributionSelection());
+    let previousExpert: string | null = null;
     effect(() => {
       const expertId = this.allocationExpertId();
-      const expert = expertId ? "expert:" + expertId : "all";
-      if (expert !== this.expertFilter.value) untracked(() => this.expertFilter.setValue(expert));
+      const expert = expertId === null ? null : "expert:" + expertId;
+      untracked(() => {
+        if (expert !== null && expert !== this.expertFilter.value) {
+          this.expertFilter.setValue(expert);
+        } else if (expert === null && this.expertFilter.value === previousExpert) {
+          this.expertFilter.setValue("all");
+        }
+        previousExpert = expert;
+      });
     });
     effect(() => {
       this.tab();
@@ -566,6 +581,7 @@ export class SolutionExpertsComponent {
     this.dialogError.set(null);
     this.quotaPreview.set(null);
     this.email.reset("");
+    this.inviteAttempted.set(false);
     this.scopeAll.set(expert?.allCases ?? true);
     this.scopeCases.set(new Set(expert?.caseNames ?? []));
     this.initialScope.set(this.scopeKey());
@@ -713,10 +729,9 @@ export class SolutionExpertsComponent {
   }
   invite(): void {
     if (this.busy()) return;
-    if (this.email.invalid) {
-      this.email.markAsTouched();
-      return;
-    }
+    this.email.setValue(this.email.value.trim());
+    this.inviteAttempted.set(true);
+    if (this.email.invalid) return;
     if (!this.scopeAll() && !this.scopeCases().size) {
       this.dialogError.set({
         message: "Выберите хотя бы один кейс или отметьте «Все кейсы».",

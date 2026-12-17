@@ -67,15 +67,12 @@
       font-weight: 600;
     }
 
-    select {
+    select.ui-field {
       @include ui-foundation.control;
 
-      min-height: 44px;
-      padding-inline: 12px;
-      color: var(--black);
-      background: var(--light-white);
-      border: 1px solid var(--medium-grey-for-outline);
-      border-radius: 8px;
+      width: 100%;
+      min-height: 48px;
+      padding-inline: 12px 44px;
     }
 
     footer {
@@ -127,6 +124,13 @@
   &__team-heading {
     align-items: center;
     justify-content: space-between;
+  }
+
+  &__team-close.ui-button {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    padding: 0;
   }
 
   &__team-member {

@@ -26,6 +26,17 @@
     }
   }
 
+  @media (max-width: 999px) {
+    &__action ::ng-deep app-button > button {
+      width: max-content;
+      max-width: 100%;
+      min-height: 44px;
+      max-height: none;
+      padding-inline: 16px;
+      font-size: 14px;
+    }
+  }
+
   @media (min-width: 1000px) {
     grid-template-columns: minmax(0, 1fr);
 

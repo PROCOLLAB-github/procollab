@@ -176,6 +176,15 @@
     border-color 0.2s,
     box-shadow 0.2s;
 
+  &:is(select) {
+    padding-right: 44px;
+    appearance: none;
+    background-image: url("/assets/icons/svg/chevron-down.svg");
+    background-repeat: no-repeat;
+    background-position: right 16px center;
+    background-size: 14px;
+  }
+
   &::placeholder {
     color: var(--dark-grey);
   }

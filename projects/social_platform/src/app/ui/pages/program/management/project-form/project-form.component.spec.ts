@@ -107,7 +107,9 @@ describe("Organizer cases and common fields", () => {
     expect(component.previewOpen()).toBe(true);
     component.previewSubmit();
     expect(component.previewInvalid()).toBe(true);
-    expect(component.previewForm.get("case")?.hasError("required")).toBe(true);
+    const caseControl = component.previewForm.controls["case"];
+    expect(caseControl.hasError("required")).toBe(true);
+    expect(component.previewError("case", caseControl)).toBe("Выберите кейс.");
     component.previewDraft();
     expect(component.previewInvalid()).toBe(false);
     expect(component.previewMessage()).toContain("Черновик сохранен");

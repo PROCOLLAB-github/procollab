@@ -885,7 +885,7 @@
             </div>
           </div>
 
-          <div class="info__body">
+          <div class="info__body" [class.info__body--program]="listType() === 'program'">
             @if (appWidth < 1000) {
               <app-page-header
                 class="info__page-header"

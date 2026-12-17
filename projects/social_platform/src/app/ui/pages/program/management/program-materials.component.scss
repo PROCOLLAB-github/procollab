@@ -42,6 +42,10 @@
 
 .materials__editor {
   gap: var(--ui-space-md);
+
+  &[hidden] {
+    display: none;
+  }
 }
 
 .materials__discard {
@@ -52,7 +56,17 @@
   }
 
   .materials__actions {
+    display: grid;
+    grid-template-columns: minmax(0, auto) minmax(0, auto);
+    justify-content: start;
     margin-top: var(--ui-space-sm);
+  }
+
+  .ui-button.ui-button {
+    height: auto;
+    min-height: 44px;
+    padding-inline: 12px;
+    white-space: normal;
   }
 }
 

@@ -405,15 +405,15 @@
       @let caseOptions = (cases.status === "success" ? cases.data?.options : null) ?? [];
       <label>
         Кейс
-        <select
-          #caseFilter
-          [value]="caseChoice(draft.selection)"
-          (change)="changeCase(caseFilter.value, caseOptions)"
-        >
-          <option value="all">Все кейсы</option>
-          <option value="without_case">Без выбранного кейса</option>
+        <select #caseFilter appField (change)="changeCase(caseFilter.value, caseOptions)">
+          <option value="all" [selected]="draft.selection.scope === 'all'">Все кейсы</option>
+          <option value="without_case" [selected]="draft.selection.scope === 'without_case'">
+            Без выбранного кейса
+          </option>
           @for (option of caseOptions; track option) {
-            <option [value]="'selected:' + option">{{ option }}</option>
+            <option [value]="'selected:' + option" [selected]="draft.selection.caseName === option">
+              {{ option }}
+            </option>
           }
         </select>
       </label>
@@ -429,6 +429,7 @@
           Сдача решения
           <select
             #submissionFilter
+            appField
             [value]="draft.submission"
             (change)="changeSubmission(submissionFilter.value)"
           >
@@ -441,6 +442,7 @@
           Оценивание
           <select
             #evaluationFilter
+            appField
             [value]="draft.evaluation"
             (change)="changeEvaluation(evaluationFilter.value)"
           >
@@ -465,7 +467,6 @@
     aria-labelledby="project-team-title"
     [cdkTrapFocus]="mobile()"
     [cdkTrapFocusAutoCapture]="mobile()"
-    (keydown.escape)="closeTeam(); $event.stopPropagation()"
   >
     <header class="program-projects__team-heading">
       <h2
@@ -480,6 +481,7 @@
       <button
         type="button"
         appButton="icon"
+        class="program-projects__team-close"
         aria-label="Закрыть состав команды"
         (click)="closeTeam()"
       >

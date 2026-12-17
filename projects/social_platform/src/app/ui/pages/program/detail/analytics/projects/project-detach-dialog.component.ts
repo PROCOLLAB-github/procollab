@@ -61,7 +61,7 @@ export class ProjectDetachDialogComponent implements OnInit {
       .subscribe({
         next: preview => this.preview.set(preview),
         error: (error: HttpErrorResponse) =>
-          this.error.set(this.errorMessage(error, "Не удалось проверить последствия отвязки.")),
+          this.error.set(this.errorMessage(error, "Не удалось проверить последствия открепления.")),
       });
   }
 
@@ -84,7 +84,7 @@ export class ProjectDetachDialogComponent implements OnInit {
         error: (error: HttpErrorResponse) => {
           this.preview.set(null);
           this.error.set(
-            this.errorMessage(error, "Не удалось отвязать проект. Проверьте последствия ещё раз."),
+            this.errorMessage(error, "Не удалось открепить проект. Проверьте последствия ещё раз."),
           );
         },
       });
@@ -96,7 +96,7 @@ export class ProjectDetachDialogComponent implements OnInit {
 
   private errorMessage(error: HttpErrorResponse, fallback: string): string {
     if (error.status === 401 || error.status === 403) {
-      return "У вас нет доступа к отвязке проекта от этой программы.";
+      return "У вас нет доступа к откреплению проекта от этой программы.";
     }
     if (error.status === 404) return "Связь проекта с этой программой не найдена.";
     if (error.status === 409) {

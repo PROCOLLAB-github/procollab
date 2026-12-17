@@ -9,6 +9,7 @@ import {
 } from "@angular/core";
 import { CdkMenuModule } from "@angular/cdk/menu";
 import { ConnectedPosition } from "@angular/cdk/overlay";
+import { Params, RouterLink } from "@angular/router";
 import { ButtonDirective, IconComponent } from "@uilib";
 
 export interface RowAction {
@@ -17,6 +18,9 @@ export interface RowAction {
   disabled?: boolean;
   reason?: string;
   destructive?: boolean;
+  routerLink?: string;
+  queryParams?: Params;
+  href?: string;
 }
 export interface RowActionEvent {
   id: string;
@@ -26,7 +30,7 @@ export interface RowActionEvent {
 /** Командное меню строки: CDK управляет фокусом, клавиатурой и слоем overlay. */
 @Component({
   selector: "app-row-actions",
-  imports: [CdkMenuModule, ButtonDirective, IconComponent],
+  imports: [CdkMenuModule, RouterLink, ButtonDirective, IconComponent],
   templateUrl: "./row-actions.component.html",
   styleUrl: "./row-actions.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -36,6 +40,7 @@ export class RowActionsComponent {
   readonly actions = input.required<readonly RowAction[]>();
   readonly disabled = input(false);
   readonly action = output<RowActionEvent>();
+  readonly opened = output<void>();
   readonly trigger = viewChild.required<ElementRef<HTMLButtonElement>>("trigger");
   readonly positions: ConnectedPosition[] = [
     { originX: "end", originY: "bottom", overlayX: "end", overlayY: "top", offsetY: 4 },

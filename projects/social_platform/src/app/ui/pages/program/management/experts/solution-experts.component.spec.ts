@@ -146,6 +146,22 @@ describe("Solution expert management", () => {
       caseNames: ["Город"],
     });
   });
+  it("подтверждает выход из массового выбора кейсов решений", async () => {
+    const { c, fixture, roster } = setup();
+    const confirmDiscard = vi.fn(async () => false);
+    fixture.componentRef.setInput("confirmDiscard", confirmDiscard);
+    fixture.detectChanges();
+    c.selectAllExperts();
+    c.bulk("cases");
+    expect(c.dirty()).toBe(false);
+    c.scopeAll.set(true);
+    await c.close();
+    expect(confirmDiscard).toHaveBeenCalledOnce();
+    expect(c.modal()).toBe("scope");
+    expect(c.scopeAll()).toBe(true);
+    expect(roster.bulkExperts).not.toHaveBeenCalled();
+  });
+
   it("выгружает весь фильтр экспертов независимо от страницы и массового выбора", async () => {
     const { c, expert } = setup();
     const success = vi.spyOn(TestBed.inject(SnackbarService), "success");
@@ -213,10 +229,20 @@ describe("Solution expert management", () => {
     expect(c.filterCount()).toBe(1);
     c.openFilters();
     expect(c.filterDraft.controls.expert.value).toBe("expert:11");
+    const allocationExpertChange = vi.fn();
+    c.allocationExpertChange.subscribe(allocationExpertChange);
     c.filterDraft.patchValue({ expert: "all", unassigned: true });
     c.applyFilters();
+    expect(allocationExpertChange).toHaveBeenCalledExactlyOnceWith("unassigned");
     expect(c.filteredSolutions().map(item => item.application.solutionId)).toEqual([302]);
 
+    fixture.componentRef.setInput("allocationExpertId", null);
+    fixture.detectChanges();
+    expect(c.filteredSolutions().map(item => item.application.solutionId)).toEqual([302]);
+
+    fixture.componentRef.setInput("allocationExpertId", 11);
+    fixture.detectChanges();
+    expect(c.filteredSolutions().map(item => item.application.solutionId)).toEqual([301]);
     fixture.componentRef.setInput("allocationExpertId", null);
     fixture.detectChanges();
     expect(c.filteredSolutions()).toHaveLength(2);

@@ -70,6 +70,40 @@
 
       @if (state.view() === "case") {
         <div class="analytics-case" data-testid="case-drilldown">
+          <div class="analytics-case__tools">
+            @if (cases.page(); as page) {
+              <p class="analytics-drilldown__count" aria-live="polite">
+                Найдено: {{ page.count }}
+                @if (cases.metrics(); as metrics) {
+                  из {{ metrics.projectsTotal }}
+                }
+              </p>
+            }
+            <button
+              appButton="icon"
+              type="button"
+              class="analytics-case__export"
+              aria-label="Выгрузить найденные проекты"
+              title="Выгрузить найденные проекты"
+              [disabled]="!cases.canExport()"
+              [attr.aria-busy]="cases.exportPending()"
+              (click)="cases.download()"
+            >
+              @if (cases.exportPending()) {
+                <app-loader color="var(--accent)" />
+              } @else {
+                <i appIcon icon="download" appSquare="18" aria-hidden="true"></i>
+              }
+            </button>
+          </div>
+          @if (cases.exportError(); as error) {
+            <app-state
+              class="analytics-case__export-error"
+              [compact]="true"
+              kind="error"
+              title="{{ caseErrorMessage(error) }}"
+            />
+          }
           <form
             appFormLayout
             class="analytics-drilldown__search"
@@ -135,40 +169,6 @@
               </select>
             </label>
           </div>
-          <div class="analytics-case__tools">
-            @if (cases.page(); as page) {
-              <p class="analytics-drilldown__count" aria-live="polite">
-                Найдено: {{ page.count }}
-                @if (cases.metrics(); as metrics) {
-                  из {{ metrics.projectsTotal }}
-                }
-              </p>
-            }
-            <button
-              appButton="icon"
-              type="button"
-              class="analytics-case__export"
-              aria-label="Выгрузить найденные проекты"
-              title="Выгрузить найденные проекты"
-              [disabled]="!cases.canExport()"
-              [attr.aria-busy]="cases.exportPending()"
-              (click)="cases.download()"
-            >
-              @if (cases.exportPending()) {
-                <app-loader color="var(--accent)" />
-              } @else {
-                <i appIcon icon="download" appSquare="18" aria-hidden="true"></i>
-              }
-            </button>
-          </div>
-          @if (cases.exportError(); as error) {
-            <app-state
-              class="analytics-case__export-error"
-              [compact]="true"
-              kind="error"
-              title="{{ caseErrorMessage(error) }}"
-            />
-          }
           <div [attr.aria-busy]="cases.pending()" aria-live="polite">
             @if (cases.pending()) {
               <p class="analytics-case__loading" role="status">

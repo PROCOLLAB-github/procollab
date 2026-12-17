@@ -321,7 +321,10 @@ export class ProgramAnalyticsComponent implements OnInit {
         key: "awaiting-evaluation",
         label: "Работы ожидают оценивания",
         value: overview.attention.projectsAwaitingEvaluation,
-        tooltip: this.awaitingEvaluationTooltip(overview.evaluationStatus.mode),
+        tooltip: this.awaitingEvaluationTooltip(
+          overview.evaluationStatus.mode,
+          overview.evaluationStatus.requiredEvaluators,
+        ),
       },
     ];
   });
@@ -435,7 +438,10 @@ export class ProgramAnalyticsComponent implements OnInit {
     return { key, label, value, tooltip };
   }
 
-  private awaitingEvaluationTooltip(mode: "open" | "distributed"): string {
+  private awaitingEvaluationTooltip(mode: "open" | "distributed", quota?: number | null): string {
+    if (mode === "distributed" && quota != null) {
+      return "Сданные проекты, которые еще не получили нужное число полных оценок от разных экспертов.";
+    }
     return mode === "open"
       ? "Сданные проекты, которые еще не получили ни одной оценки эксперта."
       : "Сданные проекты без выполненных назначений или с выполненной только частью назначений.";

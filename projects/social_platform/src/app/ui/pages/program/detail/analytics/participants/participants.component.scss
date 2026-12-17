@@ -30,6 +30,18 @@ app-program-management-participants {
   padding-bottom: 128px;
   margin: 24px auto 48px;
 
+  .participants__remove.ui-button.ui-button {
+    color: var(--black);
+    background: var(--red-light);
+    border-color: var(--red-light);
+
+    &:hover:not(:disabled) {
+      color: var(--black);
+      background: color-mix(in srgb, var(--red) 20%, var(--light-white));
+      border-color: var(--red);
+    }
+  }
+
   &__list {
     min-width: 0;
     padding: 20px;
@@ -241,7 +253,7 @@ app-program-management-participants {
         border: 0;
       }
 
-      td[data-label]::before {
+      td[data-label]:not(.participants__name)::before {
         color: var(--grey-for-text);
         content: attr(data-label);
       }
@@ -252,10 +264,6 @@ app-program-management-participants {
         display: block;
         grid-row: 1;
         align-self: center;
-      }
-
-      .participants__name::before {
-        content: none;
       }
 
       .participants__row-pick { grid-column: 1; }
@@ -326,6 +334,10 @@ app-program-management-participants {
     justify-content: space-between;
     min-height: 44px;
   }
+}
+
+.participants-filters select.ui-field.ui-field {
+  padding-block: 8px;
 }
 
 .participants-filters__period {

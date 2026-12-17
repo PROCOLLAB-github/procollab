@@ -13,11 +13,7 @@
   @if (success()) {
     <p appAlert="success" role="status">{{ success() }}</p>
   }
-  <section
-    class="experts__card"
-    [attr.aria-busy]="loading()"
-    [attr.data-program-guide]="tab() === 'distribution' ? 'allocation-manual' : null"
-  >
+  <section class="experts__card" [attr.aria-busy]="loading()">
     <app-section-header
       [title]="
         tab() === 'experts'
@@ -343,7 +339,11 @@
   (openChange)="!$event && closeModal()"
 >
   @if (modal(); as dialog) {
-    <div class="experts__dialog" [attr.aria-busy]="busy()">
+    <div
+      class="experts__dialog"
+      [class.experts__dialog--assignment]="dialog === 'assign' || dialog === 'assign-many'"
+      [attr.aria-busy]="busy()"
+    >
       <app-dialog-header
         titleId="expert-action-title"
         [title]="
@@ -351,11 +351,13 @@
             ? 'Пригласить эксперта'
             : dialog === 'revoke'
               ? 'Отозвать приглашение?'
-              : dialog === 'assign' || dialog === 'assign-many'
-                ? 'Назначение экспертов'
-                : scopeExpert()
-                  ? 'Кейсы эксперта'
-                  : 'Кейсы выбранных экспертов'
+              : dialog === 'assign'
+                ? 'Назначить экспертов'
+                : dialog === 'assign-many'
+                  ? 'Назначить экспертов нескольким проектам'
+                  : scopeExpert()
+                    ? 'Кейсы эксперта'
+                    : 'Кейсы выбранных экспертов'
         "
         [closeDisabled]="busy()"
         (closed)="closeModal()"
@@ -374,12 +376,14 @@
                 appField
                 type="email"
                 [formControl]="email"
-                [attr.aria-invalid]="email.touched && email.invalid"
+                [attr.aria-invalid]="inviteAttempted() && email.invalid"
+                [readOnly]="busy()"
+                maxlength="254"
                 autocomplete="email"
                 required
               />
             </label>
-            @if (email.touched && email.invalid) {
+            @if (inviteAttempted() && email.invalid) {
               <p role="alert">Укажите корректный адрес электронной почты.</p>
             }
             <p>Если аккаунта еще нет, эксперт сможет зарегистрироваться по ссылке из письма.</p>
@@ -387,6 +391,11 @@
               [ngTemplateOutlet]="caseScopeChooser"
               [ngTemplateOutletContext]="{ title: 'На какие кейсы можно назначить эксперта' }"
             />
+            @if (inviteAttempted() && email.valid && !caseSelectionReady()) {
+              <p appAlert="error" role="alert">
+                Выберите хотя бы один кейс или отметьте «Все кейсы».
+              </p>
+            }
             <p>Можно выбрать несколько кейсов. Изменить выбор можно позже в списке экспертов.</p>
             <footer class="experts__actions experts__dialog-actions">
               <button
@@ -499,7 +508,7 @@
             </button>
           </footer>
           @if (stale()) {
-            <button type="button" appButton="secondary" (click)="closeModal(); reload()">
+            <button type="button" appButton="secondary" (click)="refreshRoster()">
               Обновить список
             </button>
           }
@@ -603,28 +612,28 @@
                   </label>
                 }
               </fieldset>
-              <div class="experts__actions">
-                <button
-                  appButton="primary"
-                  type="button"
-                  [disabled]="busy() || stale() || !addIds().length"
-                  (click)="save('add')"
-                >
-                  Добавить к назначениям
-                </button>
+              <footer class="experts__actions experts__dialog-actions">
                 <button
                   appButton="secondary"
                   type="button"
-                  [disabled]="busy() || stale() || !changed()"
-                  (click)="save('replace')"
+                  [disabled]="busy()"
+                  (click)="closeModal()"
                 >
-                  Сохранить выбранные назначения
+                  Отмена
                 </button>
-              </div>
+                <button
+                  appButton="primary"
+                  type="button"
+                  [disabled]="busy() || stale() || !changed()"
+                  (click)="saveComposition()"
+                >
+                  Сохранить состав
+                </button>
+              </footer>
             }
 
             @if (stale()) {
-              <button type="button" appButton="secondary" (click)="closeModal(); reload()">
+              <button type="button" appButton="secondary" (click)="refreshRoster()">
                 Обновить список
               </button>
             }
@@ -727,7 +736,7 @@
           <select appField formControlName="case">
             <option value="all">Все кейсы</option>
             @for (name of distributionCases(); track name) {
-              <option [value]="caseKey(name)">{{ name ?? "Без кейса" }}</option>
+              <option [value]="caseKey(name)">{{ name ?? "Без выбранного кейса" }}</option>
             }
           </select>
         </label>

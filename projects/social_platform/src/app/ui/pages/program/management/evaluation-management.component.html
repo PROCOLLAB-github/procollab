@@ -34,6 +34,7 @@
         [allocationExpertId]="section() === 'allocation' ? allocationExpertId() : null"
         [confirmDiscard]="confirmDiscard"
         (statusChange)="solutionExpertStatus.set($event)"
+        (allocationExpertChange)="updateAllocationExpert($event)"
         (expertsRequested)="openSolutionExperts(program.id)"
       />
     } @else {
@@ -42,7 +43,10 @@
         [tab]="section() === 'allocation' ? 'distribution' : 'experts'"
         [allocationProjectLinkId]="section() === 'allocation' ? allocationProjectLinkId() : null"
         [allocationExpertId]="section() === 'allocation' ? allocationExpertId() : null"
+        [confirmDiscard]="confirmDiscard"
         (busyChange)="expertsBusy.set($event)"
+        (dirtyChange)="projectExpertsDirty.set($event)"
+        (allocationExpertChange)="updateAllocationExpert($event)"
       />
     }
   } @else {
@@ -68,13 +72,13 @@
         titleId="evaluation-discard-title"
         (closed)="resolveDiscard(false)"
       />
-      <p id="evaluation-discard-description">Изменения критериев будут потеряны.</p>
+      <p id="evaluation-discard-description">Несохранённые изменения будут потеряны.</p>
       <div class="evaluation-management__discard-actions">
         <button appButton="primary" type="button" cdkFocusInitial (click)="resolveDiscard(false)">
           Остаться
         </button>
         <button appButton="secondary" type="button" (click)="resolveDiscard(true)">
-          Закрыть без сохранения
+          Выйти без сохранения
         </button>
       </div>
     </section>

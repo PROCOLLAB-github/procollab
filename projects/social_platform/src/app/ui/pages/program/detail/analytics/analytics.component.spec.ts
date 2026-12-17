@@ -889,6 +889,26 @@ describe("ProgramAnalyticsComponent", () => {
     ).toHaveLength(2);
   });
 
+  it("учитывает квоту в пояснении и поддерживает старый ответ без неё", () => {
+    const model = overview();
+    model.evaluationStatus.mode = "distributed";
+    model.evaluationStatus.requiredEvaluators = 3;
+    data.set(model);
+    const fixture = TestBed.createComponent(ProgramAnalyticsComponent);
+    fixture.detectChanges();
+    const hint = () =>
+      fixture.componentInstance["attention"]().find(item => item.key === "awaiting-evaluation")!
+        .tooltip;
+    expect(hint()).toContain("нужное число полных оценок от разных экспертов");
+    data.set({
+      ...model,
+      evaluationStatus: { ...model.evaluationStatus, requiredEvaluators: null },
+    });
+    expect(hint()).toContain("частью назначений");
+    data.set({ ...model, evaluationStatus: { ...model.evaluationStatus, mode: "open" } });
+    expect(hint()).toContain("ни одной оценки");
+  });
+
   it("считает прогресс по фактическим назначениям независимо от числа оценок на проект", () => {
     const model = overview();
     model.evaluationStatus.requiredEvaluators = 1;

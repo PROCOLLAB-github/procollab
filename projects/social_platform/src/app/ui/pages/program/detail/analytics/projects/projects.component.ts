@@ -19,7 +19,7 @@ import {
   viewChild,
 } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
-import { ActivatedRoute, Router, RouterLink } from "@angular/router";
+import { ActivatedRoute, ParamMap, Params, Router, RouterLink } from "@angular/router";
 import { AppRoutes } from "@api/paths/app-routes";
 import { ApiService } from "@corelib";
 import { ProgramManagementHeaderComponent } from "@ui/pages/program/management/management-header.component";
@@ -148,6 +148,7 @@ interface ProjectsExportRequest {
     TableDirective,
   ],
   templateUrl: "./projects.component.html",
+  host: { "(document:keydown.escape)": "dismissTeamOnEscape($event)" },
   styleUrls: [
     "./projects.component.scss",
     "./projects-interactions.scss",
@@ -207,13 +208,30 @@ export class ProgramManagementProjectsComponent {
   );
   protected readonly presentationHref = presentationHref;
   protected readonly pageSize = 20;
-  protected readonly searchInput = linkedSignal({
-    source: this.managerProgramId,
-    computation: () => this.restoredQuery().search,
+  private readonly routeQueryParams = toSignal(this.route.queryParamMap, { requireSync: true });
+  protected readonly query = computed(() => this.restoredQuery(this.routeQueryParams()), {
+    equal: (a, b) =>
+      a.search === b.search &&
+      a.offset === b.offset &&
+      a.selection.scope === b.selection.scope &&
+      a.selection.caseName === b.selection.caseName &&
+      a.submission === b.submission &&
+      a.evaluation === b.evaluation,
   });
-  protected readonly query = linkedSignal({
-    source: this.managerProgramId,
-    computation: () => this.restoredQuery(),
+  private pendingSearch: string | null = null;
+  private readonly routeSearch = computed(
+    () => ({ programId: this.managerProgramId(), search: this.query().search }),
+    { equal: (a, b) => a.programId === b.programId && a.search === b.search },
+  );
+  protected readonly searchInput = linkedSignal<
+    { programId: number | null; search: string },
+    string
+  >({
+    source: this.routeSearch,
+    computation: ({ programId, search }, previous) =>
+      previous?.source.programId === programId && this.pendingSearch === search
+        ? previous.value
+        : search,
   });
   private readonly pageRequest = computed(() => ({
     programId: this.managerProgramId(),
@@ -263,7 +281,7 @@ export class ProgramManagementProjectsComponent {
       return "Для массового назначения выберите проекты одного кейса.";
     return "";
   });
-  private selectedOnReturn = Number(this.route.snapshot.queryParamMap.get("selected"));
+  private readonly returnSelection = computed(() => this.routeQueryParams().get("selected"));
   protected readonly exportRequest = linkedSignal({
     source: this.managerProgramId,
     computation: (): ProjectsExportRequest | null => null,
@@ -416,8 +434,12 @@ export class ProgramManagementProjectsComponent {
     effect(onCleanup => {
       const input = this.searchInput();
       const programId = this.managerProgramId();
-      if (programId === null || this.bulkAction()) return;
-      const timer = setTimeout(() => this.applySearch(input), 300);
+      if (programId === null || this.bulkAction() || input.trim() === this.query().search) return;
+      const timer = setTimeout(() => {
+        if (this.managerProgramId() === programId && this.searchInput() === input) {
+          this.applySearch(input);
+        }
+      }, 300);
       onCleanup(() => clearTimeout(timer));
     });
 
@@ -477,11 +499,6 @@ export class ProgramManagementProjectsComponent {
           if (result.ok) {
             this.submissionApplicable.set(result.value.submissionApplicable);
             this.pageState.set(success(result.value));
-            if (this.selectedOnReturn > 0) {
-              const linkId = this.selectedOnReturn;
-              this.selectedOnReturn = 0;
-              afterNextRender(() => this.returnRow(linkId)?.focus(), { injector: this.injector });
-            }
             const selected = untracked(this.selectedProject);
             if (selected) {
               this.selectedProject.set(
@@ -495,6 +512,22 @@ export class ProgramManagementProjectsComponent {
           }
         });
       onCleanup(() => request.unsubscribe());
+    });
+
+    effect(() => {
+      const selected = this.returnSelection();
+      if (selected === null || this.pageState().status !== "success") return;
+      const context = this.pageRequest();
+      afterNextRender(
+        () => {
+          if (this.returnSelection() !== selected || this.pageRequest() !== context) return;
+          const linkId = Number(selected);
+          const row = Number.isSafeInteger(linkId) && linkId > 0 ? this.returnRow(linkId) : null;
+          if (row) row.focus();
+          else void this.changeQuery({}, true);
+        },
+        { injector: this.injector },
+      );
     });
 
     effect(onCleanup => {
@@ -536,8 +569,7 @@ export class ProgramManagementProjectsComponent {
     });
   }
 
-  private restoredQuery(): ProjectsQuery {
-    const params = this.route.snapshot.queryParamMap;
+  private restoredQuery(params: ParamMap): ProjectsQuery {
     const search = (params.get("search") ?? "").trim().slice(0, 200);
     const submission = params.get("submission");
     const evaluation = params.get("evaluation");
@@ -573,15 +605,36 @@ export class ProgramManagementProjectsComponent {
     this.applySearch(this.searchInput());
   }
 
+  private changeQuery(patch: Params, replaceUrl = false): Promise<boolean> {
+    return this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { ...patch, selected: null },
+      queryParamsHandling: "merge",
+      replaceUrl,
+    });
+  }
+
+  private filterParams({ selection, submission, evaluation }: ProjectFilters): Params {
+    return {
+      case_scope: selection.scope,
+      case_name: selection.caseName ?? null,
+      submission,
+      evaluation,
+    };
+  }
+
   private applySearch(value: string): void {
-    const search = value.trim();
-    if (search !== this.query().search)
-      this.query.update(query => ({ ...query, search, offset: 0 }));
+    const search = value.trim().slice(0, 200);
+    if (search === this.query().search || search === this.pendingSearch) return;
+    this.pendingSearch = search;
+    void this.changeQuery({ search: search || null, offset: 0 }).finally(() => {
+      if (this.pendingSearch === search) this.pendingSearch = null;
+    });
   }
 
   protected resetFilters(): void {
     this.searchInput.set("");
-    this.query.update(query => ({ ...query, ...defaultFilters, search: "", offset: 0 }));
+    void this.changeQuery({ ...this.filterParams(defaultFilters), search: null, offset: 0 });
   }
 
   protected openFilters(): void {
@@ -597,12 +650,8 @@ export class ProgramManagementProjectsComponent {
     event.preventDefault();
     const draft = this.filterDraft();
     if (!draft) return;
-    this.query.update(query => ({ ...query, ...draft, offset: 0 }));
+    void this.changeQuery({ ...this.filterParams(draft), offset: 0 });
     this.filterDraft.set(null);
-  }
-
-  protected caseChoice(selection: ProgramCaseSelection): string {
-    return selection.scope === "selected" ? "selected:" + selection.caseName : selection.scope;
   }
 
   protected changeCase(choice: string, options: string[]): void {
@@ -640,8 +689,13 @@ export class ProgramManagementProjectsComponent {
       { id: "evaluation", label: "Перейти к оценке", disabled: !!reason, reason },
     ];
     if (casesConfigured) actions.push({ id: "case", label: "Сменить кейс" });
-    if (this.submissionApplicable() && !project.submitted) {
-      actions.push({ id: "submit", label: "Сдать проект" });
+    if (this.submissionApplicable()) {
+      actions.push({
+        id: "submit",
+        label: "Сдать решение",
+        disabled: project.submitted,
+        reason: project.submitted ? "Решение уже сдано" : undefined,
+      });
     }
     actions.push(
       {
@@ -651,7 +705,7 @@ export class ProgramManagementProjectsComponent {
             ? "Свернуть детали"
             : "Детали проекта",
       },
-      { id: "detach", label: "Отвязать от программы", destructive: true },
+      { id: "detach", label: "Открепить от программы", destructive: true },
     );
     return actions;
   }
@@ -685,20 +739,34 @@ export class ProgramManagementProjectsComponent {
   private openEvaluation(project: ProgramCaseProject): void {
     const programId = this.managerProgramId();
     if (programId === null || !this.submissionApplicable() || !project.submitted) return;
-    const { selection, search, submission, evaluation, offset } = this.query();
+    const query = this.query();
     void this.router.navigate(
       [AppRoutes.program.analyticsProjects(programId), project.programProjectId, "evaluation"],
       {
         queryParams: {
-          search: search || null,
-          case_scope: selection.scope === "all" ? null : selection.scope,
-          case_name: selection.caseName ?? null,
-          submission: submission === "all" ? null : submission,
-          evaluation: evaluation === "all" ? null : evaluation,
-          offset: offset || null,
+          ...this.filterParams(query),
+          search: query.search || null,
+          offset: query.offset,
+          selected: project.programProjectId,
         },
       },
     );
+  }
+
+  protected dismissTeamOnEscape(event: KeyboardEvent): void {
+    if (
+      event.defaultPrevented ||
+      !this.teamProject() ||
+      this.filterDraft() ||
+      this.caseAction() ||
+      this.submitAction() ||
+      this.detachAction() ||
+      this.bulkAction()
+    ) {
+      return;
+    }
+    event.preventDefault();
+    this.closeTeam();
   }
 
   protected closeTeam(): void {
@@ -832,7 +900,7 @@ export class ProgramManagementProjectsComponent {
       const remaining = Math.max(0, page.data.count - result.changedCount);
       const lastOffset = Math.max(0, Math.ceil(remaining / this.pageSize) - 1) * this.pageSize;
       if (query.offset > lastOffset) {
-        this.query.update(value => ({ ...value, offset: lastOffset }));
+        void this.changeQuery({ offset: lastOffset }, true);
         return;
       }
     }
@@ -840,10 +908,7 @@ export class ProgramManagementProjectsComponent {
   }
 
   protected changePage(step: -1 | 1): void {
-    this.query.update(query => ({
-      ...query,
-      offset: Math.max(0, query.offset + step * this.pageSize),
-    }));
+    void this.changeQuery({ offset: Math.max(0, this.query().offset + step * this.pageSize) });
   }
 
   protected toggleDetails(project: ProgramCaseProject): void {
@@ -909,11 +974,11 @@ export class ProgramManagementProjectsComponent {
     this.teamProject.set(null);
     this.pageState.set(loading());
     this.pageRefresh.update(value => value + 1);
-    this.snackbar.success("Проект отвязан от программы.");
+    this.snackbar.success("Проект откреплён от программы.");
   }
 
   protected retryPage(): void {
-    this.query.update(query => ({ ...query }));
+    this.pageRefresh.update(value => value + 1);
   }
 
   protected retryCases(): void {

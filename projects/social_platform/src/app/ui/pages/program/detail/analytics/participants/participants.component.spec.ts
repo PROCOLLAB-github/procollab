@@ -170,6 +170,45 @@ describe("Список участников программы", () => {
     score_count: 6,
   };
 
+  it("открывает профиль по ID пользователя, а удаление в меню проверяет только регистрацию строки", async () => {
+    program.set({ ...Program.default(), id: 12, isUserManager: true });
+    await open();
+    expectLatestExport().flush({ job: null });
+    expectPage(0).flush({
+      ...emptyPage,
+      count: 2,
+      results: [
+        { ...participant, id: 50, full_name: "Иван Орлов" },
+        { ...participant, user_id: 1051 },
+      ],
+    });
+    harness.detectChanges();
+    selectRegistration();
+    button("Действия участника: Мария Котова").click();
+    await renderOverlay();
+    const menuItem = (label: string) =>
+      document.querySelector<HTMLElement>(`[role="menuitem"][aria-label="${label}"]`);
+    expect(menuItem("Открыть профиль")?.getAttribute("href")).toBe(AppRoutes.profile.detail(1051));
+    menuItem("Удалить из программы")!.click();
+    await renderOverlay();
+    const preview = http.expectOne({ method: "POST", url: previewUrl });
+    expect(preview.request.body).toEqual({ registration_ids: [51] });
+    preview.flush(impact);
+    harness.detectChanges();
+    dialogButton("Отмена").click();
+    await renderOverlay();
+    http.expectNone(applyUrl);
+    expect(
+      harness.routeNativeElement!.querySelector<HTMLInputElement>(
+        '.participants__rows input[type="checkbox"]',
+      )?.checked,
+    ).toBe(true);
+    button("Действия участника: Иван Орлов").click();
+    await renderOverlay();
+    expect(menuItem("Ответы анкеты")).toBeTruthy();
+    expect(menuItem("Открыть профиль")).toBeNull();
+  });
+
   it("подтверждает удаление по проверенному ID регистрации, очищает ответы и возвращается с последней страницы", async () => {
     program.set({ ...Program.default(), id: 12, isUserManager: true });
     await open();

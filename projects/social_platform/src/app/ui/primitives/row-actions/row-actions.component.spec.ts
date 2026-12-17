@@ -1,11 +1,12 @@
 /** @format */
 import { TestBed } from "@angular/core/testing";
+import { provideRouter } from "@angular/router";
 import { OverlayContainer } from "@angular/cdk/overlay";
 import { RowActionsComponent } from "./row-actions.component";
 
 describe("Меню действий строки", () => {
   function setup() {
-    TestBed.configureTestingModule({ imports: [RowActionsComponent] });
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
     const fixture = TestBed.createComponent(RowActionsComponent);
     fixture.componentRef.setInput("label", "Действия проекта: Финплан");
     fixture.componentRef.setInput("actions", [
@@ -37,6 +38,15 @@ describe("Меню действий строки", () => {
     const disabled = overlay.querySelector('[aria-disabled="true"]') as HTMLButtonElement;
     expect(disabled.textContent).toContain("Перейти к оценке");
     disabled.click();
+    expect(chosen).not.toHaveBeenCalled();
+  });
+  it("сообщает об открытии меню для загрузки материала, не выбирая действие", () => {
+    const { fixture, trigger, chosen } = setup();
+    const opened = vi.fn();
+    fixture.componentInstance.opened.subscribe(opened);
+    trigger.click();
+    fixture.detectChanges();
+    expect(opened).toHaveBeenCalledTimes(1);
     expect(chosen).not.toHaveBeenCalled();
   });
   it("закрывается по Escape и возвращает фокус кнопке своей строки", () => {

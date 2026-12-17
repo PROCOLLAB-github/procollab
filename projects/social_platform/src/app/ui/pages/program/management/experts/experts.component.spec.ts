@@ -93,6 +93,8 @@ async function setupRoster(tab: "experts" | "distribution", data = workspace) {
   const fixture = TestBed.createComponent(ManagementExpertsComponent);
   fixture.componentRef.setInput("programId", 12);
   fixture.componentRef.setInput("tab", tab);
+  const confirmDiscard = vi.fn(async () => true);
+  fixture.componentRef.setInput("confirmDiscard", confirmDiscard);
   fixture.detectChanges();
   const element: HTMLElement = fixture.nativeElement;
   const click = (text: string, host: ParentNode = document) => {
@@ -102,11 +104,11 @@ async function setupRoster(tab: "experts" | "distribution", data = workspace) {
     button!.click();
     fixture.detectChanges();
   };
-  return { api, click, element, fixture };
+  return { api, click, confirmDiscard, element, fixture };
 }
 
 async function setup(tab: "experts" | "distribution" = "distribution") {
-  const { api, click, element, fixture } = await setupRoster(tab);
+  const { api, click, confirmDiscard, element, fixture } = await setupRoster(tab);
   if (tab === "experts") {
     element.querySelector<HTMLButtonElement>('[aria-label="Пригласить эксперта"]')!.click();
     fixture.detectChanges();
@@ -118,7 +120,7 @@ async function setup(tab: "experts" | "distribution" = "distribution") {
   const dialog = document.querySelector<HTMLElement>(selector)!;
   const options = [...dialog.querySelectorAll<HTMLInputElement>("input[type=checkbox]")];
   const clickInDialog = (text: string) => click(text, dialog);
-  return { api, options, click: clickInDialog, dialog, fixture };
+  return { api, options, click: clickInDialog, confirmDiscard, dialog, fixture };
 }
 
 it("отправляет приглашение из формы без перезагрузки", async () => {
@@ -138,6 +140,28 @@ it("отправляет приглашение из формы без пере�
 
   expect(submit.defaultPrevented).toBe(true);
   expect(api.invite).toHaveBeenCalledExactlyOnceWith(12, "guest@example.com");
+});
+
+it("выбирает кейс при пустом email и сохраняет черновик, если организатор остаётся", async () => {
+  const { api, click, confirmDiscard, dialog, fixture, options } = await setup("experts");
+  const email = dialog.querySelector<HTMLInputElement>("#evaluation-expert-email")!;
+  email.dispatchEvent(new FocusEvent("blur"));
+  fixture.detectChanges();
+  expect(dialog.querySelector('[role="alert"]')).toBeNull();
+
+  options[1].click();
+  fixture.detectChanges();
+  expect(options[1].checked).toBe(true);
+  confirmDiscard.mockResolvedValueOnce(false);
+  click("Отмена");
+  await fixture.whenStable();
+  expect(confirmDiscard).toHaveBeenCalledOnce();
+  expect(options[1].checked).toBe(true);
+  expect(dialog.isConnected).toBe(true);
+
+  click("Отмена");
+  await vi.waitFor(() => expect(dialog.isConnected).toBe(false));
+  expect(api.invite).not.toHaveBeenCalled();
 });
 
 const invitation = {
@@ -185,6 +209,42 @@ it("сохраняет выбранный кейс для эксперта и п
   expect(element.querySelector(".experts__roster-bulk")).toBeNull();
 });
 
+it("подтверждает выход из массовой смены кейсов без сохранения", async () => {
+  const { api, click, confirmDiscard, element, fixture } = await setupRoster("experts");
+  element
+    .querySelector<HTMLInputElement>(
+      'thead input[aria-label="Выбрать всех экспертов по фильтрам"]',
+    )!
+    .click();
+  fixture.detectChanges();
+  click("Изменить кейсы", element.querySelector(".experts__roster-bulk")!);
+  const selector = '[aria-labelledby="expert-action-title"]';
+  await vi.waitFor(() => expect(document.querySelector(selector)).toBeTruthy());
+  const dialog = document.querySelector<HTMLElement>(selector)!;
+  dialog.querySelector<HTMLInputElement>("fieldset input")!.click();
+  click("Отмена", dialog);
+  await vi.waitFor(() => expect(dialog.isConnected).toBe(false));
+  expect(confirmDiscard).toHaveBeenCalledOnce();
+  expect(api.bulkExperts).not.toHaveBeenCalled();
+});
+
+it("оставляет доступными кейсы программы при пустом распределении", async () => {
+  const { click, element } = await setupRoster("distribution", {
+    ...workspace,
+    cases: ["Городская среда"],
+    projects: [],
+  });
+  click("Фильтры", element);
+  const select = '[aria-labelledby="experts-filter-title"] select[formControlName="case"]';
+  await vi.waitFor(() => expect(document.querySelector(select)).toBeTruthy());
+  const options = Array.from(document.querySelector<HTMLSelectElement>(select)!.options);
+  expect(options.map(option => option.textContent?.trim())).toEqual([
+    "Все кейсы",
+    "Городская среда",
+    "Без выбранного кейса",
+  ]);
+});
+
 it("открывает кейсы через меню и предлагает обновление при конфликте ревизии", async () => {
   const { api, click, element, fixture } = await setupRoster("experts", {
     ...workspace,
@@ -218,7 +278,7 @@ it("открывает кейсы через меню и предлагает о
   });
   expect(dialog.querySelector('[role="alert"]')?.textContent).toContain("Данные изменились.");
   click("Обновить список", dialog);
-  expect(api.workspace).toHaveBeenCalledTimes(2);
+  await vi.waitFor(() => expect(api.workspace).toHaveBeenCalledTimes(2));
 });
 
 it("обновляет статус письма, пока приглашение находится в очереди", async () => {
@@ -355,13 +415,26 @@ describe("Ручное назначение эксперта", () => {
     fixture.detectChanges();
     await vi.waitFor(() => expect(document.querySelector(selector)).toBeTruthy());
     const dialog = document.querySelector<HTMLElement>(selector)!;
-    expect(dialog.textContent).toContain("Назначение экспертов");
+    expect(dialog.textContent).toContain("Назначить экспертов");
     expect(dialog.querySelector<HTMLInputElement>("fieldset input")?.disabled).toBe(true);
   });
+  it("просит подтвердить закрытие ручного назначения с изменениями", async () => {
+    const { api, confirmDiscard, dialog, fixture, options } = await setup();
+    options[2].click();
+    fixture.detectChanges();
+    confirmDiscard.mockResolvedValueOnce(false);
+    dialog.querySelector<HTMLButtonElement>('[aria-label="Закрыть"]')!.click();
+    await fixture.whenStable();
+    expect(confirmDiscard).toHaveBeenCalledOnce();
+    expect(dialog.isConnected).toBe(true);
+    expect(options[2].checked).toBe(true);
+    expect(api.saveProjectExperts).not.toHaveBeenCalled();
+  });
+
   it("добавляет только новые Expert.id к выбранному Project.id", async () => {
     const { api, options, click } = await setup();
     options[2].click();
-    click("Добавить к назначениям");
+    click("Сохранить состав");
     expect(api.saveProjectExperts).toHaveBeenCalledExactlyOnceWith(12, {
       revision: "assignment-revision",
       projectIds: [77],
@@ -375,7 +448,7 @@ describe("Ручное назначение эксперта", () => {
     expect(options[0].disabled).toBe(true);
     options[1].click();
     options[2].click();
-    click("Сохранить выбранные назначения");
+    click("Сохранить состав");
     expect(api.saveProjectExperts).not.toHaveBeenCalled();
     click("Заменить назначения");
     expect(api.saveProjectExperts).toHaveBeenCalledExactlyOnceWith(12, {

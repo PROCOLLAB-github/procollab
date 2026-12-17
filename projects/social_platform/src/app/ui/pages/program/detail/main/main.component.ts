@@ -5,7 +5,6 @@ import {
   computed,
   DestroyRef,
   ElementRef,
-  HostListener,
   inject,
   OnDestroy,
   OnInit,
@@ -120,13 +119,6 @@ export class ProgramDetailMainComponent implements OnInit, OnDestroy {
 
   protected readonly contactLinks = this.programDetailMainUIInfoService.contactLinks;
   protected readonly materialLinks = this.programDetailMainUIInfoService.materialLinks;
-
-  protected appWidth = window.innerWidth;
-
-  @HostListener("window:resize")
-  onResize() {
-    this.appWidth = window.innerWidth;
-  }
 
   ngOnInit(): void {
     if (!this.program()?.preview) {

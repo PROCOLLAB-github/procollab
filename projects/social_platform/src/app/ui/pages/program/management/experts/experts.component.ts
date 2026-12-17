@@ -88,6 +88,9 @@ export class ManagementExpertsComponent {
   readonly allocationExpertId = input<number | null>(null);
   readonly allocationProjectLinkId = input<number | null>(null);
   readonly busyChange = output<boolean>();
+  readonly dirtyChange = output<boolean>();
+  readonly allocationExpertChange = output<string>();
+  readonly confirmDiscard = input.required<() => Promise<boolean>>();
   private readonly api = inject(EvaluationUseCase);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -101,8 +104,10 @@ export class ManagementExpertsComponent {
   protected readonly exporting = signal(false);
   protected readonly email = new FormControl("", {
     nonNullable: true,
-    validators: [Validators.required, Validators.email],
+    validators: [Validators.required, Validators.email, Validators.maxLength(254)],
   });
+  private readonly inviteEmail = toSignal(this.email.valueChanges, { initialValue: "" });
+  protected readonly inviteAttempted = signal(false);
   protected readonly paths = AppRoutes;
   protected readonly href = presentationHref;
   protected readonly search = new FormControl("", { nonNullable: true });
@@ -157,11 +162,17 @@ export class ManagementExpertsComponent {
   protected readonly bulkRevoke = signal(false);
   protected readonly scopeExpert = signal<ExpertRow | null>(null);
   protected readonly scopeAll = signal(true);
+  private readonly initialScopeAll = signal(true);
   protected readonly scopeCases = signal<ReadonlySet<string | null>>(new Set());
   protected readonly caseOptions = computed(() => [...(this.workspace()?.cases ?? []), null]);
   protected readonly scopeChanged = computed(() => {
     const expert = this.scopeExpert();
-    if (!expert) return true;
+    if (!expert) {
+      return (
+        this.scopeAll() !== this.initialScopeAll() ||
+        (!this.scopeAll() && this.scopeCases().size > 0)
+      );
+    }
     if (this.scopeAll()) return expert.allCases === false;
     if (expert.allCases !== false) return true;
     const original = expert.caseNames ?? [];
@@ -178,7 +189,11 @@ export class ManagementExpertsComponent {
     () => this.scopeAll() || this.scopeCases().size > 0,
   );
   protected readonly distributionCases = computed(() => [
-    ...new Set((this.workspace()?.projects ?? []).map(project => project.caseName)),
+    ...new Set([
+      ...(this.workspace()?.cases ?? []),
+      ...(this.workspace()?.projects ?? []).map(project => project.caseName ?? null),
+      null,
+    ]),
   ]);
   protected readonly attentionCount = computed(
     () => (this.workspace()?.projects ?? []).filter(project => this.needsExperts(project)).length,
@@ -267,11 +282,26 @@ export class ManagementExpertsComponent {
     const roster = new Set(this.eligibleExperts().map(e => e.id));
     return this.selectedProject()?.experts.filter(e => !roster.has(e.expertId)) ?? [];
   });
-  protected readonly changed = computed(
-    () =>
-      this.addIds().length > 0 ||
-      (this.selectedProject()?.experts.some(e => !this.expertIds().has(e.expertId)) ?? false),
+  private readonly removedAssignments = computed(
+    () => this.selectedProject()?.experts.some(e => !this.expertIds().has(e.expertId)) ?? false,
   );
+  protected readonly changed = computed(
+    () => this.addIds().length > 0 || this.removedAssignments(),
+  );
+  private readonly dirty = computed(() => {
+    switch (this.modal()) {
+      case "invite":
+        return !!this.inviteEmail().trim() || this.scopeChanged();
+      case "scope":
+        return this.scopeChanged();
+      case "assign":
+        return this.changed();
+      case "assign-many":
+        return this.batchAdditions();
+      default:
+        return false;
+    }
+  });
   private sequence = 0;
   private openedProjectRequest: { programId: number; linkId: number } | null = null;
 
@@ -285,13 +315,21 @@ export class ManagementExpertsComponent {
         this.reload(id);
       });
     });
+    let previousExpert: string | null = null;
     effect(() => {
       const id = this.allocationExpertId();
+      const expert = id === null ? null : "expert:" + id;
       untracked(() => {
-        this.distributionFilter.set(id === null ? "all" : "expert:" + id);
-        this.unassignedOnly.set(false);
+        if (expert !== null) {
+          this.distributionFilter.set(expert);
+          this.unassignedOnly.set(false);
+        } else if (this.distributionFilter() === previousExpert) {
+          this.distributionFilter.set("all");
+        }
+        previousExpert = expert;
       });
     });
+    effect(() => this.dirtyChange.emit(this.dirty()));
     effect(() => {
       const linkId = this.allocationProjectLinkId();
       const programId = this.programId();
@@ -394,6 +432,7 @@ export class ManagementExpertsComponent {
     if (modal === "invite") {
       const current = this.workspace();
       this.email.reset();
+      this.inviteAttempted.set(false);
       this.resetScope(
         null,
         !current?.cases?.length && !current?.projects?.some(project => project.caseName === null),
@@ -404,12 +443,16 @@ export class ManagementExpertsComponent {
     this.modal.set(modal);
   }
 
-  protected closeModal(): void {
-    if (this.busy()) return;
+  protected async closeModal(): Promise<boolean> {
+    const dialog = this.modal();
+    if (this.busy()) return false;
+    if (this.dirty() && !(await this.confirmDiscard()())) return false;
+    if (this.busy() || this.modal() !== dialog) return false;
     this.finishMutation();
     this.modalError.set("");
     this.email.reset();
     this.selectProject(null);
+    return true;
   }
 
   protected openProject(id: number): void {
@@ -422,6 +465,7 @@ export class ManagementExpertsComponent {
     const showAll = this.missingOnly();
     this.unassignedOnly.set(false);
     this.distributionFilter.set(showAll ? "all" : "missing");
+    if (this.allocationExpertId() !== null) this.allocationExpertChange.emit("all");
   }
 
   protected toggleProject(id: number): void {
@@ -533,6 +577,7 @@ export class ManagementExpertsComponent {
       this.caseScope.set(draft.case);
       this.distributionFilter.set(draft.expert);
       this.unassignedOnly.set(draft.unassigned);
+      if (this.allocationExpertId() !== null) this.allocationExpertChange.emit(draft.expert);
     }
     this.filtersOpen.set(null);
   }
@@ -560,7 +605,13 @@ export class ManagementExpertsComponent {
 
   protected readonly rowActions = (expert: ExpertRow): RowAction[] => {
     const actions: RowAction[] = [{ id: "scope", label: "Изменить кейсы" }];
-    if (expert.userId) actions.push({ id: "profile", label: "Открыть профиль" });
+    if (expert.userId) {
+      actions.unshift({
+        id: "profile",
+        label: "Открыть профиль",
+        routerLink: this.paths.profile.detail(expert.userId),
+      });
+    }
     if (expert.status === "joined") {
       actions.unshift({ id: "assignments", label: "Посмотреть назначения" });
     } else if (expert.invitationId) {
@@ -577,8 +628,6 @@ export class ManagementExpertsComponent {
       void this.router.navigate([this.paths.program.management(this.programId(), "projects")], {
         queryParams: { tab: "allocation", expert: expert.id },
       });
-    } else if (action === "profile" && expert.userId) {
-      void this.router.navigateByUrl(this.paths.profile.detail(expert.userId));
     } else if (action === "scope") {
       this.openCaseScope(expert);
     } else if (action === "resend" && expert.invitationId) {
@@ -633,6 +682,7 @@ export class ManagementExpertsComponent {
   private resetScope(expert: ExpertRow | null, allCases = true): void {
     this.scopeExpert.set(expert);
     this.scopeAll.set(allCases && expert?.allCases !== false);
+    this.initialScopeAll.set(this.scopeAll());
     this.scopeCases.set(
       new Set(expert?.caseNames?.filter(name => this.caseOptions().includes(name)) ?? []),
     );
@@ -733,8 +783,8 @@ export class ManagementExpertsComponent {
     this.finishMutation();
   };
 
-  protected refreshRoster(): void {
-    this.closeModal();
+  protected async refreshRoster(): Promise<void> {
+    if (!(await this.closeModal())) return;
     this.clearRosterSelection();
     this.reload();
   }
@@ -782,12 +832,8 @@ export class ManagementExpertsComponent {
   protected invite(): void {
     if (this.busy()) return;
     this.email.setValue(this.email.value.trim());
-    this.email.markAsTouched();
-    if (this.email.invalid) return;
-    if (!this.caseSelectionReady()) {
-      this.modalError.set("Выберите хотя бы один кейс или отметьте «Все кейсы».");
-      return;
-    }
+    this.inviteAttempted.set(true);
+    if (this.email.invalid || !this.caseSelectionReady()) return;
     const request = this.scopeAll()
       ? this.api.invite(this.programId(), this.email.value)
       : this.api.invite(this.programId(), this.email.value, {
@@ -814,6 +860,10 @@ export class ManagementExpertsComponent {
       this.finishMutation();
       this.reload();
     });
+  }
+
+  protected saveComposition(): void {
+    this.save(this.removedAssignments() ? "replace" : "add");
   }
 
   protected save(mode: ProjectExpertsWrite["mode"]): void {

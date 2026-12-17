@@ -489,11 +489,15 @@ $detail-bar-mb: 12px;
       height: 136px;
     }
 
-    .info__avatar,
-    .info__avatar--program {
+    .info__avatar {
       bottom: -32px;
       left: 50%;
       transform: translateX(-50%);
+    }
+
+    .info__avatar--program {
+      left: 16px;
+      transform: none;
     }
 
     .info__page-header {
@@ -507,6 +511,18 @@ $detail-bar-mb: 12px;
 
       ::ng-deep .page-header__title {
         text-align: center;
+      }
+    }
+
+    .info__body--program .info__page-header {
+      ::ng-deep .page-header,
+      ::ng-deep .page-header__title-row {
+        justify-content: flex-start;
+      }
+
+      ::ng-deep .page-header__title {
+        font-size: 16px;
+        text-align: left;
       }
     }
 

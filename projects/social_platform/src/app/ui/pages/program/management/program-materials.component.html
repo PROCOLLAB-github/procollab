@@ -91,13 +91,17 @@
 
 <app-modal
   [open]="editing() !== null"
-  labelledBy="program-material-editor-title"
-  (openChange)="!$event && closeEditor()"
+  [labelledBy]="
+    confirmingDiscard() ? 'program-material-discard-title' : 'program-material-editor-title'
+  "
+  [describedBy]="confirmingDiscard() ? 'program-material-discard-description' : undefined"
+  (openChange)="!$event && (confirmingDiscard() ? resolveDiscard(false) : closeEditor())"
 >
   @if (editing()) {
     <form
       class="materials__dialog materials__editor program-launch-controls"
       [formGroup]="form"
+      [hidden]="confirmingDiscard()"
       (ngSubmit)="save()"
     >
       <app-dialog-header
@@ -119,13 +123,7 @@
         @if (form.controls.mode.value === "link") {
           <label for="program-material-link">
             Ссылка *
-            <input
-              appField
-              id="program-material-link"
-              type="url"
-              formControlName="url"
-              placeholder="https://"
-            />
+            <input appField id="program-material-link" type="url" formControlName="url" />
           </label>
         } @else {
           <div
@@ -176,6 +174,24 @@
         </button>
       </div>
     </form>
+    @if (confirmingDiscard()) {
+      <section class="materials__dialog materials__discard program-launch-controls">
+        <app-dialog-header
+          title="Закрыть без сохранения?"
+          titleId="program-material-discard-title"
+          (closed)="resolveDiscard(false)"
+        />
+        <p id="program-material-discard-description">Изменения материала будут потеряны.</p>
+        <div class="materials__actions">
+          <button #stayButton appButton="primary" type="button" (click)="resolveDiscard(false)">
+            Остаться
+          </button>
+          <button appButton="secondary" type="button" (click)="resolveDiscard(true)">
+            Закрыть без сохранения
+          </button>
+        </div>
+      </section>
+    }
   }
 </app-modal>
 
@@ -212,32 +228,6 @@
           (click)="delete()"
         >
           Удалить материал
-        </button>
-      </div>
-    </section>
-  }
-</app-modal>
-
-<app-modal
-  [open]="confirmingDiscard()"
-  labelledBy="program-material-discard-title"
-  describedBy="program-material-discard-description"
-  (openChange)="!$event && resolveDiscard(false)"
->
-  @if (confirmingDiscard()) {
-    <section class="materials__dialog materials__discard program-launch-controls">
-      <app-dialog-header
-        title="Закрыть без сохранения?"
-        titleId="program-material-discard-title"
-        (closed)="resolveDiscard(false)"
-      />
-      <p id="program-material-discard-description">Изменения материала будут потеряны.</p>
-      <div class="materials__actions">
-        <button appButton="primary" type="button" cdkFocusInitial (click)="resolveDiscard(false)">
-          Остаться
-        </button>
-        <button appButton="secondary" type="button" (click)="resolveDiscard(true)">
-          Закрыть без сохранения
         </button>
       </div>
     </section>
