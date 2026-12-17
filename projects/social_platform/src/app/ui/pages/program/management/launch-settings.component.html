@@ -362,25 +362,31 @@
 <app-modal
   [open]="confirmText() !== null"
   labelledBy="program-discard-title"
+  describedBy="program-discard-description"
   (openChange)="!$event && resolveConfirm('stay')"
 >
-  <section class="settings__dialog">
+  <section class="settings__dialog settings__dialog--discard">
     <app-dialog-header
       title="Есть несохраненные изменения"
       titleId="program-discard-title"
       (closed)="resolveConfirm('stay')"
     />
-    <p>{{ confirmText() }}</p>
+    <p id="program-discard-description">{{ confirmText() }}</p>
     <div class="settings__actions">
       @if (confirmSaveAndMove()) {
-        <button appButton="secondary" type="button" (click)="resolveConfirm('save')">
+        <button appButton="primary" type="button" (click)="resolveConfirm('save')">
           Сохранить и перейти
         </button>
       }
-      <button appButton="primary" type="button" cdkFocusInitial (click)="resolveConfirm('stay')">
+      <button
+        [appButton]="confirmSaveAndMove() ? 'secondary' : 'primary'"
+        type="button"
+        cdkFocusInitial
+        (click)="resolveConfirm('stay')"
+      >
         Остаться
       </button>
-      <button appButton="text" type="button" (click)="resolveConfirm('discard')">
+      <button appButton="secondary" type="button" (click)="resolveConfirm('discard')">
         Выйти без сохранения
       </button>
     </div>

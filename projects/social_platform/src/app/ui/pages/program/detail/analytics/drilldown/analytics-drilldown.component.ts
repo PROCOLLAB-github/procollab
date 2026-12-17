@@ -81,6 +81,7 @@ import {
 export class AnalyticsDrilldownComponent implements AfterViewInit {
   readonly programId = input<number | null>(null);
   readonly programName = input("program");
+  readonly awaitingTitle = input("Работы ожидают оценивания");
   readonly notSubmittedApplicable = input(false);
   readonly delayedExperts = input<ProgramAnalyticsDelayedExperts>({ total: 0, items: [] });
   protected readonly state = inject(ProgramAnalyticsDrilldownService);
@@ -121,7 +122,7 @@ export class AnalyticsDrilldownComponent implements AfterViewInit {
       case "participants-without-visit":
         return "Участники еще не заходили на платформу";
       case "projects-awaiting-evaluation":
-        return "Работы ожидают оценивания";
+        return this.awaitingTitle();
       case "projects-not-submitted":
         return "Проекты не сдали решение";
       case "scores":

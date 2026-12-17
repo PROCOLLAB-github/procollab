@@ -77,6 +77,7 @@ export class ProjectCaseDialogComponent implements OnInit {
     this.caseName.set(caseName);
     this.preview.set(null);
     this.error.set("");
+    this.check();
   }
 
   protected check(): void {

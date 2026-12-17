@@ -136,7 +136,8 @@
 </main>
 <app-modal
   [open]="confirmOpen()"
-  [labelledBy]="'program-publish-heading'"
+  labelledBy="program-publish-heading"
+  describedBy="program-publish-description"
   (openChange)="!$event && closeConfirm()"
 >
   <section class="launch__dialog" [attr.aria-busy]="busy()">
@@ -146,7 +147,7 @@
       [closeDisabled]="busy()"
       (closed)="closeConfirm()"
     />
-    <p>
+    <p id="program-publish-description">
       Программа появится в каталоге, и откроется регистрация участников.
       @if (state()?.program?.programFormat === "case_championship") {
         Критерии и экспертов можно настроить позже.

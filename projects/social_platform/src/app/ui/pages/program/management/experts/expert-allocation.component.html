@@ -1,13 +1,17 @@
 <!-- @format -->
-<app-modal [open]="true" labelledBy="expert-allocation-title" (openChange)="!$event && close()">
-  <section
-    class="allocation-modal"
-    [class.allocation-modal--options]="step() === 'options'"
-    [attr.aria-busy]="busy()"
-  >
+<app-modal
+  [open]="true"
+  labelledBy="expert-allocation-title"
+  [bodyClass]="
+    step() === 'options' ? 'expert-allocation expert-allocation--options' : 'expert-allocation'
+  "
+  (openChange)="!$event && close()"
+>
+  <section class="allocation-modal" [attr.aria-busy]="busy()">
     <app-dialog-header
       [title]="title()"
       titleId="expert-allocation-title"
+      closeLabel="Закрыть окно"
       [closeDisabled]="busy()"
       (closed)="close()"
     />
@@ -205,6 +209,11 @@
                   type="button"
                   appButton="secondary"
                   [disabled]="busy()"
+                  [attr.aria-label]="
+                    pool.caseName
+                      ? 'Эксперты для кейса «' + pool.caseName + '»'
+                      : 'Эксперты без кейса'
+                  "
                   (click)="openPool(pool.caseName)"
                 >
                   Эксперты · {{ pool.expertIds.length }}

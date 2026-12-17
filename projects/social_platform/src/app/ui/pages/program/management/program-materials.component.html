@@ -110,7 +110,7 @@
         [closeDisabled]="busy()"
         (closed)="closeEditor()"
       />
-      <fieldset [disabled]="busy()">
+      <fieldset class="materials__editor-fields" [disabled]="busy()">
         <label for="program-material-title">
           Название *
           <input appField id="program-material-title" formControlName="title" maxlength="255" />
@@ -138,8 +138,8 @@
                 <p class="materials__muted">Загружаем файл…</p>
                 <p class="materials__upload-title">{{ name }}</p>
                 <progress class="materials__upload-progress" aria-hidden="true"></progress>
-              } @else if (fileName(); as name) {
-                <p class="materials__upload-title">{{ name }}</p>
+              } @else if (form.controls.file.value) {
+                <p class="materials__upload-title">{{ fileName() || "Файл загружен" }}</p>
               } @else {
                 <p class="materials__upload-title">Перетащите файл сюда</p>
                 <p class="materials__muted">
@@ -154,7 +154,7 @@
               [disabled]="busy()"
               (click)="fileInput.click()"
             >
-              {{ fileName() ? "Заменить файл" : "Выбрать файл" }}
+              {{ form.controls.file.value ? "Заменить файл" : "Выбрать файл" }}
             </button>
           </div>
         }

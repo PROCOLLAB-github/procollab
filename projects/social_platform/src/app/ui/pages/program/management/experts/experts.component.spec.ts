@@ -423,7 +423,7 @@ describe("Ручное назначение эксперта", () => {
     options[2].click();
     fixture.detectChanges();
     confirmDiscard.mockResolvedValueOnce(false);
-    dialog.querySelector<HTMLButtonElement>('[aria-label="Закрыть"]')!.click();
+    dialog.querySelector<HTMLButtonElement>('[aria-label="Закрыть окно"]')!.click();
     await fixture.whenStable();
     expect(confirmDiscard).toHaveBeenCalledOnce();
     expect(dialog.isConnected).toBe(true);

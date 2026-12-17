@@ -1,10 +1,11 @@
 <!-- @format -->
-@if (listType() === "program" && info()?.preview) {
-  <app-program-preview-toolbar />
-}
+@let programPreview = listType() === "program" && info()?.preview;
 <!-- Desktop сохраняет production-разметку; адаптив ниже 1000px. -->
 @if (releaseDesktop()) {
   <div class="detail">
+    @if (programPreview) {
+      <app-program-preview-toolbar />
+    }
     <div class="detail__body">
       @if (info()) {
         <div class="info detail__section detail__info">
@@ -79,7 +80,7 @@
           </div>
 
           <div class="info__body" [class.info__body--project]="listType() === 'project'">
-            <div class="info__actions">
+            <div class="info__actions" [class.info__actions--preview]="programPreview">
               <ng-container
                 *ngTemplateOutlet="
                   listType() === 'program'
@@ -95,12 +96,12 @@
               <h1 class="info__project-title text-body-12">{{ info().name }}</h1>
             }
 
+            @if (programPreview && appWidth >= 1000) {
+              <h1 class="info__preview-heading">{{ info().name }}</h1>
+            }
+
             <ng-template #programTpl>
-              @if (info().preview) {
-                @if (appWidth >= 1000) {
-                  <h1 class="text-body-14">{{ info().name }}</h1>
-                }
-              } @else if (userType() !== undefined) {
+              @if (!info().preview && userType() !== undefined) {
                 @if (isUserManager() || info().canManageProgram) {
                   <a
                     class="program-launch-action ui-button ui-button--secondary"
@@ -815,6 +816,9 @@
   </div>
 } @else {
   <div class="detail">
+    @if (programPreview) {
+      <app-program-preview-toolbar />
+    }
     <div class="detail__body">
       @if (info()) {
         <div class="info detail__section detail__info">
@@ -894,7 +898,7 @@
                 "
               />
             }
-            <div class="info__actions">
+            <div class="info__actions" [class.info__actions--preview]="programPreview">
               <ng-container
                 *ngTemplateOutlet="
                   listType() === 'program'
@@ -906,12 +910,12 @@
               ></ng-container>
             </div>
 
+            @if (programPreview && appWidth >= 1000) {
+              <h1 class="info__preview-heading">{{ info().name }}</h1>
+            }
+
             <ng-template #programTpl>
-              @if (info().preview) {
-                @if (appWidth >= 1000) {
-                  <h1 class="text-body-14">{{ info().name }}</h1>
-                }
-              } @else if (userType() !== undefined) {
+              @if (!info().preview && userType() !== undefined) {
                 @if (isUserManager() || info().canManageProgram) {
                   <a
                     class="program-launch-action ui-button ui-button--secondary"
