@@ -1,65 +1,20 @@
 /** @format */
 
-@use "styles/program-management-controls";
+@use "./project-action-dialog";
 @use "styles/ui-foundation";
 
-.project-submit-dialog {
+.project-submit-dialog__checks {
   display: grid;
-  gap: var(--ui-space-md);
-  width: 440px;
-  max-width: 100%;
-  color: var(--ui-text);
-  overflow-wrap: anywhere;
+  gap: var(--ui-space-sm);
+  min-width: 0;
+}
 
-  h3,
-  p,
-  ul {
-    margin: 0;
-  }
+.project-submit-dialog__choices label {
+  display: flex;
+  gap: var(--ui-space-sm);
+  align-items: center;
+}
 
-  ul {
-    padding-inline-start: var(--ui-space-lg);
-  }
-
-  &__checks {
-    display: grid;
-    gap: var(--ui-space-sm);
-    min-width: 0;
-  }
-
-  &__choices label {
-    display: flex;
-    gap: var(--ui-space-sm);
-    align-items: center;
-  }
-
-  .ui-choice {
-    @include ui-foundation.choice;
-  }
-
-  footer {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--ui-space-sm);
-    justify-content: flex-end;
-  }
-
-  .ui-button {
-    @include ui-foundation.button;
-
-    padding-inline: 14px;
-  }
-
-  @media screen and (min-width: 1000px) {
-    .ui-alert {
-      @include program-management-controls.status-notice;
-    }
-  }
-
-  @media screen and (max-width: 480px) {
-    footer {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
+.ui-choice {
+  @include ui-foundation.choice;
 }

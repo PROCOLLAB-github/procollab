@@ -530,13 +530,16 @@ $detail-bar-mb: 12px;
     }
 
     .info__body--program .info__page-header {
+      @media (max-width: 749px) {
+        --ui-font-h1: 18px;
+      }
+
       ::ng-deep .page-header,
       ::ng-deep .page-header__title-row {
         justify-content: flex-start;
       }
 
       ::ng-deep .page-header__title {
-        font-size: 16px;
         text-align: left;
       }
     }

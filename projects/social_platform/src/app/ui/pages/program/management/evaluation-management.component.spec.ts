@@ -187,6 +187,10 @@ describe("Навигация по оцениванию", () => {
     harness.detectChanges();
     const confirm = '[aria-labelledby="evaluation-discard-title"]';
     await vi.waitFor(() => expect(document.querySelector(confirm)).toBeTruthy());
+    expect(document.querySelector(confirm)?.textContent).toContain("Есть несохраненные изменения");
+    expect(document.querySelector(confirm)?.textContent).toContain(
+      "При выходе изменения будут потеряны.",
+    );
     Array.from(document.querySelectorAll<HTMLButtonElement>(confirm + " button"))
       .find(button => button.textContent?.trim() === "Выйти без сохранения")!
       .click();

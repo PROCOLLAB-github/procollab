@@ -95,6 +95,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  margin-top: var(--ui-space-sm);
 }
 
 .evaluation-management__discard {
@@ -104,9 +105,11 @@
   gap: var(--ui-space-sm);
   width: min(520px, calc(100vw - 72px));
   max-width: 100%;
+  font-size: 14px;
 
   p {
     margin: 0;
+    line-height: 1.5;
     color: var(--ui-text-muted);
   }
 }

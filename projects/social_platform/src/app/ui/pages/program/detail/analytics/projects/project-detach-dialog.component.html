@@ -1,16 +1,22 @@
 <!-- @format -->
 
-<app-modal [open]="true" labelledBy="project-detach-title" (openChange)="!$event && close()">
-  <section class="project-detach-dialog">
+<app-modal
+  size="small"
+  [open]="true"
+  labelledBy="project-detach-title"
+  (openChange)="!$event && close()"
+>
+  <section class="project-action project-detach-dialog">
     <app-dialog-header
+      closeLabel="Закрыть действие"
       title="Открепить проект от программы"
       titleId="project-detach-title"
       [closeDisabled]="pending() === 'apply'"
       (closed)="close()"
     />
 
-    <p>
-      <strong>{{ preview()?.projectName?.trim() || request().projectName }}</strong>
+    <p class="project-action__name">
+      {{ preview()?.projectName?.trim() || request().projectName }}
     </p>
 
     @if (pending() === "preview") {
