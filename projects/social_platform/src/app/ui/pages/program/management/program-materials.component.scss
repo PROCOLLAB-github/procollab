@@ -58,21 +58,23 @@
   gap: var(--ui-space-sm);
 
   > p {
+    line-height: 1.5;
     color: var(--ui-text-muted);
   }
 
   .materials__actions {
-    display: grid;
-    grid-template-columns: minmax(0, auto) minmax(0, auto);
-    justify-content: start;
+    gap: 12px;
+    justify-content: flex-start;
     margin-top: var(--ui-space-sm);
   }
 
-  .ui-button.ui-button {
-    height: auto;
-    min-height: 44px;
-    padding-inline: 12px;
-    white-space: normal;
+  @media (max-width: 999px) {
+    .ui-button.ui-button {
+      height: auto;
+      min-height: 44px;
+      padding-inline: 12px;
+      white-space: normal;
+    }
   }
 }
 

@@ -116,7 +116,10 @@
                     <button
                       appButton="icon"
                       type="button"
-                      [attr.aria-label]="'Изменить изображение: ' + asset.label"
+                      [attr.aria-label]="
+                        'Изменить изображение: ' + (asset.deviceLabel ?? asset.label)
+                      "
+                      [attr.title]="'Изменить изображение: ' + (asset.deviceLabel ?? asset.label)"
                       [disabled]="saving() || !!uploading()"
                       (click)="openCrop(asset)"
                     >
@@ -458,14 +461,13 @@
 </app-modal>
 <app-modal
   [open]="crop() !== null"
-  [bodyClass]="crop()?.asset?.frame === 'cover' ? 'program-cover-crop' : ''"
   labelledBy="program-crop-title"
   (openChange)="!$event && closeCrop()"
 >
   @if (crop(); as image) {
     <section
-      class="settings__dialog settings__dialog--crop"
-      [class.settings__dialog--crop-compact]="
+      class="settings__framing"
+      [class.settings__framing--compact]="
         image.asset.frame === 'logo' || image.asset.frame === 'mobileCover'
       "
       [attr.aria-busy]="!!uploading()"
@@ -473,6 +475,7 @@
       <app-dialog-header
         [title]="image.asset.label"
         titleId="program-crop-title"
+        [initialFocusOnTitle]="true"
         [closeDisabled]="!!uploading()"
         (closed)="closeCrop()"
       />

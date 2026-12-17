@@ -118,16 +118,19 @@ fieldset {
   }
 }
 
-@media (min-width: 1000px) {
-  ::ng-deep .modal .modal__body.program-cover-crop {
-    box-sizing: border-box;
-    width: min(768px, calc(100vw - 24px));
-  }
-}
+.settings__framing {
+  box-sizing: border-box;
+  width: min(760px, calc(100vw - 32px));
+  min-width: 0;
+  padding: 20px;
 
-.settings__dialog--crop {
-  width: min(720px, calc(100vw - 72px));
-  max-width: 100%;
+  &--compact {
+    width: min(490px, calc(100vw - 32px));
+  }
+
+  .settings__actions {
+    gap: 12px;
+  }
 }
 
 .settings__publication-menu {
@@ -328,17 +331,14 @@ p {
 }
 
 .settings__dropzone-title {
+  margin-bottom: 4px;
   font-weight: 600;
-}
-
-.settings__dialog--crop-compact {
-  width: min(100%, 560px);
 }
 
 .settings__image-footer {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
+  gap: 12px;
   justify-content: space-between;
+  margin-top: 20px;
 }

@@ -390,7 +390,7 @@
             />
             @if (inviteAttempted() && email.valid && !caseSelectionReady()) {
               <p appAlert="error" role="alert">
-                Выберите хотя бы один кейс или отметьте «Без кейса» либо «Все кейсы».
+                Выберите хотя бы один кейс или отметьте «Все кейсы».
               </p>
             }
             <p>Можно выбрать несколько кейсов. Изменить выбор можно позже в списке экспертов.</p>
@@ -690,7 +690,7 @@
             [checked]="scopeAll() || scopeCases().has(name)"
             (change)="toggleScopeCase(name)"
           />
-          {{ name ?? "Без кейса" }}
+          {{ name ?? "Без выбранного кейса" }}
         </label>
       }
     </div>

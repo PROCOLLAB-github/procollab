@@ -46,15 +46,6 @@
   margin: 0;
 }
 
-// Keep the full evaluation layout and tighten its spacing in the preview alone.
-.criteria__dialog--preview ::ng-deep app-project-rating .rating {
-  gap: 12px;
-}
-
-.criteria__dialog--preview ::ng-deep app-project-rating .rating__criterion {
-  gap: 6px;
-}
-
 h3 {
   margin: 0;
   font-size: 14px;
