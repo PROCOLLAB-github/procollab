@@ -167,6 +167,7 @@
 @media (max-width: 999px) {
   .materials__editor-actions {
     display: grid;
+    gap: 12px;
   }
 }
 
@@ -211,7 +212,7 @@ fieldset {
 
 .materials__mode label {
   display: flex;
-  gap: 4px;
+  gap: 8px;
   align-items: center;
   min-height: 44px;
 }
