@@ -3,6 +3,7 @@ import { computed, DestroyRef, inject, Injectable, signal } from "@angular/core"
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { Subject, takeUntil } from "rxjs";
 import { saveAs } from "file-saver";
+import { SnackbarService } from "@domain/shared/snackbar.service";
 import { ProgramAttentionActionsUseCase } from "@api/program/use-cases/program-attention-actions.use-case";
 import {
   ProgramAttentionCategory,
@@ -59,9 +60,41 @@ export class ProgramAnalyticsDrilldownService {
   });
   private readonly allSelectionCount = signal(0);
   readonly preview = signal<ProgramAttentionPreview | null>(null);
+  readonly excludedRecipients = signal<number[]>([]);
+  readonly remainingRecipients = computed(() =>
+    Math.max(0, (this.preview()?.recipientCount ?? 0) - this.excludedRecipients().length),
+  );
+  readonly canRemind = computed(() => this.view() !== "participants-without-team");
+  readonly selectedWithoutExpert = computed(
+    () =>
+      this.projectsPage()?.results.some(
+        row =>
+          this.isSelected(row.programProjectId) &&
+          (row.reason === "no_assignments" || !(row.experts?.length ?? row.assignmentsTotal)),
+      ) ?? false,
+  );
+  // Старый API игнорирует незнакомые поля. Для исключений нужен отдельный подписанный токен.
+  readonly canExcludeRecipients = computed(() => {
+    const preview = this.preview();
+    return (
+      !!preview?.exclusionToken &&
+      preview.exclusionToken !== preview.token &&
+      preview.recipients.length === preview.recipientCount
+    );
+  });
+
+  excludeRecipient(id: number): void {
+    if (
+      this.actionPending() ||
+      !this.canExcludeRecipients() ||
+      !this.preview()?.recipients.some(person => person.userId === id)
+    )
+      return;
+    this.excludedRecipients.update(ids => (ids.includes(id) ? ids : [...ids, id]));
+  }
   readonly actionPending = signal<"preview" | "send" | "export" | null>(null);
   readonly actionError = signal("");
-  readonly actionSuccess = signal("");
+  private readonly snackbar = inject(SnackbarService);
   readonly supportsActions = computed(
     () => this.isAttentionView() && this.view() !== "projects-not-submitted",
   );
@@ -93,7 +126,6 @@ export class ProgramAnalyticsDrilldownService {
     if (this.actionPending()) return;
     this.preview.set(null);
     this.actionError.set("");
-    this.actionSuccess.set("");
     const current = this.selection();
     const field = current.mode === "all" ? "excludedIds" : "ids";
     const ids = current[field];
@@ -109,7 +141,6 @@ export class ProgramAnalyticsDrilldownService {
     this.selection.set({ mode: "all", ids: [], excludedIds: [] });
     this.preview.set(null);
     this.actionError.set("");
-    this.actionSuccess.set("");
   }
 
   clearSelection(): void {
@@ -128,6 +159,8 @@ export class ProgramAnalyticsDrilldownService {
     if (
       this.programId === null ||
       !category ||
+      !this.canRemind() ||
+      this.selectedWithoutExpert() ||
       !this.selectedCount() ||
       this.actionPending() ||
       this.attentionPending() ||
@@ -136,7 +169,6 @@ export class ProgramAnalyticsDrilldownService {
       return;
     this.actionPending.set("preview");
     this.actionError.set("");
-    this.actionSuccess.set("");
     this.actions
       .preview(this.programId, category, {
         search: this.appliedSearch(),
@@ -145,19 +177,35 @@ export class ProgramAnalyticsDrilldownService {
       .pipe(takeUntil(this.cancelActions), takeUntilDestroyed(this.destroyRef))
       .subscribe(result => {
         this.actionPending.set(null);
-        if (result.ok) this.preview.set(result.value);
-        else this.setActionError(result.error.kind);
+        if (result.ok) {
+          this.excludedRecipients.set([]);
+          this.preview.set(result.value);
+        } else this.setActionError(result.error.kind);
       });
   }
 
   sendReminder(): void {
+    if (!this.canRemind() || this.selectedWithoutExpert()) return;
     const category = this.actionCategory();
-    const token = this.preview()?.token;
-    if (this.programId === null || !category || !token || this.actionPending()) return;
+    const excluded = this.excludedRecipients();
+    const preview = this.preview();
+    if (excluded.length && !this.canExcludeRecipients()) return;
+    const token = excluded.length ? preview?.exclusionToken : preview?.token;
+    if (
+      this.programId === null ||
+      !category ||
+      !token ||
+      this.actionPending() ||
+      !this.remainingRecipients() ||
+      this.preview()?.withoutAssignmentsCount
+    )
+      return;
     this.actionPending.set("send");
     this.actionError.set("");
-    this.actions
-      .send(this.programId, category, token)
+    (excluded.length
+      ? this.actions.send(this.programId, category, token, excluded)
+      : this.actions.send(this.programId, category, token)
+    )
       .pipe(takeUntil(this.cancelActions), takeUntilDestroyed(this.destroyRef))
       .subscribe(result => {
         this.actionPending.set(null);
@@ -166,14 +214,14 @@ export class ProgramAnalyticsDrilldownService {
           const message = result.value.createdCount
             ? `Напоминания созданы: ${result.value.createdCount}. Письма поставлены в очередь.`
             : "Нет доступных получателей для напоминания.";
-          this.actionSuccess.set(
-            `${message}${result.value.skippedCount ? ` Пропущено после повторной проверки: ${result.value.skippedCount}.` : ""}`,
-          );
+          const summary = `${message}${result.value.skippedCount ? ` Пропущено после повторной проверки: ${result.value.skippedCount}.` : ""}`;
+          if (result.value.createdCount) this.snackbar.success(summary);
+          else this.snackbar.info(summary);
         } else this.setActionError(result.error.kind);
       });
   }
 
-  exportAttention(): void {
+  exportAttention(selected = this.selectedCount() > 0): void {
     const category = this.actionCategory();
     if (
       this.programId === null ||
@@ -189,9 +237,7 @@ export class ProgramAnalyticsDrilldownService {
     this.actions
       .export(this.programId, category, {
         search: this.appliedSearch(),
-        selection: this.selectedCount()
-          ? this.selection()
-          : { mode: "all", ids: [], excludedIds: [] },
+        selection: selected ? this.selection() : { mode: "all", ids: [], excludedIds: [] },
       })
       .pipe(takeUntil(this.cancelActions), takeUntilDestroyed(this.destroyRef))
       .subscribe(result => {
@@ -206,24 +252,26 @@ export class ProgramAnalyticsDrilldownService {
   }
 
   private setActionError(kind: string): void {
-    this.actionError.set(
-      kind === "forbidden" || kind === "unauthorized"
-        ? "Нет доступа к действию. Обновите страницу и проверьте права."
-        : kind === "validation"
-          ? "Выбор или предпросмотр устарел либо превышает 10 000 строк. Уточните поиск и проверьте получателей еще раз."
-          : "Не удалось выполнить действие. Попробуйте еще раз.",
-    );
-    if (kind === "validation") this.preview.set(null);
+    if (kind === "forbidden" || kind === "unauthorized") {
+      this.actionError.set("Нет доступа к действию. Обновите страницу и проверьте права.");
+    } else if (kind === "validation") {
+      this.actionError.set(
+        "Выбор или предпросмотр устарел либо превышает 10 000 строк. Уточните поиск и проверьте получателей еще раз.",
+      );
+      this.preview.set(null);
+    } else {
+      this.snackbar.error("Не удалось выполнить действие. Попробуйте еще раз.");
+    }
   }
 
   private resetActions(): void {
+    this.excludedRecipients.set([]);
     this.cancelActions.next();
     this.selection.set({ mode: "selected", ids: [], excludedIds: [] });
     this.allSelectionCount.set(0);
     this.preview.set(null);
     this.actionPending.set(null);
     this.actionError.set("");
-    this.actionSuccess.set("");
   }
   readonly cases = inject(ProgramCaseProjectsService);
 
