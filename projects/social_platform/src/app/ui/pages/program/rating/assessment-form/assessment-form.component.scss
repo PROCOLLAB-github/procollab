@@ -49,6 +49,10 @@
       margin: 0;
       font-size: 14px;
       line-height: 18px;
+
+      @media (max-width: 999px) {
+        line-height: 20px;
+      }
     }
   }
 
