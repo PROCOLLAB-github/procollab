@@ -164,7 +164,18 @@ export class ManagementExpertsComponent {
   protected readonly scopeAll = signal(true);
   private readonly initialScopeAll = signal(true);
   protected readonly scopeCases = signal<ReadonlySet<string | null>>(new Set());
-  protected readonly caseOptions = computed(() => [...(this.workspace()?.cases ?? []), null]);
+  protected readonly caseOptions = computed(() => {
+    const workspace = this.workspace();
+    const cases = workspace?.cases ?? [];
+    // Сохраняем назначенную область доступа даже после ухода последнего проекта без кейса.
+    const withoutCase =
+      workspace?.projects?.some(project => project.caseName === null) ||
+      this.scopeExpert()?.caseNames?.includes(null) ||
+      (this.modal() === "scope" &&
+        !this.scopeExpert() &&
+        this.selectedRoster().some(expert => expert.caseNames?.includes(null)));
+    return withoutCase ? [...cases, null] : cases;
+  });
   protected readonly scopeChanged = computed(() => {
     const expert = this.scopeExpert();
     if (!expert) {

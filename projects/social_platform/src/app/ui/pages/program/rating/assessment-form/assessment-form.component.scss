@@ -40,6 +40,18 @@
 }
 
 .rating--preview {
+  gap: 12px;
+
+  .rating__criterion {
+    gap: 6px;
+
+    h4 {
+      margin: 0;
+      font-size: 14px;
+      line-height: 18px;
+    }
+  }
+
   @media (min-width: 1000px) {
     input.ui-field,
     textarea.ui-field {

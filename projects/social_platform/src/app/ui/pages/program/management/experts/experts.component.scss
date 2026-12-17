@@ -54,7 +54,16 @@
 .experts__dialog {
   --ui-dialog-header-margin-bottom: 0;
 
+  gap: 16px;
   width: 100%;
+
+  .experts__form {
+    gap: 16px;
+  }
+
+  .experts__dialog-actions {
+    gap: 12px;
+  }
 
   label {
     display: grid;
@@ -154,15 +163,19 @@
 
 .experts__case-choices {
   display: grid;
-  gap: 8px;
   max-height: 240px;
-  overflow: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
 
   label {
     display: flex;
-    gap: 8px;
+    gap: 12px;
     align-items: center;
-    min-height: 28px;
+    min-height: 44px;
+    padding: 12px 4px;
+    cursor: pointer;
+    border-bottom: 1px solid var(--medium-grey-for-outline);
   }
 }
 
@@ -196,6 +209,7 @@
 .experts__actions {
   flex-wrap: wrap;
 }
+
 .experts__pagination {
   justify-content: flex-end;
 }
@@ -276,6 +290,7 @@
     flex-shrink: 0;
     color: var(--accent-dark);
   }
+
   &[aria-pressed="true"] {
     border-color: var(--accent);
   }
@@ -285,9 +300,11 @@
   .experts__people-actions {
     gap: 6px;
   }
+
   .experts__invite-full {
     display: none;
   }
+
   .experts__invite-short {
     display: inline;
   }
