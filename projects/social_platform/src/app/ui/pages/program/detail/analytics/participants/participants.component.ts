@@ -30,6 +30,7 @@ import {
   ParticipantListFilters,
   ParticipantListQuery,
   ParticipantOrder,
+  ProgramManagementParticipant,
   ProgramManagementParticipantAnswers,
   ProgramManagementParticipantExport,
   ProgramManagementParticipantsPage,
@@ -49,7 +50,7 @@ import {
   TableDirective,
 } from "@uilib";
 import { ModalComponent } from "@ui/primitives/modal/modal.component";
-import { RowActionsComponent } from "@ui/primitives/row-actions/row-actions.component";
+import { RowAction, RowActionsComponent } from "@ui/primitives/row-actions/row-actions.component";
 import { saveAs } from "file-saver";
 import {
   catchError,
@@ -182,7 +183,6 @@ export class ProgramManagementParticipantsComponent {
   protected readonly orderLabel = computed(
     () => ACTIVITY_ORDER[this.query().order === "activity_desc" ? 0 : 1].label,
   );
-  protected readonly answerActions = [{ id: "answers", label: "Ответы анкеты" }];
   private readonly pageScope = computed(() => ({
     programId: this.managerProgramId(),
     query: this.query(),
@@ -489,11 +489,42 @@ export class ProgramManagementParticipantsComponent {
     }
   }
 
-  protected openRemoval(): void {
-    const programId = this.managerProgramId();
-    if (programId === null || this.removalRequest() || !this.canRemoveSelection()) return;
+  protected participantActions(person: ProgramManagementParticipant): RowAction[] {
+    const actions: RowAction[] = [];
+    if (person.userId) {
+      actions.push({
+        id: "profile",
+        label: "Открыть профиль",
+        routerLink: this.paths.profile.detail(person.userId),
+      });
+    }
+    return [
+      ...actions,
+      { id: "answers", label: "Ответы анкеты" },
+      { id: "remove", label: "Удалить из программы", destructive: true },
+    ];
+  }
 
-    const registrationIds = this.selectedPageIds();
+  protected participantAction(registrationId: number, action: string): void {
+    const page = this.pageState();
+    if (
+      this.managerProgramId() === null ||
+      this.removalRequest() ||
+      page.status !== "success" ||
+      !page.data.results.some(row => row.id === registrationId)
+    )
+      return;
+    if (action === "answers") this.selectedRegistration.set(registrationId);
+    if (action === "remove") this.openRemoval(registrationId);
+  }
+
+  protected openRemoval(registrationId?: number): void {
+    const programId = this.managerProgramId();
+    if (programId === null || this.removalRequest()) return;
+    if (registrationId === undefined && !this.canRemoveSelection()) return;
+
+    const registrationIds =
+      registrationId === undefined ? this.selectedPageIds() : [registrationId];
     this.removalMessage.set("");
     this.removalRequest.set({ programId, registrationIds });
   }

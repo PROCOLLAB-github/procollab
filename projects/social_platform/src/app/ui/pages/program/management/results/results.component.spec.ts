@@ -62,6 +62,17 @@ function setup() {
   return { fixture, component: fixture.componentInstance, api };
 }
 describe("Результаты программы", () => {
+  it("показывает уведомление только после скачивания и скрывает при закрытии", () => {
+    const { fixture, component } = setup();
+    const notice = () => fixture.nativeElement.querySelector("app-transient-notice");
+    expect(notice()).toBeNull();
+    component.exportSuccess.set(true);
+    fixture.detectChanges();
+    expect(notice().textContent).toContain("Выгрузка Excel скачана");
+    notice().querySelector("button").click();
+    fixture.detectChanges();
+    expect(notice()).toBeNull();
+  });
   it("сохраняет раскрытие эксперта при закрытии и повторном открытии проекта", () => {
     const { fixture, component } = setup();
     component.snapshot.update(data => ({

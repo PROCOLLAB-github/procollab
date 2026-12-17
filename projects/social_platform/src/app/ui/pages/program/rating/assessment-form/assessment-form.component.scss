@@ -36,3 +36,44 @@
 .rating__error {
   color: var(--red-dark);
 }
+
+.rating--preview {
+  input[type="number"] {
+    width: min(100%, 280px);
+  }
+
+  .rating__boolean {
+    flex-wrap: wrap;
+    gap: 12px 24px;
+
+    label {
+      display: inline-flex;
+      gap: 8px;
+      align-items: center;
+      min-height: 24px;
+      cursor: pointer;
+
+      @media (max-width: 999px) {
+        min-height: 44px;
+      }
+    }
+
+    input.ui-choice {
+      width: 12px;
+      min-width: 12px;
+      height: 12px;
+      min-height: 12px;
+      margin: 0;
+      accent-color: var(--accent-text);
+    }
+  }
+
+  textarea.ui-field {
+    min-height: 162px;
+    border-radius: 15px;
+  }
+
+  .rating__counter {
+    text-align: right;
+  }
+}

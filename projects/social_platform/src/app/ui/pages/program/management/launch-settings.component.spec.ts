@@ -9,10 +9,12 @@ import { ProgramManagementMaterialsService } from "@api/program/program-manageme
 import { ProgramLaunchUseCase } from "@api/program/use-cases/program-launch.use-case";
 import { ProgramRegistrationUseCase } from "@api/program/use-cases/program-registration.use-case";
 import { ProgramOrganizersUseCase } from "@api/program/use-cases/program-organizers.use-case";
+import { ManagementProjectForm } from "@domain/program/program-project-form.model";
 import { RegistrationSettings } from "@domain/program/program-registration.model";
 import { ManagementOrganizersComponent } from "./organizers/organizers.component";
 import { By } from "@angular/platform-browser";
 import { ProgramLaunchSettingsComponent } from "./launch-settings.component";
+import { ManagementProjectFormComponent } from "./project-form/project-form.component";
 import { ProjectFormService } from "./project-form/project-form.service";
 import { ManagementRegistrationComponent } from "./registration/registration.component";
 
@@ -45,6 +47,10 @@ describe("Program release settings", () => {
     };
     const transport = {
       get: vi.fn((path: string) => of(path.endsWith("project-form/") ? projectForm : { seen: [] })),
+    };
+    const projectFormApi = {
+      projectForm: vi.fn(() => of(projectForm)),
+      saveProjectForm: vi.fn<() => Observable<ManagementProjectForm>>(),
     };
     const files = { uploadFile: vi.fn(() => of({ url: "https://event.example/new.png" })) };
     const materials = { list: vi.fn(() => of([])) };
@@ -84,7 +90,7 @@ describe("Program release settings", () => {
       providers: [
         provideRouter([]),
         { provide: ApiService, useValue: transport },
-        { provide: ProjectFormService, useValue: { projectForm: vi.fn(() => of(projectForm)) } },
+        { provide: ProjectFormService, useValue: projectFormApi },
         { provide: ProgramManagementMaterialsService, useValue: materials },
         { provide: FileService, useValue: files },
         { provide: ProgramLaunchUseCase, useValue: api },
@@ -110,6 +116,7 @@ describe("Program release settings", () => {
       files,
       materials,
       organizers,
+      projectFormApi,
       registration,
       transport,
     };
@@ -281,6 +288,39 @@ describe("Program release settings", () => {
     expect(component.focusCases()).toBe(true);
     expect(host.querySelector("app-management-project-form")).not.toBeNull();
     expect(TestBed.inject(ProjectFormService).projectForm).toHaveBeenCalledWith(8);
+  });
+
+  it("переходит к материалам сразу после сохранения заявки и сохраняет возврат к запуску", async () => {
+    const { fixture, component, projectFormApi } = setup("project-form");
+    const editor = fixture.debugElement.query(By.directive(ManagementProjectFormComponent))
+      .componentInstance as ManagementProjectFormComponent;
+    const saved = new Subject<ManagementProjectForm>();
+    projectFormApi.saveProjectForm.mockReturnValueOnce(saved);
+    const guard = vi.fn(() => component.canDeactivate());
+    const navigate = vi.spyOn(TestBed.inject(Router), "navigate").mockImplementation(guard);
+
+    editor.team.update(team => ({ ...team, max: 6 }));
+    const transition = component.materialsRequested();
+    expect(component.confirmSaveAndMove()).toBe(true);
+    component.resolveConfirm("save");
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    expect(await component.canDeactivate()).toBe(false);
+    expect(projectFormApi.saveProjectForm).toHaveBeenCalledExactlyOnceWith(
+      8,
+      expect.objectContaining({ expectedRevision: "field-version", teamMaxSize: 6 }),
+    );
+    expect(navigate).not.toHaveBeenCalled();
+
+    saved.next({ ...editor.snapshot()!, updatedAt: "next-version", teamMaxSize: 6 });
+    saved.complete();
+    await transition;
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(
+      [],
+      expect.objectContaining({ queryParams: { tab: "materials", return: "launch" } }),
+    );
+    expect(await guard.mock.results[0].value).toBe(true);
   });
 
   it("переходит к материалам только после успешного сохранения черновика анкеты", async () => {

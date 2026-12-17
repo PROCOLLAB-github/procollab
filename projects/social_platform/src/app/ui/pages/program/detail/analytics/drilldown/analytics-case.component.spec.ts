@@ -65,6 +65,10 @@ describe("Case drilldown в существующем Overlay", () => {
     expect(dialog().textContent).not.toContain("Все найденные проекты с учетом поиска и фильтров");
     expect(exportButton().querySelector('[icon="download"]')).not.toBeNull();
     expect(
+      exportButton().compareDocumentPosition(dialog().querySelector("#analytics-case-search")!) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
       exportButton().parentElement?.querySelector(".analytics-drilldown__count"),
     ).not.toBeNull();
     expect([...dialog().querySelectorAll("th")].map(el => el.textContent)).toEqual([

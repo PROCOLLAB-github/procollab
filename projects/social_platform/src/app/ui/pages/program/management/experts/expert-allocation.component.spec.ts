@@ -112,7 +112,13 @@ describe("Распределение экспертов", () => {
     const { fixture, click, calls, updated } = setup();
     await new Promise(resolve => setTimeout(resolve, 0));
     fixture.detectChanges();
+    expect(
+      document.querySelector('[data-program-guide="allocation-manual"]')?.textContent,
+    ).toContain("К проектам");
     click("Распределить автоматически");
+    expect(
+      document.querySelector('[data-program-guide="allocation-preview"]')?.textContent,
+    ).toContain("Проект");
     expect(calls.previewExpertAllocation).toHaveBeenLastCalledWith(
       42,
       expect.objectContaining({
@@ -133,6 +139,28 @@ describe("Распределение экспертов", () => {
     click("Подтвердить");
     expect(calls.applyExpertAllocation).toHaveBeenCalledWith(42, "signed-preview");
     expect(updated).toHaveBeenCalledWith(workspace);
+  });
+
+  it("позволяет проверить выбранных экспертов кейса без применения назначений", async () => {
+    const { fixture, click, calls } = setup();
+    await vi.waitFor(() => expect(document.querySelector("#expert-allocation-title")).toBeTruthy());
+    click("Распределить автоматически");
+    click("Настроить экспертов");
+    click("Эксперты · 1");
+    expect(document.querySelector("#expert-allocation-title")?.textContent).toContain(
+      "Эксперты для кейса «Кейс»",
+    );
+    click("Применить");
+    expect(
+      document.querySelector('[data-program-guide="allocation-review"]')?.textContent,
+    ).toContain("Проверить назначения");
+    click("Проверить назначения");
+    expect(calls.previewExpertAllocation).toHaveBeenLastCalledWith(
+      42,
+      expect.objectContaining({ casePools: [{ caseName: "Кейс", expertIds: [5] }] }),
+    );
+    expect(calls.applyExpertAllocation).not.toHaveBeenCalled();
+    fixture.detectChanges();
   });
 
   it("требует свежий предпросмотр квоты и блокирует автоподбор до её сохранения", async () => {

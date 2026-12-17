@@ -405,10 +405,11 @@
             [formControl]="email"
             [readOnly]="busy()"
             autocomplete="email"
-            [attr.aria-invalid]="email.touched && email.invalid"
+            [attr.aria-invalid]="inviteAttempted() && email.invalid"
+            maxlength="254"
             required
         /></label>
-        @if (email.touched && email.invalid) {
+        @if (inviteAttempted() && email.invalid) {
           <p appAlert="error" role="alert">Введите корректный email эксперта.</p>
         }
       }

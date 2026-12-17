@@ -1,8 +1,12 @@
 <!-- @format -->
 <app-modal [open]="true" labelledBy="expert-allocation-title" (openChange)="!$event && close()">
-  <section class="allocation-modal" [attr.aria-busy]="busy()">
+  <section
+    class="allocation-modal"
+    [class.allocation-modal--options]="step() === 'options'"
+    [attr.aria-busy]="busy()"
+  >
     <app-dialog-header
-      [title]="titles[step()]"
+      [title]="title()"
       titleId="expert-allocation-title"
       [closeDisabled]="busy()"
       (closed)="close()"
@@ -49,19 +53,29 @@
         </app-expert-quota>
 
         <div class="allocation-modal__choices">
-          <article data-program-guide="allocation-manual-choice">
-            <h3>Вручную</h3>
-            <p>Выберите проекты из одного кейса.</p>
-            <button type="button" appButton="secondary" [disabled]="busy()" (click)="close()">
+          <article>
+            <div>
+              <h3>Вручную</h3>
+              <p>Выберите проекты из одного кейса.</p>
+            </div>
+            <button
+              type="button"
+              appButton="secondary"
+              data-program-guide="allocation-manual"
+              [disabled]="busy()"
+              (click)="close()"
+            >
               К проектам
             </button>
           </article>
           <article>
-            <h3>Автоматически</h3>
-            <p>Учитывает кейсы и нагрузку экспертов.</p>
-            @if (!roster().length) {
-              <p>Пригласите экспертов и дождитесь принятия приглашения.</p>
-            }
+            <div>
+              <h3>Автоматически</h3>
+              <p>Учитывает кейсы и нагрузку экспертов.</p>
+              @if (!roster().length && poolMissing().size) {
+                <p>Пригласите экспертов и дождитесь принятия приглашения.</p>
+              }
+            </div>
             <button
               type="button"
               appButton="primary"
@@ -77,7 +91,7 @@
 
       @case ("plan") {
         @if (plan(); as review) {
-          <div class="allocation-modal__plan-head" data-program-guide="allocation-preview">
+          <div class="allocation-modal__plan-head">
             <strong>Экспертов на проект: {{ workspace().requiredEvaluators }}</strong>
             <button type="button" appButton="text" [disabled]="busy()" (click)="setupPools()">
               Настроить экспертов
@@ -88,7 +102,7 @@
               Не удалось назначить всех экспертов.
             </p>
           }
-          <div class="allocation-modal__scroll">
+          <div class="allocation-modal__scroll" data-program-guide="allocation-preview">
             @for (project of projects(); track project.projectId) {
               <article class="allocation-modal__project">
                 <header>
@@ -172,7 +186,7 @@
             <p>Пока нет проектов для распределения.</p>
             <p>Проекты появятся после сдачи решения и публикации автором.</p>
           }
-          <footer class="allocation-modal__actions">
+          <footer class="allocation-modal__actions allocation-modal__actions--empty">
             <button type="button" appButton="secondary" (click)="close()">К проектам</button>
           </footer>
         }
@@ -213,13 +227,12 @@
             [disabled]="busy() || !poolHasExperts()"
             (click)="preview(true)"
           >
-            Посмотреть результат
+            Проверить назначения
           </button>
         </footer>
       }
 
       @case ("pool") {
-        <strong>{{ poolCase() || "Без выбранного кейса" }}</strong>
         <div class="allocation-modal__plan-head">
           <strong aria-live="polite">Выбрано: {{ selected().length }}</strong>
           @if (selected().length < poolCandidates().length) {

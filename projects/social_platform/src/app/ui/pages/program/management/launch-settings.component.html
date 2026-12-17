@@ -306,7 +306,6 @@
               [programId]="program.id"
               [focusCases]="focusCases()"
               [confirmDiscard]="confirmDiscardProjectField"
-              (statusChange)="projectFormBusy.set($event.busy)"
               (savedAt)="updateVersion($event)"
               (materials)="materialsRequested()"
             />
@@ -453,6 +452,7 @@
 </app-modal>
 <app-modal
   [open]="crop() !== null"
+  [bodyClass]="crop()?.asset?.frame === 'cover' ? 'program-cover-crop' : ''"
   labelledBy="program-crop-title"
   (openChange)="!$event && closeCrop()"
 >

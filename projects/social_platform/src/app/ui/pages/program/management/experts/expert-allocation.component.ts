@@ -79,13 +79,24 @@ export class ExpertAllocationComponent {
   protected readonly poolCase = signal<string | null>(null);
   protected readonly projectId = signal<number | null>(null);
   protected readonly selected = signal<number[]>([]);
-  protected readonly titles: Record<AllocationStep, string> = {
-    options: "Распределить проекты",
-    plan: "Предпросмотр распределения",
-    pools: "Эксперты по кейсам",
-    pool: "Эксперты для кейса",
-    project: "Изменить экспертов проекта",
-  };
+  protected readonly title = computed(() => {
+    switch (this.step()) {
+      case "options":
+        return "Распределить проекты";
+      case "plan":
+        return this.plan()?.shortages.length
+          ? "Не все эксперты назначены"
+          : this.plan()
+            ? "Предпросмотр распределения"
+            : "Автоматическое распределение";
+      case "pools":
+        return "Эксперты по кейсам";
+      case "pool":
+        return "Эксперты для кейса «" + (this.poolCase() ?? "Без выбранного кейса") + "»";
+      case "project":
+        return "Эксперты проекта";
+    }
+  });
   protected readonly roster = computed(() =>
     this.workspace().experts.filter(
       (expert): expert is ExpertRow & { id: number } =>

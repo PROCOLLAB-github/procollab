@@ -93,6 +93,12 @@ describe("Материалы программы", () => {
     ]);
     findButton(host, "Добавить материал").click();
     const editor = await dialog();
+    findButton(editor, "Сохранить материал").click();
+    fixture.detectChanges();
+    expect(api.create).not.toHaveBeenCalled();
+    expect(editor.querySelector('[role="alert"]')?.textContent).toContain(
+      "Укажите название и файл или ссылку.",
+    );
     fill(editor.querySelector("#program-material-title")!, " Новое расписание ");
     const url = editor.querySelector<HTMLInputElement>("#program-material-link")!;
     fill(url, "ftp://example.test/plan");
@@ -170,11 +176,14 @@ describe("Материалы программы", () => {
     fixture.detectChanges();
     await vi.waitFor(() => expect(getConfirm()).toBeTruthy());
     const confirmation = getConfirm()!;
+    expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
+    expect(title.closest("form")?.hidden).toBe(true);
     const stay = findButton(confirmation, "Остаться");
     await vi.waitFor(() => expect(document.activeElement).toBe(stay));
     stay.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     fixture.detectChanges();
     await vi.waitFor(() => expect(getConfirm()).toBeNull());
+    expect(title.closest("form")?.hidden).toBe(false);
     expect(title.value).toBe("Новое расписание");
     expect(document.activeElement).toBe(cancel);
 

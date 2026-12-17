@@ -92,7 +92,7 @@ const BRAND_ASSETS = [
     frame: null,
     label: "Баннер регистрации",
     dimensions: "Рекомендуемая ширина: 1800 px.",
-    hint: "Высоту можно выбрать любую. Баннер видят будущие участники программы.",
+    hint: "Баннер показывается целиком. Высоту можно выбрать любую. Его видят будущие участники программы.",
   },
 ] as const;
 type BrandAsset = (typeof BRAND_ASSETS)[number];
@@ -186,7 +186,6 @@ export class ProgramLaunchSettingsComponent {
   readonly confirmText = signal<string | null>(null);
   readonly confirmSaveAndMove = signal(false);
   readonly publicationConfirm = signal(false);
-  readonly projectFormBusy = signal(false);
   protected readonly solutionFormStatus = signal({ dirty: false, busy: false });
   private confirmResolve: ((choice: "stay" | "discard" | "save") => void) | null = null;
   private confirmTrigger: HTMLElement | null = null;
@@ -316,7 +315,7 @@ export class ProgramLaunchSettingsComponent {
     return (
       this.saving() ||
       !!this.uploading() ||
-      this.projectFormBusy() ||
+      !!this.projectFormEditor()?.busy() ||
       (this.tab() === "project-form" && this.solutionFormStatus().busy) ||
       !!this.materialsEditor()?.busy() ||
       !!this.organizersEditor()?.busy() ||

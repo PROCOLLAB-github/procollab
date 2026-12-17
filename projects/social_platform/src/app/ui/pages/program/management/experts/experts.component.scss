@@ -66,6 +66,17 @@
   }
 }
 
+.experts__dialog--assignment {
+  width: min(632px, calc(100vw - 72px));
+}
+
+@media (min-width: 1000px) {
+  ::ng-deep .modal .modal__body.experts-modal:has(.experts__dialog--assignment) {
+    box-sizing: border-box;
+    width: min(680px, calc(100vw - 24px));
+  }
+}
+
 .experts__choices {
   padding: 12px;
   border: 1px solid var(--medium-grey-for-outline);

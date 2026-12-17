@@ -3,7 +3,7 @@
 <app-modal [open]="true" labelledBy="project-detach-title" (openChange)="!$event && close()">
   <section class="project-detach-dialog">
     <app-dialog-header
-      title="Отвязать проект от программы"
+      title="Открепить проект от программы"
       titleId="project-detach-title"
       [closeDisabled]="pending() === 'apply'"
       (closed)="close()"
@@ -14,9 +14,9 @@
     </p>
 
     @if (pending() === "preview") {
-      <p role="status">Проверяем последствия отвязки…</p>
+      <p role="status">Проверяем последствия открепления…</p>
     } @else if (pending() === "apply") {
-      <p role="status">Отвязываем проект…</p>
+      <p role="status">Открепляем проект…</p>
     }
 
     @if (preview(); as checked) {
@@ -82,7 +82,7 @@
           [disabled]="!!pending() || !preview()?.previewToken"
           (click)="confirm()"
         >
-          Отвязать проект
+          Открепить проект
         </button>
       }
     </footer>

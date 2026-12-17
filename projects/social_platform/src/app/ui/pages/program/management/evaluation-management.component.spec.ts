@@ -144,10 +144,57 @@ describe("Навигация по оцениванию", () => {
     const accepted = changeTab();
     await vi.waitFor(() => expect(stayButton()).toBeTruthy());
     Array.from(stayButton()!.parentElement!.querySelectorAll("button"))
-      .find(button => button.textContent?.trim() === "Закрыть без сохранения")!
+      .find(button => button.textContent?.trim() === "Выйти без сохранения")!
       .click();
     expect(await accepted).toBe(true);
     expect(router.url).toBe(expertsPath);
+  });
+
+  it("очищает экспертный фильтр ссылки только после применения и сохраняет остальные параметры", async () => {
+    const { harness, router } = await setup();
+    const url = base + "/projects?tab=allocation&expert=6#project";
+    await harness.navigateByUrl(url, EvaluationManagementComponent);
+    const open = [
+      ...harness.routeNativeElement!.querySelectorAll<HTMLButtonElement>("button"),
+    ].find(button => button.textContent?.includes("Фильтры"))!;
+    open.click();
+    harness.detectChanges();
+    const selector = '[aria-labelledby="experts-filter-title"]';
+    await vi.waitFor(() => expect(document.querySelector(selector)).toBeTruthy());
+    const modal = document.querySelector(selector)!;
+    const buttons = Array.from(modal.querySelectorAll("button"));
+    buttons.find(button => button.textContent?.trim() === "Сбросить")!.click();
+    expect(router.url).toBe(url);
+    buttons.find(button => button.textContent?.trim() === "Применить")!.click();
+    await vi.waitFor(() => expect(router.url).toBe(base + "/projects?tab=allocation#project"));
+  });
+
+  it("использует общий диалог для несохранённого приглашения", async () => {
+    const { harness } = await setup();
+    vi.spyOn(TestBed.inject(InteractivityChecker), "isFocusable").mockReturnValue(true);
+    await harness.navigateByUrl(expertsPath, EvaluationManagementComponent);
+    harness
+      .routeNativeElement!.querySelector<HTMLButtonElement>('[aria-label="Пригласить эксперта"]')!
+      .click();
+    harness.detectChanges();
+    const selector = '[aria-labelledby="expert-action-title"]';
+    await vi.waitFor(() => expect(document.querySelector(selector)).toBeTruthy());
+    const dialog = document.querySelector(selector)!;
+    const email = dialog.querySelector<HTMLInputElement>("input[type=email]")!;
+    email.value = "expert@example.test";
+    email.dispatchEvent(new Event("input"));
+    dialog.querySelector<HTMLButtonElement>('[aria-label="Закрыть"]')!.click();
+    harness.detectChanges();
+    const confirm = '[aria-labelledby="evaluation-discard-title"]';
+    await vi.waitFor(() => expect(document.querySelector(confirm)).toBeTruthy());
+    Array.from(document.querySelectorAll<HTMLButtonElement>(confirm + " button"))
+      .find(button => button.textContent?.trim() === "Выйти без сохранения")!
+      .click();
+    harness.detectChanges();
+    await vi.waitFor(() => {
+      harness.detectChanges();
+      expect(document.querySelector(selector)).toBeNull();
+    });
   });
 
   it("показывает отказ эксперту без запросов оценивания", async () => {

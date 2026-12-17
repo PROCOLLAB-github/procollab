@@ -1,5 +1,5 @@
 <!-- @format -->
-<div class="rating" [formGroup]="form()">
+<div class="rating" [class.rating--preview]="preview()" [formGroup]="form()">
   @for (criterion of criteria(); track criterion.id) {
     <section class="rating__criterion" [attr.data-criterion]="criterion.id">
       @if (preview()) {
@@ -14,6 +14,7 @@
         <input
           appField
           type="number"
+          [attr.placeholder]="preview() ? 'Введите баллы' : null"
           [attr.aria-label]="criterion.name"
           [attr.min]="criterion.minValue"
           [attr.max]="criterion.maxValue"
@@ -27,24 +28,39 @@
         </p>
       } @else if (criterion.type === "bool") {
         <div class="rating__boolean" role="group" [attr.aria-label]="criterion.name">
-          <button
-            type="button"
-            [appButton]="control(criterion.id).value === true ? 'primary' : 'secondary'"
-            [attr.aria-pressed]="control(criterion.id).value === true"
-            [disabled]="disabled()"
-            (click)="chooseBoolean(criterion.id, true)"
-          >
-            Да
-          </button>
-          <button
-            type="button"
-            [appButton]="control(criterion.id).value === false ? 'primary' : 'secondary'"
-            [attr.aria-pressed]="control(criterion.id).value === false"
-            [disabled]="disabled()"
-            (click)="chooseBoolean(criterion.id, false)"
-          >
-            Нет
-          </button>
+          @if (preview()) {
+            @for (answer of [true, false]; track answer) {
+              <label>
+                <input
+                  type="radio"
+                  appChoice
+                  [attr.name]="'preview-criterion-' + criterion.id"
+                  [formControlName]="criterion.id.toString()"
+                  [value]="answer"
+                />
+                {{ answer ? "Да" : "Нет" }}
+              </label>
+            }
+          } @else {
+            <button
+              type="button"
+              [appButton]="control(criterion.id).value === true ? 'primary' : 'secondary'"
+              [attr.aria-pressed]="control(criterion.id).value === true"
+              [disabled]="disabled()"
+              (click)="chooseBoolean(criterion.id, true)"
+            >
+              Да
+            </button>
+            <button
+              type="button"
+              [appButton]="control(criterion.id).value === false ? 'primary' : 'secondary'"
+              [attr.aria-pressed]="control(criterion.id).value === false"
+              [disabled]="disabled()"
+              (click)="chooseBoolean(criterion.id, false)"
+            >
+              Нет
+            </button>
+          }
         </div>
       } @else {
         <textarea
@@ -56,7 +72,7 @@
           rows="4"
         ></textarea>
         @if (preview()) {
-          <p>
+          <p class="rating__counter">
             {{ control(criterion.id).value?.length ?? 0 }} / {{ commentMaxLength }} · необязательно
           </p>
         } @else {

@@ -103,8 +103,16 @@ fieldset {
   width: min(100%, 560px);
 }
 
+@media (min-width: 1000px) {
+  ::ng-deep .modal .modal__body.program-cover-crop {
+    box-sizing: border-box;
+    width: min(768px, calc(100vw - 24px));
+  }
+}
+
 .settings__dialog--crop {
-  width: min(100%, 740px);
+  width: min(720px, calc(100vw - 72px));
+  max-width: 100%;
 }
 
 .settings__publication-menu {

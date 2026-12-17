@@ -339,7 +339,7 @@
     </label>
     @if (choiceEditor) {
       <fieldset class="project-form__options">
-        <legend>Варианты ответа</legend>
+        <legend>Варианты ответа *</legend>
         <div formArrayName="options">
           @for (option of editor.controls.options.controls; track option; let i = $index) {
             <div class="project-form__option">
@@ -409,7 +409,7 @@
           @if (previewForm.controls[field.name]; as control) {
             @let id = "project-form-preview-" + field.id;
             @let hint = id + "-hint";
-            @let invalid = previewError(control);
+            @let invalid = previewError(field.name, control);
             <div class="project-form__preview-field">
               <label [for]="id">{{ field.label }}{{ field.isRequired ? " *" : "" }}</label>
               @switch (field.fieldType) {

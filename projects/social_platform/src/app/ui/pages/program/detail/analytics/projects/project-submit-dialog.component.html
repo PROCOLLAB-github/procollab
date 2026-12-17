@@ -3,7 +3,7 @@
 <app-modal [open]="true" labelledBy="project-submit-title" (openChange)="!$event && close()">
   <section class="project-submit-dialog">
     <app-dialog-header
-      title="Сдать проект"
+      title="Сдать решение за участника"
       titleId="project-submit-title"
       [closeDisabled]="pending() === 'apply'"
       (closed)="close()"

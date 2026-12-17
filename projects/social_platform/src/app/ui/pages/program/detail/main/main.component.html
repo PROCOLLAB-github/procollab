@@ -20,18 +20,16 @@
         }
       } @else {
         <div class="program__details">
-          @if (appWidth !== 1000) {
-            <div class="program__left">
-              <aside class="program__aside">
-                @if (
-                  (!program()!.preview || program()!.previewWidget) &&
-                  (program()!.isUserMember || program()!.isUserManager || program()!.isUserExpert)
-                ) {
-                  <app-program-role-widget></app-program-role-widget>
-                }
-              </aside>
-            </div>
-          }
+          <div class="program__left">
+            <aside class="program__aside">
+              @if (
+                (!program()!.preview || program()!.previewWidget) &&
+                (program()!.isUserMember || program()!.isUserManager || program()!.isUserExpert)
+              ) {
+                <app-program-role-widget></app-program-role-widget>
+              }
+            </aside>
+          </div>
 
           <div class="program__content">
             @if (program()!.isUserMember && !program()!.preview) {
@@ -63,28 +61,26 @@
             </div>
           </div>
 
-          @if (appWidth > 1000) {
-            <div class="program__right">
-              @if (program()!.isUserMember && program()!.links?.length && program()!.links) {
-                <aside class="links program__section">
-                  <app-program-links
-                    title="контакты"
-                    icon="phone"
-                    [links]="contactLinks()"
-                  ></app-program-links>
-                </aside>
-              }
-              @if (program()!.isUserMember && program()!.materials?.length) {
-                <aside class="program__aside program__section">
-                  <app-program-links
-                    title="материалы"
-                    icon="book"
-                    [links]="materialLinks()"
-                  ></app-program-links>
-                </aside>
-              }
-            </div>
-          }
+          <div class="program__right">
+            @if (program()!.isUserMember && program()!.links?.length && program()!.links) {
+              <aside class="links program__section">
+                <app-program-links
+                  title="контакты"
+                  icon="phone"
+                  [links]="contactLinks()"
+                ></app-program-links>
+              </aside>
+            }
+            @if (program()!.isUserMember && program()!.materials?.length) {
+              <aside class="program__aside program__section">
+                <app-program-links
+                  title="материалы"
+                  icon="book"
+                  [links]="materialLinks()"
+                ></app-program-links>
+              </aside>
+            }
+          </div>
         </div>
       }
     </section>

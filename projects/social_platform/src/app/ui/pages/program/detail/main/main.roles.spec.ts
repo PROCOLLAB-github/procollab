@@ -124,6 +124,7 @@ describe("Program page: program-scoped news and role visibility", () => {
     vi.runOnlyPendingTimers();
     TestBed.resetTestingModule();
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     vi.useRealTimers();
   });
   function render(role: Partial<Program>) {
@@ -139,10 +140,32 @@ describe("Program page: program-scoped news and role visibility", () => {
       },
     });
     const fixture = TestBed.createComponent(ProgramDetailMainComponent);
-    fixture.componentInstance["appWidth"] = 1280;
     fixture.detectChanges();
     return fixture;
   }
+  it.each([360, 768, 1000, 1280])(
+    "показывает материалы участнику в предпросмотре при ширине %i",
+    width => {
+      vi.stubGlobal("innerWidth", width);
+      const f = render({
+        isUserMember: true,
+        preview: true,
+        materials: [{ title: "Материалы для команды", url: "https://procollab.ru/" }],
+      });
+      expect(f.nativeElement.querySelector(".program__right a")?.href).toBe(
+        "https://procollab.ru/",
+      );
+      expect(f.nativeElement.textContent).toContain("Материалы для команды");
+      expect(mine).not.toHaveBeenCalled();
+    },
+  );
+  it("не показывает материалы эксперту без роли участника", () => {
+    const f = render({
+      isUserExpert: true,
+      materials: [{ title: "Материалы для команды", url: "https://procollab.ru/" }],
+    });
+    expect(f.nativeElement.querySelector("app-program-links")).toBeNull();
+  });
   it("loads and shows both existing and newly created news for manager without member role", () => {
     const f = render({ isUserManager: true });
     expect(fetch).toHaveBeenCalledExactlyOnceWith(10, 0, 12);

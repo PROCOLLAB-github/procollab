@@ -237,8 +237,9 @@
                     <app-row-actions
                       data-program-guide="participants-actions"
                       [label]="'Действия участника: ' + name"
-                      [actions]="answerActions"
-                      (action)="selectedRegistration.set(person.id)"
+                      [actions]="participantActions(person)"
+                      [disabled]="!!removalRequest()"
+                      (action)="participantAction(person.id, $event.id)"
                     />
                   </td>
                 </tr>
@@ -270,6 +271,7 @@
             <button
               type="button"
               appButton="secondary"
+              class="participants__remove"
               [disabled]="!canRemoveSelection()"
               [title]="canRemoveSelection() ? '' : 'Для удаления оставьте выбор на одной странице'"
               (click)="openRemoval()"

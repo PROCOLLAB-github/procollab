@@ -12,11 +12,11 @@ import {
   EVALUATION_COMMENT_MAX_LENGTH,
   ProjectRatingCriterion,
 } from "@domain/project/project-rating-criterion";
-import { ButtonDirective, FieldDirective } from "@uilib";
+import { ButtonDirective, ChoiceDirective, FieldDirective } from "@uilib";
 
 @Component({
   selector: "app-assessment-form",
-  imports: [ReactiveFormsModule, FieldDirective, ButtonDirective],
+  imports: [ReactiveFormsModule, FieldDirective, ButtonDirective, ChoiceDirective],
   templateUrl: "./assessment-form.component.html",
   styleUrl: "./assessment-form.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,

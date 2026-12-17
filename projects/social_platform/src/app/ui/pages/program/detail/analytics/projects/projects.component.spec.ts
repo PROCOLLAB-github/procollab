@@ -12,6 +12,7 @@ import { Program } from "@domain/program/program.model";
 import { of } from "rxjs";
 import { ApiService } from "@corelib";
 import { ProgramManagementHeaderComponent } from "@ui/pages/program/management/management-header.component";
+import { PROGRAM_GUIDES } from "@ui/pages/program/management/program-guide-content";
 import { saveAs } from "file-saver";
 import { PROGRAM_PROVIDERS } from "@infrastructure/di/program/program.providers";
 import { PROJECT_PROGRAM_PROVIDERS } from "@infrastructure/di/project/project-program.providers";
@@ -175,7 +176,7 @@ describe("Список проектов программы", () => {
     select.dispatchEvent(new Event("change"));
     harness.detectChanges();
     form.dispatchEvent(new Event("submit", { cancelable: true }));
-    harness.detectChanges();
+    await settleNavigation();
   }
 
   function rowAction(label: string): void {
@@ -189,14 +190,19 @@ describe("Список проектов программы", () => {
     harness.detectChanges();
   }
 
-  function search(name: string): void {
+  async function settleNavigation(): Promise<void> {
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+  }
+
+  async function search(name: string): Promise<void> {
     const input = host().querySelector("input")!;
     input.value = name;
     input.dispatchEvent(new Event("input"));
     host()
       .querySelector("form")!
       .dispatchEvent(new Event("submit", { cancelable: true }));
-    harness.detectChanges();
+    await settleNavigation();
   }
 
   it("выбирает связи из всего фильтра, сохраняет выбор между страницами и сбрасывает при новом поиске", async () => {
@@ -233,7 +239,7 @@ describe("Список проектов программы", () => {
     expect(host().textContent).toContain("Выбрано проектов: 21");
     expect(header().checked).toBe(true);
     button("Далее").click();
-    harness.detectChanges();
+    await settleNavigation();
     expectProjects({ offset: "20" }).flush({
       ...allProjects,
       count: 21,
@@ -245,7 +251,7 @@ describe("Список проектов программы", () => {
     harness.detectChanges();
     expect(host().textContent).toContain("Выбрано проектов: 20");
     expect(header().indeterminate).toBe(true);
-    search("Другой");
+    await search("Другой");
     expectProjects({ search: "Другой" }).flush(allProjects);
     harness.detectChanges();
     expect(host().textContent).not.toContain("Выбрано проектов");
@@ -390,12 +396,12 @@ describe("Список проектов программы", () => {
     filter.querySelector<HTMLButtonElement>("app-dialog-header button")!.click();
     harness.detectChanges();
     button("Далее").click();
-    harness.detectChanges();
+    await settleNavigation();
     expectProjects({ offset: "20" }).flush({ ...allProjects, count: 21, previous: "/ignore/" });
     harness.detectChanges();
     expect(host().textContent).toContain("21–21 из 21");
 
-    search("  Умный город  ");
+    await search("  Умный город  ");
     expectProjects({ search: "Умный город" }).flush(allProjects);
     harness.detectChanges();
 
@@ -416,7 +422,7 @@ describe("Список проектов программы", () => {
     expect(host().textContent).toContain("Не оценено");
 
     button("Далее").click();
-    harness.detectChanges();
+    await settleNavigation();
     const previousPage = expectProjects({ ...submittedParams, offset: "20" });
 
     await changeSelect(2, "evaluated");
@@ -465,10 +471,60 @@ describe("Список проектов программы", () => {
 
     expect(host().textContent).toContain("Ничего не найдено");
     button("Сбросить поиск и фильтры").click();
-    harness.detectChanges();
+    await settleNavigation();
     expectProjects().flush(allProjects);
     harness.detectChanges();
     expect(input.value).toBe("");
+  });
+
+  it("восстанавливает поиск, фильтры и страницу из ссылки и удаляет устаревший выбор", async () => {
+    setProgram(12);
+    const router = TestBed.inject(Router);
+    const path = "/office/program/12/management/projects";
+    const queryParams = {
+      search: "Город",
+      case_scope: "selected",
+      case_name: caseName,
+      submission: "submitted",
+      evaluation: "not_evaluated",
+      offset: "20",
+      selected: "12345",
+      tab: "projects",
+    };
+    await harness.navigateByUrl(
+      router.createUrlTree([path], { queryParams }),
+      ProgramManagementProjectsComponent,
+    );
+    expectFilters().flush(filters);
+    const response = {
+      ...allProjects,
+      count: 40,
+      selection: { scope: "selected", case_name: caseName },
+      case_metrics: caseMetrics,
+    };
+    const { selected, tab, ...requestParams } = queryParams;
+    expectProjects(requestParams).flush(response);
+    harness.detectChanges();
+    await settleNavigation();
+
+    expect(router.parseUrl(router.url).queryParams["selected"]).toBeUndefined();
+    expect(router.parseUrl(router.url).queryParams).toMatchObject({ ...requestParams, tab });
+    expect(host().querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe("Город");
+    expect(host().textContent).toContain("Фильтры · 3");
+    expect(host().textContent).toContain("21–21 из 40");
+
+    const selects = (await openFilters()).querySelectorAll("select");
+    expect(Array.from(selects, select => select.value)).toEqual([
+      "selected:" + caseName,
+      "submitted",
+      "not_evaluated",
+    ]);
+    document.querySelector<HTMLButtonElement>('button[aria-label="Закрыть фильтры"]')!.click();
+    harness.detectChanges();
+    button("Назад").click();
+    await settleNavigation();
+    expectProjects({ ...requestParams, offset: "0" }).flush(response);
+    expect(router.parseUrl(router.url).queryParams["offset"]).toBe("0");
   });
 
   it("скрывает конкурсные фильтры в неконкурсной программе и показывает пустой список", async () => {
@@ -495,7 +551,7 @@ describe("Список проектов программы", () => {
     expectProjects().flush(allProjects);
     harness.detectChanges();
 
-    search("город");
+    await search("город");
     expectProjects({ search: "город" }).flush(allProjects);
     harness.detectChanges();
     await changeSelect(0, "selected:" + caseName);
@@ -513,7 +569,7 @@ describe("Список проектов программы", () => {
     expectProjects(params).flush({ ...selected, count: 21, next: "/ignore/" });
     harness.detectChanges();
     button("Далее").click();
-    harness.detectChanges();
+    await settleNavigation();
     expectProjects({ ...params, offset: "20" }).flush(selected);
     harness.detectChanges();
 
@@ -625,13 +681,17 @@ describe("Список проектов программы", () => {
     expectFilters().flush(filters);
     expectProjects().flush(allProjects);
     harness.detectChanges();
-    search("город");
+    await search("город");
     expectProjects({ search: "город" }).flush(allProjects);
     harness.detectChanges();
 
     rowAction("Перейти к оценке");
-    await harness.fixture.whenStable();
-    harness.detectChanges();
+    await settleNavigation();
+    const router = TestBed.inject(Router);
+    expect(router.parseUrl(router.url).queryParams).toMatchObject({
+      search: "город",
+      selected: "901",
+    });
     const evaluationUrl = "/api/programs/12/management/projects/901/evaluation/";
     const detail = {
       program_id: 12,
@@ -672,8 +732,15 @@ describe("Список проектов программы", () => {
     harness.detectChanges();
 
     const teamUrl = "/api/programs/12/management/projects/901/team/";
-    rowAction("Посмотреть команду");
+    const steps = PROGRAM_GUIDES.find(guide => guide.id === "projects-v1")!.steps;
+    host().querySelector<HTMLButtonElement>(steps[4].target)!.click();
+    harness.detectChanges();
+    const teamAction = document.querySelector<HTMLElement>(steps[5].target)!;
+    expect(teamAction.textContent).toContain("Посмотреть команду");
+    teamAction.click();
+    harness.detectChanges();
     const panel = host().querySelector<HTMLElement>('[aria-labelledby="project-team-title"]')!;
+    expect(panel.querySelector(steps[6].target)).toBeTruthy();
     expect(panel.textContent).toContain("Загружаем состав команды");
     expect(host().textContent).toContain("Черновик заявки");
     http.expectOne({ method: "GET", url: teamUrl }).flush({
@@ -712,6 +779,42 @@ describe("Список проектов программы", () => {
     expect(document.querySelector('[role="menu"]')).not.toBeNull();
     expect(host().querySelector('[aria-labelledby="project-team-title"]')).toBeNull();
     http.expectNone(teamUrl);
+  });
+
+  it("закрывает команду по Escape, когда фокус вне панели, и восстанавливает фокус", async () => {
+    setProgram(12);
+    await open();
+    expectFilters().flush(filters);
+    expectProjects().flush(allProjects);
+    harness.detectChanges();
+
+    rowAction("Посмотреть команду");
+    const request = http.expectOne("/api/programs/12/management/projects/901/team/");
+    const searchField = host().querySelector<HTMLInputElement>('input[type="search"]')!;
+    searchField.focus();
+    searchField.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    harness.detectChanges();
+    expect(host().querySelector('[aria-labelledby="project-team-title"]')).toBeNull();
+    expect(request.cancelled).toBe(true);
+    expect(document.activeElement).toBe(host().querySelector("app-row-actions button"));
+  });
+
+  it("показывает недоступную сдачу решения для уже сданного проекта", async () => {
+    setProgram(12);
+    await open();
+    expectFilters().flush(filters);
+    expectProjects().flush(allProjects);
+    harness.detectChanges();
+
+    host().querySelector<HTMLButtonElement>("app-row-actions button")!.click();
+    harness.detectChanges();
+    const submit = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('[role="menu"] button'),
+    ).find(item => item.textContent?.includes("Сдать решение"))!;
+    expect(submit.getAttribute("aria-disabled")).toBe("true");
+    expect(submit.textContent).toContain("Решение уже сдано");
+    submit.click();
+    http.expectNone("/api/programs/12/management/projects/901/submit/preview/");
   });
 
   it("раскрывает метаданные связи и сохраняет формат текста полей", async () => {
@@ -875,7 +978,7 @@ describe("Список проектов программы", () => {
     harness.detectChanges();
     http.expectOne(fieldsUrl(901)).flush(snapshot);
     harness.detectChanges();
-    rowAction("Сдать проект");
+    rowAction("Сдать решение");
     harness.detectChanges();
     await new Promise(resolve => setTimeout(resolve, 0));
     harness.detectChanges();
@@ -888,7 +991,7 @@ describe("Список проектов программы", () => {
     expectFilters().flush([]);
     expectProjects().flush(unsubmitted);
     harness.detectChanges();
-    expect(button("Сдать проект")).toBeUndefined();
+    expect(button("Сдать решение")).toBeUndefined();
 
     const preview = await openSubmitDialog();
     preview.flush(submitPreview);
@@ -932,7 +1035,7 @@ describe("Список проектов программы", () => {
     harness.detectChanges();
     expect(host().querySelector(".program-projects__submission")?.textContent).toContain("Сдано");
     expect(host().querySelector("#program-project-901")?.textContent).toContain("Ответ программы");
-    expect(button("Сдать проект")).toBeUndefined();
+    expect(button("Сдать решение")).toBeUndefined();
   });
 
   it("показывает статус команды, незаполненные поля и причины блокировки без возможности сдачи", async () => {
@@ -975,7 +1078,7 @@ describe("Список проектов программы", () => {
     http.expectOne(fieldsUrl(901)).flush(snapshot);
     harness.detectChanges();
 
-    expect(button("Сдать проект")).toBeUndefined();
+    expect(button("Сдать решение")).toBeUndefined();
     http.expectNone(submitUrl + "preview/");
   });
   const detachUrl = "/api/programs/12/management/projects/901/detach/";
@@ -1004,7 +1107,7 @@ describe("Список проектов программы", () => {
     harness.detectChanges();
     http.expectOne(fieldsUrl(901)).flush(snapshot);
     harness.detectChanges();
-    rowAction("Отвязать от программы");
+    rowAction("Открепить от программы");
     harness.detectChanges();
     await new Promise(resolve => setTimeout(resolve, 0));
     harness.detectChanges();
@@ -1017,13 +1120,13 @@ describe("Список проектов программы", () => {
     expectFilters().flush([]);
     expectProjects().flush(allProjects);
     harness.detectChanges();
-    expect(button("Отвязать от программы")).toBeUndefined();
+    expect(button("Открепить от программы")).toBeUndefined();
 
     const preview = await openDetachDialog();
     expect(detachDialog()?.querySelector('[role="status"]')?.textContent).toContain(
-      "Проверяем последствия отвязки",
+      "Проверяем последствия открепления",
     );
-    expect(detachDialogButton("Отвязать проект").disabled).toBe(true);
+    expect(detachDialogButton("Открепить проект").disabled).toBe(true);
     preview.flush(detachPreview);
     harness.detectChanges();
 
@@ -1037,13 +1140,13 @@ describe("Список проектов программы", () => {
     expect(consequences).toContain("Мария Соколова");
     expect(consequences).toContain("ответы в полях проекта этой программы — 4");
 
-    const confirm = detachDialogButton("Отвязать проект");
+    const confirm = detachDialogButton("Открепить проект");
     confirm.click();
     confirm.click();
     harness.detectChanges();
     expect(detachDialogButton("Отмена").disabled).toBe(true);
     expect(detachDialog()?.querySelector('[role="status"]')?.textContent).toContain(
-      "Отвязываем проект",
+      "Открепляем проект",
     );
     const stale = http.expectOne({ method: "POST", url: detachUrl + "apply/" });
     expect(stale.request.body).toEqual({ preview_token: "stale-token" });
@@ -1052,7 +1155,7 @@ describe("Список проектов программы", () => {
     expect(detachDialog()?.querySelector('[role="alert"]')?.textContent).toContain(
       "Проверьте последствия ещё раз",
     );
-    expect(detachDialogButton("Отвязать проект")).toBeUndefined();
+    expect(detachDialogButton("Открепить проект")).toBeUndefined();
 
     detachDialogButton("Проверить ещё раз").click();
     harness.detectChanges();
@@ -1061,7 +1164,7 @@ describe("Список проектов программы", () => {
       preview_token: "fresh-token",
     });
     harness.detectChanges();
-    detachDialogButton("Отвязать проект").click();
+    detachDialogButton("Открепить проект").click();
     harness.detectChanges();
     const apply = http.expectOne({ method: "POST", url: detachUrl + "apply/" });
     expect(apply.request.body).toEqual({ preview_token: "fresh-token" });
@@ -1091,9 +1194,9 @@ describe("Список проектов программы", () => {
     initialPreview.flush({}, { status: 403, statusText: "Forbidden" });
     harness.detectChanges();
     expect(detachDialog()?.querySelector('[role="alert"]')?.textContent).toContain(
-      "У вас нет доступа к отвязке проекта",
+      "У вас нет доступа к откреплению проекта",
     );
-    expect(detachDialogButton("Отвязать проект")).toBeUndefined();
+    expect(detachDialogButton("Открепить проект")).toBeUndefined();
 
     detachDialogButton("Проверить ещё раз").click();
     harness.detectChanges();
@@ -1144,7 +1247,7 @@ describe("Список проектов программы", () => {
     expectFilters().flush(filters);
     expectProjects().flush(allProjects);
     harness.detectChanges();
-    search("город");
+    await search("город");
     expectProjects({ search: "город" }).flush(allProjects);
     harness.detectChanges();
     rowAction("Детали проекта");

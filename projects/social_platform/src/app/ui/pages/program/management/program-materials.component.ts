@@ -3,14 +3,18 @@
 import { NgTemplateOutlet } from "@angular/common";
 import { HttpErrorResponse } from "@angular/common/http";
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
+  ElementRef,
   inject,
+  Injector,
   input,
   OnInit,
   signal,
+  viewChild,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormBuilder, ReactiveFormsModule, Validators } from "@angular/forms";
@@ -63,7 +67,10 @@ export class ProgramMaterialsComponent implements OnInit {
   private readonly api = inject(ProgramManagementMaterialsService);
   private readonly files = inject(FileService);
   private readonly destroy = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   private readonly fb = inject(FormBuilder).nonNullable;
+  private readonly stayButton = viewChild<ElementRef<HTMLButtonElement>>("stayButton");
+  private discardTrigger: HTMLElement | null = null;
 
   readonly programId = input.required<number>();
   protected readonly materialActions: readonly RowAction[] = [
@@ -144,7 +151,10 @@ export class ProgramMaterialsComponent implements OnInit {
     if (this.busy() || this.confirmingDiscard()) return;
     this.dragActive.set(false);
     if (this.hasUnsavedChanges()) {
+      this.discardTrigger =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
       this.confirmingDiscard.set(true);
+      afterNextRender(() => this.stayButton()?.nativeElement.focus(), { injector: this.injector });
       return;
     }
     this.discardEditor();
@@ -152,7 +162,10 @@ export class ProgramMaterialsComponent implements OnInit {
 
   resolveDiscard(discard: boolean): void {
     this.confirmingDiscard.set(false);
+    const trigger = this.discardTrigger;
+    this.discardTrigger = null;
     if (discard) this.discardEditor();
+    else afterNextRender(() => trigger?.focus(), { injector: this.injector });
   }
 
   private discardEditor(): void {
@@ -226,18 +239,21 @@ export class ProgramMaterialsComponent implements OnInit {
     const target = this.editing();
     if (!target || this.busy() || this.stale() || this.confirmingDiscard()) return;
     const { title, mode, url, file } = this.form.getRawValue();
+    const link = url.trim();
+    const missingSource = mode === "link" ? !link : !file;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
-      this.actionError.set("Укажите название материала.");
+      this.actionError.set(
+        missingSource ? "Укажите название и файл или ссылку." : "Укажите название материала.",
+      );
       return;
     }
-    const link = url.trim();
+    if (missingSource) {
+      this.actionError.set(mode === "file" ? "Загрузите файл." : "Укажите ссылку.");
+      return;
+    }
     if (mode === "link" && !/^https?:\/\/[^\s]+$/i.test(link)) {
       this.actionError.set("Укажите ссылку, которая начинается с http:// или https://.");
-      return;
-    }
-    if (mode === "file" && !file) {
-      this.actionError.set("Загрузите файл.");
       return;
     }
 
