@@ -1,9 +1,15 @@
 <!-- @format -->
 
-<app-modal [open]="true" labelledBy="project-bulk-title" (openChange)="!$event && close()">
-  <section class="project-submit-dialog">
+<app-modal
+  size="small"
+  [open]="true"
+  labelledBy="project-bulk-title"
+  (openChange)="!$event && close()"
+>
+  <section class="project-action project-submit-dialog">
     @let assignment = request().action === "assign";
     <app-dialog-header
+      closeLabel="Закрыть действие"
       [title]="
         assignment ? 'Назначить экспертов нескольким проектам' : 'Сдать решения за участников'
       "
@@ -63,15 +69,15 @@
           <p>Эти эксперты уже назначены на выбранные проекты.</p>
         }
       } @else {
-        <p>
+        <p [appAlert]="checked.canApply ? 'success' : 'warning'">
           Готовы к сдаче: {{ checked.readyCount }}. Уже сданы: {{ checked.alreadySubmittedCount }}.
         </p>
         @if (checked.afterDeadline) {
           <p appAlert="warning">Срок сдачи прошёл. Подтверждение разрешит сдачу после срока.</p>
         }
         @if (issues().length) {
-          <div class="project-submit-dialog__checks" appAlert="error">
-            <p>Сдача не выполнена. Исправьте перечисленные заявки или исключите их из выбора.</p>
+          <p>Сдача не выполнена. Исправьте перечисленные заявки или исключите их из выбора.</p>
+          <div class="project-action__errors" role="alert">
             @for (item of issues(); track item.id) {
               <div>
                 <strong>{{ item.name }}</strong>

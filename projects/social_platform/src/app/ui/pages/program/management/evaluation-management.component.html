@@ -68,11 +68,11 @@
   @if (discardOpen()) {
     <section class="evaluation-management__discard">
       <app-dialog-header
-        title="Закрыть без сохранения?"
+        title="Есть несохраненные изменения"
         titleId="evaluation-discard-title"
         (closed)="resolveDiscard(false)"
       />
-      <p id="evaluation-discard-description">Несохранённые изменения будут потеряны.</p>
+      <p id="evaluation-discard-description">При выходе изменения будут потеряны.</p>
       <div class="evaluation-management__discard-actions">
         <button appButton="primary" type="button" cdkFocusInitial (click)="resolveDiscard(false)">
           Остаться

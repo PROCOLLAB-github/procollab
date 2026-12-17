@@ -1,18 +1,30 @@
 <!-- @format -->
 
-<app-modal [open]="true" labelledBy="project-submit-title" (openChange)="!$event && close()">
-  <section class="project-submit-dialog">
+<app-modal
+  size="small"
+  [open]="true"
+  labelledBy="project-submit-title"
+  (openChange)="!$event && close()"
+>
+  <section class="project-action project-submit-dialog">
     <app-dialog-header
+      closeLabel="Закрыть действие"
       title="Сдать решение за участника"
       titleId="project-submit-title"
       [closeDisabled]="pending() === 'apply'"
       (closed)="close()"
     />
 
-    <p>
-      <strong>{{ preview()?.projectName?.trim() || request().projectName }}</strong>
+    <p class="project-action__name">
+      {{ preview()?.projectName?.trim() || request().projectName }}
     </p>
 
+    @if (!preview()?.submitted) {
+      <p>
+        Сдадим текущую заявку с сохраненными материалами, в том числе после срока сдачи. Перед
+        сдачей проверим обязательные поля и состав команды.
+      </p>
+    }
     @if (pending() === "preview") {
       <p role="status">Проверяем готовность проекта…</p>
     } @else if (pending() === "apply") {
@@ -28,41 +40,48 @@
           }
         </p>
       } @else {
-        <div class="project-submit-dialog__checks" aria-live="polite">
+        <p [appAlert]="checked.canSubmit ? 'success' : 'warning'" aria-live="polite">
+          Готовы к сдаче: {{ checked.canSubmit ? 1 : 0 }}. Уже сданы: 0.
+        </p>
+        <div class="project-submit-dialog__checks">
           @if (checked.afterDeadline) {
             <p appAlert="warning">
               Срок сдачи прошёл. Подтверждая сдачу, вы делаете исключение для этого проекта.
             </p>
           }
-          @if (checked.deadline; as deadline) {
-            <p>
-              Срок сдачи —
-              <time [attr.datetime]="deadline">{{ deadline | date: "dd.MM.yyyy, HH:mm" }}</time>
-            </p>
-          }
-          <p>
-            Участников в команде — {{ checked.teamSize }}.
-            {{
-              checked.teamEligible
-                ? "Команда соответствует требованиям."
-                : "Команда не соответствует требованиям."
-            }}
-          </p>
-          <div class="project-submit-dialog__checks">
-            <h3 class="text-bold-body-16">Обязательные поля</h3>
-            @if (checked.requiredFields.length) {
-              <ul>
-                @for (field of checked.requiredFields; track $index) {
-                  <li>{{ field.label }} — {{ field.ready ? "заполнено" : "не заполнено" }}</li>
-                }
-              </ul>
-            } @else {
-              <p>Обязательных полей нет.</p>
+          <details [open]="!checked.canSubmit && !checked.errors.length">
+            <summary>Проверка команды и обязательных полей</summary>
+            @if (checked.deadline; as deadline) {
+              <p>
+                Срок сдачи —
+                <time [attr.datetime]="deadline">{{ deadline | date: "dd.MM.yyyy, HH:mm" }}</time>
+              </p>
             }
-          </div>
+            <p>
+              Участников в команде — {{ checked.teamSize }}.
+              {{
+                checked.teamEligible
+                  ? "Команда соответствует требованиям."
+                  : "Команда не соответствует требованиям."
+              }}
+            </p>
+            <div class="project-submit-dialog__checks">
+              <h3 class="text-bold-body-16">Обязательные поля</h3>
+              @if (checked.requiredFields.length) {
+                <ul>
+                  @for (field of checked.requiredFields; track $index) {
+                    <li>{{ field.label }} — {{ field.ready ? "заполнено" : "не заполнено" }}</li>
+                  }
+                </ul>
+              } @else {
+                <p>Обязательных полей нет.</p>
+              }
+            </div>
+          </details>
           @if (checked.errors.length) {
-            <div appAlert="error">
-              <strong>Проект пока нельзя сдать</strong>
+            <p>Сдача не выполнена. Исправьте перечисленные заявки или исключите их из выбора.</p>
+            <div class="project-action__errors" role="alert">
+              <strong>{{ checked.projectName?.trim() || request().projectName }}</strong>
               <ul>
                 @for (message of checked.errors; track $index) {
                   <li>{{ message }}</li>

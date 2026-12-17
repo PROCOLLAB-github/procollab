@@ -1,19 +1,27 @@
 <!-- @format -->
 
-<app-modal [open]="true" labelledBy="project-case-title" (openChange)="!$event && close()">
-  <section class="project-case-dialog">
+<app-modal
+  size="small"
+  [open]="true"
+  labelledBy="project-case-title"
+  (openChange)="!$event && close()"
+>
+  <section class="project-action project-case-dialog">
     <app-dialog-header
+      closeLabel="Закрыть действие"
       title="Сменить кейс"
       titleId="project-case-title"
       [closeDisabled]="pending() === 'apply'"
       (closed)="close()"
     />
 
-    <p>
-      <strong>{{ request().projectName }}</strong>
+    <p class="project-action__name">
+      {{ request().projectName }}
+      @if (options(); as config) {
+        · {{ config.currentCase ?? "Без кейса" }}
+      }
     </p>
-    @if (options(); as configuration) {
-      <p>Текущий кейс — {{ configuration.currentCase ?? "Без кейса" }}</p>
+    @if (options()) {
       @if (caseChoices().length) {
         <label>
           Новый кейс
@@ -31,7 +39,7 @@
         </label>
         <p>
           Сохраненные оценки перейдут в рейтинг нового кейса. Оценки и назначения оценивших
-          экспертов сохранятся. После выбора кейса покажем, какие назначения будут сняты.
+          экспертов сохранятся.
         </p>
       } @else {
         <p>В программе нет других кейсов для этого проекта.</p>
@@ -47,28 +55,36 @@
     }
 
     @if (preview(); as checked) {
-      <section
-        class="project-case-dialog__preview"
-        aria-label="Последствия смены кейса"
-        aria-live="polite"
-      >
-        <p>
-          Сохранятся оценки — <strong>{{ checked.scoreCount }}</strong>
-        </p>
-        <p>
-          Сохранятся назначения экспертов — <strong>{{ checked.keptAssignmentsCount }}</strong>
-        </p>
-        <p [appAlert]="checked.removedAssignmentsCount ? 'warning' : 'info'">
-          Будут сняты назначения экспертов — <strong>{{ checked.removedAssignmentsCount }}</strong>
-        </p>
-        @if (checked.removedExperts.length) {
-          <ul aria-label="Эксперты, с которых снимут назначения">
-            @for (expert of checked.removedExperts; track $index) {
-              <li>{{ expert }}</li>
-            }
-          </ul>
-        }
-      </section>
+      @if (checked.scoreCount || checked.keptAssignmentsCount || checked.removedAssignmentsCount) {
+        <section
+          class="project-case-dialog__preview"
+          aria-label="Последствия смены кейса"
+          aria-live="polite"
+        >
+          @if (checked.scoreCount) {
+            <p appAlert="warning">
+              У проекта есть сохраненные оценки. Результаты рейтинга изменятся.
+            </p>
+          }
+          <p>
+            Сохранятся оценки — <strong>{{ checked.scoreCount }}</strong>
+          </p>
+          <p>
+            Сохранятся назначения экспертов — <strong>{{ checked.keptAssignmentsCount }}</strong>
+          </p>
+          <p [appAlert]="checked.removedAssignmentsCount ? 'warning' : 'info'">
+            Будут сняты назначения экспертов —
+            <strong>{{ checked.removedAssignmentsCount }}</strong>
+          </p>
+          @if (checked.removedExperts.length) {
+            <ul aria-label="Эксперты, с которых снимут назначения">
+              @for (expert of checked.removedExperts; track $index) {
+                <li>{{ expert }}</li>
+              }
+            </ul>
+          }
+        </section>
+      }
     }
 
     @if (error()) {

@@ -1010,6 +1010,8 @@ describe("Список проектов программы", () => {
     const preview = await openSubmitDialog();
     preview.flush(submitPreview);
     harness.detectChanges();
+    expect(submitDialog()?.querySelector('[aria-label="Закрыть действие"]')).toBeTruthy();
+    expect(submitDialog()?.textContent).toContain("Готовы к сдаче: 1. Уже сданы: 0.");
     expect(submitDialog()?.textContent).toContain("Срок сдачи прошёл");
     expect(submitDialog()?.textContent).toContain("делаете исключение для этого проекта");
     expect(submitDialog()?.textContent).toContain("Участников в команде — 3");
@@ -1071,6 +1073,7 @@ describe("Список проектов программы", () => {
     });
     harness.detectChanges();
     expect(submitDialog()?.textContent).not.toContain("Срок сдачи прошёл");
+    expect(submitDialog()?.textContent).toContain("Готовы к сдаче: 0. Уже сданы: 0.");
     expect(submitDialog()?.textContent).toContain("Команда не соответствует требованиям");
     expect(submitDialog()?.textContent).toContain("Презентация — не заполнено");
     expect(submitDialog()?.textContent).toContain("Зарегистрируйте команду.");

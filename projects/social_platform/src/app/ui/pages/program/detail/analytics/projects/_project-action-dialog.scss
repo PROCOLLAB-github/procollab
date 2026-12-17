@@ -1,0 +1,88 @@
+/** @format */
+@use "styles/ui-foundation";
+@use "styles/program-management-controls";
+
+.ui-button.ui-button {
+  @include ui-foundation.button;
+  @include program-management-controls.compact-action($mobile-padding: 12px);
+}
+
+.project-action select {
+  @include ui-foundation.control;
+  @include program-management-controls.field-text;
+
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ui-alert { @include program-management-controls.status-notice; }
+
+.project-action {
+  @include program-management-controls.body-copy;
+
+  display: grid;
+  gap: var(--ui-space-md);
+  width: 432px;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--black);
+  overflow-wrap: anywhere;
+
+  > app-dialog-header {
+    --ui-dialog-header-margin-bottom: 0;
+  }
+
+  footer {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    justify-content: flex-end;
+  }
+
+  p,
+  ul,
+  h3 { margin: 0; }
+  ul { padding-inline-start: var(--ui-space-lg); }
+  summary { cursor: pointer; }
+  details[open] > summary { margin-bottom: var(--ui-space-sm); }
+
+  label {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+  }
+}
+
+.project-action__name { overflow-wrap: anywhere; }
+
+.project-action__errors {
+  display: grid;
+  gap: 12px;
+  max-height: 25dvh;
+  padding: 12px;
+  margin: 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  background: var(--red-light);
+  border-radius: 8px;
+}
+
+.project-action__errors ul { padding-left: 16px; }
+
+.ui-button[appButton="danger"] {
+  color: var(--black);
+  background: var(--red-light);
+  border-color: var(--red-light);
+}
+
+@media (max-width: 599px) {
+  .project-action footer {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .project-action footer .ui-button { padding-inline: 8px; }
+}

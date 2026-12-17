@@ -33,6 +33,12 @@
 .materials__dialog {
   width: min(520px, calc(100vw - 72px));
   max-width: 100%;
+  font-size: 14px;
+  color: var(--black);
+
+  .ui-field {
+    @include program-management-controls.field-text;
+  }
 }
 
 .materials__editor,
@@ -205,6 +211,7 @@ fieldset {
   display: flex;
   gap: 4px;
   align-items: center;
+  min-height: 44px;
 }
 
 .materials__dialog .ui-alert button,
