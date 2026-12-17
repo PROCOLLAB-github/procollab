@@ -54,6 +54,13 @@ describe("ProgramHttpAdapter", () => {
       "/programs/12/project-analytics/attention/participants-without-team/reminders/",
       { token: "reviewed-token" },
     );
+    adapter
+      .sendAttentionReminder(12, "participants-without-visit", "signed-selection", [123])
+      .subscribe();
+    expect(api.post).toHaveBeenLastCalledWith(
+      "/programs/12/project-analytics/attention/participants-without-visit/reminders/",
+      { token: "signed-selection", excludedRecipientIds: [123] },
+    );
   });
 
   it("case list передаёт exact option, opt-in, поиск и страницу", () => {

@@ -16,13 +16,14 @@ export interface ProgramAttentionActionQuery {
 }
 
 export interface ProgramAttentionPreview {
+  exclusionToken?: string | null;
   token: string | null;
   selectedCount: number;
   recipientCount: number;
   withoutAssignmentsCount: number;
   unavailableCount: number;
   previewText: string;
-  recipients: { userId: number; fullName: string }[];
+  recipients: { userId: number; fullName: string; email?: string; avatar?: string | null }[];
   expiresIn: number;
 }
 

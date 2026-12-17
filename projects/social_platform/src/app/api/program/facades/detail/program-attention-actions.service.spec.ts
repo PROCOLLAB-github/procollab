@@ -10,6 +10,7 @@ import {
 } from "@domain/program/program-analytics-attention.fixture";
 import { fail, ok } from "@domain/shared/result.type";
 import { ProgramAttentionPreview } from "@domain/program/program-attention-actions.model";
+import { SnackbarService } from "@domain/shared/snackbar.service";
 
 vi.mock("file-saver", () => ({ saveAs: vi.fn() }));
 import { saveAs } from "file-saver";
@@ -28,10 +29,16 @@ const preview: ProgramAttentionPreview = {
 describe("Attention bulk actions", () => {
   let state: ProgramAnalyticsDrilldownService;
   const actions = { preview: vi.fn(), send: vi.fn(), export: vi.fn() };
-  const repo = { getManagerParticipantsWithoutTeam: vi.fn(), getCaseProjects: vi.fn() };
+  const snackbar = { success: vi.fn(), info: vi.fn(), error: vi.fn() };
+  const repo = {
+    getManagerParticipantsWithoutTeam: vi.fn(),
+    getManagerParticipantsWithoutVisit: vi.fn(),
+    getCaseProjects: vi.fn(),
+  };
   beforeEach(() => {
     vi.clearAllMocks();
     repo.getManagerParticipantsWithoutTeam.mockReturnValue(of(participantsPage({ count: 51 })));
+    repo.getManagerParticipantsWithoutVisit.mockReturnValue(of(participantsPage({ count: 51 })));
     actions.preview.mockReturnValue(of(ok(preview)));
     actions.send.mockReturnValue(of(ok({ createdCount: 1, skippedCount: 0 })));
     actions.export.mockReturnValue(of(ok(new Blob(["xlsx"]))));
@@ -40,10 +47,11 @@ describe("Attention bulk actions", () => {
         ProgramAnalyticsDrilldownService,
         { provide: ProgramRepositoryPort, useValue: repo },
         { provide: ProgramAttentionActionsUseCase, useValue: actions },
+        { provide: SnackbarService, useValue: snackbar },
       ],
     });
     state = TestBed.inject(ProgramAnalyticsDrilldownService);
-    state.openAttention(12, "participants-without-team");
+    state.openAttention(12, "participants-without-visit");
   });
 
   it("selects all matching pages with exclusions and preserves explicit row selection on pagination", () => {
@@ -55,7 +63,7 @@ describe("Attention bulk actions", () => {
     expect(state.isSelected(124)).toBe(true);
     expect(state.isSelected(123)).toBe(false);
     state.previewReminder();
-    expect(actions.preview).toHaveBeenCalledWith(12, "participants-without-team", {
+    expect(actions.preview).toHaveBeenCalledWith(12, "participants-without-visit", {
       search: "",
       selection: { mode: "all", ids: [], excludedIds: [123] },
     });
@@ -79,13 +87,95 @@ describe("Attention bulk actions", () => {
     state.sendReminder();
     expect(actions.send).toHaveBeenCalledExactlyOnceWith(
       12,
-      "participants-without-team",
+      "participants-without-visit",
       "signed-preview",
     );
-    expect(state.actionSuccess()).toContain("Напоминания созданы: 1");
+    expect(snackbar.success).toHaveBeenCalledExactlyOnceWith(
+      "Напоминания созданы: 1. Письма поставлены в очередь.",
+    );
     expect(state.selectedCount()).toBe(0);
     state.sendReminder();
     expect(actions.send).toHaveBeenCalledTimes(1);
+  });
+
+  it("не даёт исключать получателей на старом API и при неполном списке", () => {
+    state.toggleSelection(123);
+    for (const data of [
+      preview,
+      { ...preview, exclusionToken: preview.token },
+      { ...preview, exclusionToken: "signed-selection", recipientCount: 2 },
+    ]) {
+      actions.preview.mockReturnValue(of(ok(data)));
+      state.previewReminder();
+      expect(state.canExcludeRecipients()).toBe(false);
+      state.excludeRecipient(123);
+      expect(state.excludedRecipients()).toEqual([]);
+    }
+    state.excludedRecipients.set([123]);
+    state.sendReminder();
+    expect(actions.send).not.toHaveBeenCalled();
+  });
+
+  it("передаёт только проверенные исключения с отдельной подписью и сбрасывает выбор", () => {
+    actions.preview.mockReturnValue(
+      of(
+        ok({
+          ...preview,
+          exclusionToken: "signed-selection",
+          recipientCount: 2,
+          recipients: [...preview.recipients, { userId: 124, fullName: "Пётр" }],
+        }),
+      ),
+    );
+    state.selectAllFound();
+    state.previewReminder();
+    state.excludeRecipient(999);
+    state.excludeRecipient(123);
+    state.excludeRecipient(123);
+    expect(state.remainingRecipients()).toBe(1);
+    expect(actions.send).not.toHaveBeenCalled();
+    state.sendReminder();
+    expect(actions.send).toHaveBeenCalledExactlyOnceWith(
+      12,
+      "participants-without-visit",
+      "signed-selection",
+      [123],
+    );
+    expect(state.excludedRecipients()).toEqual([]);
+    expect(state.preview()).toBeNull();
+  });
+
+  it("не отправляет пустому списку и очищает исключения при новом предпросмотре", () => {
+    actions.preview.mockReturnValue(of(ok({ ...preview, exclusionToken: "signed-selection" })));
+    state.toggleSelection(123);
+    state.previewReminder();
+    state.excludeRecipient(123);
+    state.sendReminder();
+    expect(actions.send).not.toHaveBeenCalled();
+    state.previewReminder();
+    expect(state.remainingRecipients()).toBe(1);
+    state.sendReminder();
+    expect(actions.send).toHaveBeenCalledExactlyOnceWith(
+      12,
+      "participants-without-visit",
+      "signed-preview",
+    );
+  });
+
+  it("выгрузка всех по фильтру не сужается до выделенных строк", () => {
+    state.searchDraft.set("Анна");
+    state.applyAttentionSearch();
+    state.toggleSelection(123);
+    state.exportAttention(false);
+    expect(actions.export).toHaveBeenLastCalledWith(12, "participants-without-visit", {
+      search: "Анна",
+      selection: { mode: "all", ids: [], excludedIds: [] },
+    });
+    state.exportAttention(true);
+    expect(actions.export).toHaveBeenLastCalledWith(12, "participants-without-visit", {
+      search: "Анна",
+      selection: { mode: "selected", ids: [123], excludedIds: [] },
+    });
   });
 
   it("header selection switches between mixed, all found and cleared states", () => {
@@ -109,9 +199,10 @@ describe("Attention bulk actions", () => {
     state.previewReminder();
     actions.send.mockReturnValue(of(ok({ createdCount: 0, skippedCount: 1 })));
     state.sendReminder();
-    expect(state.actionSuccess()).toContain("Нет доступных получателей");
-    expect(state.actionSuccess()).toContain("Пропущено после повторной проверки: 1");
-    expect(state.actionSuccess()).not.toContain("Письма");
+    expect(snackbar.info).toHaveBeenCalledExactlyOnceWith(
+      "Нет доступных получателей для напоминания. Пропущено после повторной проверки: 1.",
+    );
+    expect(snackbar.success).not.toHaveBeenCalled();
   });
 
   it("disables duplicate submissions and keeps selection stable while sending", () => {
@@ -136,6 +227,9 @@ describe("Attention bulk actions", () => {
     actions.send.mockReturnValue(of(fail({ kind: "network" })));
     state.sendReminder();
     expect(state.preview()?.token).toBe("signed-preview");
+    expect(snackbar.error).toHaveBeenCalledExactlyOnceWith(
+      "Не удалось выполнить действие. Попробуйте еще раз.",
+    );
     actions.send.mockReturnValue(of(ok({ createdCount: 1, skippedCount: 0 })));
     state.sendReminder();
     expect(actions.send.mock.calls.map(call => call[2])).toEqual([
@@ -166,13 +260,16 @@ describe("Attention bulk actions", () => {
     expect(actions.export).toHaveBeenCalled();
   });
 
-  it("exports all found without selection and only selected when rows are checked", () => {
+  it("exports all or selected participants without a team and skips reminders for this list", () => {
+    state.openAttention(12, "participants-without-team");
     state.exportAttention();
     expect(actions.export).toHaveBeenLastCalledWith(12, "participants-without-team", {
       search: "",
       selection: { mode: "all", ids: [], excludedIds: [] },
     });
     state.toggleSelection(123);
+    state.previewReminder();
+    expect(actions.preview).not.toHaveBeenCalled();
     state.exportAttention();
     expect(actions.export).toHaveBeenLastCalledWith(12, "participants-without-team", {
       search: "",
@@ -190,7 +287,7 @@ describe("Attention bulk actions", () => {
     state.toggleSelection(123);
     state.previewReminder();
     state.close();
-    state.openAttention(24, "participants-without-team");
+    state.openAttention(24, "participants-without-visit");
     pending.next(ok(preview));
     expect(state.preview()).toBeNull();
     expect(state.selectedCount()).toBe(0);
@@ -205,12 +302,12 @@ describe("Attention bulk actions", () => {
     expect(actions.export).not.toHaveBeenCalled();
   });
 
-  it("clear selection also clears validation and success messages", () => {
+  it("clear selection also clears contextual error messages", () => {
     state.selectAllFound();
-    state.actionSuccess.set("done");
+    state.actionError.set("Уточните поиск");
     state.clearSelection();
     expect(state.selectedCount()).toBe(0);
-    expect(state.actionSuccess()).toBe("");
+    expect(state.actionError()).toBe("");
     expect(state.isSelected(attentionParticipant().userId)).toBe(false);
   });
 });

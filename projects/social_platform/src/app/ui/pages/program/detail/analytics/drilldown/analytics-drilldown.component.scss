@@ -1,38 +1,70 @@
+@use "styles/program-analytics-dialog";
+@use "styles/ui-foundation";
+
 /** @format */
 
 @use "styles/responsive";
+@use "styles/program-management-controls";
+@include program-analytics-dialog.body;
 
-.modal__body.analytics-drilldown-body.analytics-drilldown-body--case {
-  box-sizing: border-box;
-  width: min(880px, calc(100% - 24px));
-  padding: 20px;
-  overflow-y: auto;
-
-  @media screen and (max-width: 999px) {
-    max-height: calc(var(--visual-viewport-height, 100dvh) - 32px);
-  }
-
-  @media screen and (min-width: 1000px) {
-    max-height: calc(100dvh - 32px);
-  }
+.analytics-drilldown__export-trigger.ui-button.ui-button {
+  @include program-management-controls.export-trigger;
 }
 
 .analytics-case {
-  &__tools {
-    display: flex;
+  &__metrics {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 12px;
+    padding: 10px 12px;
+    margin: 0 0 16px;
+    background: var(--light-gray);
+    border-radius: 8px;
 
-    .analytics-drilldown__count {
+    div {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: baseline;
+    }
+
+    dt {
+      font-size: var(--ui-font-small);
+      color: var(--dark-grey);
+    }
+
+    dd {
       margin: 0;
+      font-weight: 600;
+    }
+
+    @include responsive.apply-desktop {
+      display: flex;
+
+      div + div {
+        padding-left: 12px;
+        border-left: 1px solid var(--medium-grey-for-outline);
+      }
     }
   }
 
-  &__export-error {
-    display: block;
+  &__export {
+    display: grid;
+    gap: 6px;
     margin-bottom: 16px;
+    font-size: var(--ui-font-small);
+
+    app-button {
+      width: 100%;
+    }
+
+    @include responsive.apply-desktop {
+      justify-items: start;
+
+      app-button {
+        width: 220px;
+      }
+    }
   }
 
   &__filters {
@@ -44,7 +76,7 @@
     label {
       display: grid;
       gap: 6px;
-      font-size: var(--ui-font-small, 12px);
+      font-size: var(--ui-font-small);
       color: var(--dark-grey);
     }
 
@@ -92,171 +124,25 @@
       }
     }
   }
-
-  .analytics-case__table {
-    small {
-      display: block;
-      margin-top: 4px;
-      font-size: var(--ui-font-small, 12px);
-    }
-
-    @include responsive.apply-desktop {
-      th,
-      td {
-        padding: 10px 8px;
-      }
-
-      th {
-        font-size: 13px;
-      }
-
-      th:first-child,
-      td:first-child {
-        width: 32%;
-      }
-
-      th:nth-child(2),
-      td:nth-child(2) {
-        width: 28%;
-      }
-
-      th:nth-child(3),
-      td:nth-child(3) {
-        width: 20%;
-      }
-
-      th:last-child,
-      td:last-child {
-        width: 20%;
-      }
-    }
-  }
-}
-
-.analytics-drilldown .ui-button.ui-button.analytics-case__export {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  min-height: 32px;
-  padding: 0;
-  margin-left: auto;
-  color: var(--accent);
-  background: transparent;
-  border: 0;
-
-  @media (max-width: 999px) {
-    width: 44px;
-    min-height: 44px;
-  }
-}
-
-.modal__body.analytics-drilldown-body {
-  box-sizing: border-box;
-  width: min(880px, calc(100vw - 24px));
-  padding: 20px;
-  overflow-y: auto;
-
-  @media screen and (max-width: 999px) {
-    max-height: calc(var(--visual-viewport-height, 100dvh) - 32px);
-  }
-
-  @media screen and (min-width: 1000px) {
-    max-height: calc(100dvh - 32px);
-  }
-}
-
-.modal__body.analytics-drilldown-body.analytics-drilldown-body--assignments {
-  width: min(980px, calc(100vw - 32px));
-  padding: 16px;
-
-  @include responsive.apply-desktop {
-    padding: 28px;
-  }
-
-  .analytics-drilldown__header {
-    align-items: center;
-    margin-bottom: 24px;
-
-    h2 {
-      line-height: 30px;
-
-      @media screen and (max-width: 999px) {
-        font-size: var(--ui-font-h1, 24px);
-      }
-
-      @media screen and (min-width: 1000px) {
-        font-size: 24px;
-      }
-    }
-  }
-
-  .analytics-drilldown__close {
-    display: grid;
-    place-items: center;
-    padding: 0;
-    line-height: 1;
-
-    &:hover {
-      background: var(--light-gray);
-    }
-  }
 }
 
 .analytics-drilldown {
-  width: 100%;
-  min-width: 0;
-  font-size: var(--ui-font-body, 14px);
-  line-height: 1.5;
-  color: var(--black);
-  overflow-wrap: anywhere;
-
-  h2 {
-    font-size: 20px;
-    font-weight: 600;
-  }
-
-  h3 {
-    font-size: var(--ui-font-h3, 16px);
-    font-weight: 600;
-  }
-
-  ul {
-    padding: 0;
-    list-style: none;
-  }
-
-  button {
-    font: inherit;
-    cursor: pointer;
-  }
-
-  button:focus-visible,
-  a:focus-visible,
-  input:focus-visible,
-  h2:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 3px;
-  }
-
   &__header {
-    display: flex;
-    gap: 12px;
-    align-items: flex-start;
-    justify-content: space-between;
-    margin-bottom: 20px;
-  }
+    display: grid;
+    gap: var(--ui-space-sm);
+    margin-bottom: var(--ui-space-md);
 
-  &__close {
-    flex: 0 0 36px;
-    width: 36px;
-    height: 36px;
-    font-size: 26px !important;
-    color: var(--dark-grey);
-    background: transparent;
-    border: 0;
-    border-radius: 8px;
+    > app-dialog-header {
+      --ui-dialog-header-margin-bottom: 0;
+    }
+
+    > .analytics-drilldown__action {
+      justify-self: start;
+    }
+
+    > p {
+      margin: 0;
+    }
   }
 
   &__action {
@@ -268,7 +154,7 @@
   }
 
   &__action:hover {
-    text-decoration: underline;
+    color: var(--accent-dark);
   }
 
   &__action:disabled {
@@ -291,16 +177,11 @@
     align-items: center;
 
     input {
-      box-sizing: border-box;
+      @include ui-foundation.control;
+
       flex: 1 1 220px;
       width: 100%;
-      min-width: 0;
-      padding: 10px 12px;
-      font: inherit;
-      color: var(--black);
-      background: var(--white);
-      border: 1px solid var(--medium-grey-for-outline);
-      border-radius: 8px;
+      font-size: 12px;
     }
   }
 
@@ -317,23 +198,11 @@
     margin-top: 16px;
   }
 
-  &__identity {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    min-width: 0;
-  }
-
-  app-avatar {
-    flex-shrink: 0;
-  }
-
   &__secondary {
     color: var(--dark-grey);
   }
 
   &__metadata {
-    margin-top: 8px;
     font-weight: 600;
   }
 
@@ -391,248 +260,15 @@
   &__expert > .analytics-drilldown__identity {
     flex-basis: 100%;
   }
-
-  &__badge {
-    display: inline-block;
-    padding: 3px 7px;
-    font-size: var(--ui-font-small, 12px);
-    font-weight: 600;
-    line-height: 18px;
-    color: var(--dark-grey);
-    background: var(--light-gray);
-    border-radius: 6px;
-  }
-
-  &__badge--pending {
-    color: var(--gold-dark);
-    background: var(--gold-light);
-  }
-
-  &__badge--in_progress {
-    color: var(--blue-dark);
-    background: var(--accent-light);
-  }
-
-  &__badge--completed {
-    color: var(--green-dark);
-    background: var(--green-light);
-  }
-
-  &__badge--critical {
-    color: var(--red-dark);
-    background: var(--red-light);
-  }
-
-  &__table {
-    width: 100%;
-    table-layout: fixed;
-    border-collapse: collapse;
-
-    thead {
-      display: none;
-    }
-
-    tbody {
-      display: grid;
-      gap: 12px;
-    }
-
-    tr {
-      display: block;
-      padding: 12px;
-      border: 1px solid var(--medium-grey-for-outline);
-      border-radius: 12px;
-    }
-
-    td {
-      display: block;
-      padding-block: 4px;
-    }
-
-    td::before {
-      display: block;
-      font-size: var(--ui-font-small, 12px);
-      font-weight: 600;
-      color: var(--dark-grey);
-      content: attr(data-label);
-    }
-
-    @include responsive.apply-desktop {
-      thead {
-        display: table-header-group;
-      }
-
-      tbody {
-        display: table-row-group;
-      }
-
-      tr {
-        display: table-row;
-        padding: 0;
-        border: 0;
-      }
-
-      th,
-      td {
-        display: table-cell;
-        padding: 12px 8px;
-        text-align: left;
-        vertical-align: top;
-        border-bottom: 1px solid var(--medium-grey-for-outline);
-      }
-
-      th {
-        font-size: 13px;
-        font-weight: 600;
-      }
-
-      td::before {
-        display: none;
-      }
-
-      th:first-child {
-        width: 25%;
-      }
-
-      th:last-child {
-        width: 15%;
-      }
-    }
-  }
-
-  &__table--projects {
-    @include responsive.apply-desktop {
-      th:first-child {
-        width: 18%;
-      }
-    }
-  }
-
-  &__table--assignments {
-    tr {
-      display: grid;
-      gap: 12px;
-      padding: 14px;
-    }
-
-    td {
-      padding: 0;
-      line-height: 22px;
-    }
-
-    td::before {
-      margin-bottom: 4px;
-    }
-
-    .analytics-drilldown__identity {
-      gap: 12px;
-      font-weight: 500;
-    }
-
-    .analytics-drilldown__assignment-status {
-      display: flex;
-      flex-flow: column wrap;
-      gap: 12px 14px;
-      align-items: flex-start;
-    }
-
-    .analytics-drilldown__badge {
-      display: inline-flex;
-      gap: 6px;
-      align-items: center;
-      min-height: 28px;
-      padding: 4px 9px;
-      border-radius: 8px;
-
-      &::before {
-        flex: 0 0 6px;
-        width: 6px;
-        height: 6px;
-        content: "";
-        background: currentcolor;
-        border-radius: 50%;
-      }
-    }
-
-    .analytics-drilldown__action {
-      padding: 4px 0;
-      line-height: 20px;
-
-      @media screen and (max-width: 999px) {
-        font-size: var(--ui-font-body, 14px);
-        font-weight: 500;
-      }
-
-      @media screen and (min-width: 1000px) {
-        font-size: 13px;
-        font-weight: 500;
-      }
-    }
-
-    @include responsive.apply-desktop {
-      border-spacing: 0;
-      border-collapse: separate;
-
-      .analytics-drilldown__assignment-status {
-        flex-direction: row;
-        align-items: center;
-      }
-
-      tr {
-        display: table-row;
-        height: 72px;
-        padding: 0;
-      }
-
-      th,
-      td {
-        padding: 16px 12px;
-        vertical-align: middle;
-      }
-
-      thead tr {
-        height: auto;
-      }
-
-      th {
-        padding-block: 13px;
-        color: var(--dark-grey);
-        background: var(--light-gray);
-        border-bottom: 0;
-
-        &:first-child {
-          width: 27%;
-          border-radius: 8px 0 0 8px;
-        }
-
-        &:nth-child(2) {
-          width: 31%;
-        }
-
-        &:nth-child(3) {
-          width: 29%;
-        }
-
-        &:last-child {
-          width: 13%;
-          border-radius: 0 8px 8px 0;
-        }
-      }
-
-      th:nth-child(3),
-      td:nth-child(3) {
-        padding-inline: 8px;
-      }
-    }
-  }
 }
 
-@media (min-width: 1000px) {
-  .analytics-drilldown__table--assignments th {
-    &:first-child { width: 24%; }
-    &:nth-child(2) { width: 27%; }
-    &:nth-child(3) { width: 18%; }
-    &:nth-child(4) { width: 19%; }
-    &:last-child { width: 12%; }
-  }
+.analytics-drilldown .ui-button.ui-button:not(:where(app-dialog-header button)) {
+  @include program-management-controls.compact-action($mobile-padding: 12px);
+}
+
+.analytics-drilldown app-button > button.button.button {
+  @include program-management-controls.compact-action($mobile-padding: 12px);
+
+  min-width: 0;
+  max-height: none;
 }

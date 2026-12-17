@@ -2,6 +2,7 @@
 
 import {
   ButtonDirective,
+  DialogHeaderComponent,
   FieldDirective,
   TableDirective,
   FormLayoutDirective,
@@ -10,10 +11,12 @@ import {
 } from "@uilib";
 /** @format */
 import { A11yModule, CdkTrapFocus } from "@angular/cdk/a11y";
+import { CdkMenuModule, CdkMenuTrigger } from "@angular/cdk/menu";
+import { MatTooltipModule } from "@angular/material/tooltip";
 import { ProgramCaseProjectsService } from "@api/program/facades/detail/program-case-projects.service";
 import { ProgramCaseSelection } from "@domain/program/program-case-analytics.model";
 import { ProgramAnalyticsCaseMetrics } from "@domain/program/program-analytics.model";
-import { IconComponent, LoaderComponent } from "@ui/primitives";
+import { ButtonComponent, IconComponent, LoaderComponent } from "@ui/primitives";
 import { caseErrorMessage, presentationHref } from "@utils/program-case-analytics";
 import {
   AfterViewInit,
@@ -23,7 +26,6 @@ import {
   computed,
   DestroyRef,
   effect,
-  ElementRef,
   inject,
   input,
   signal,
@@ -53,24 +55,32 @@ import {
   formatAssignmentWaiting,
 } from "@utils/program-analytics-assignment";
 
-/** Локальная доступность поверх public OverlayRef; shared modal API не расширяется. */
 @Component({
   selector: "app-analytics-drilldown",
   templateUrl: "./analytics-drilldown.component.html",
-  styleUrls: ["./analytics-drilldown.component.scss", "./analytics-attention.scss"],
+  styleUrls: [
+    "../analytics-table.scss",
+    "../analytics-dialog.scss",
+    "./analytics-drilldown.component.scss",
+    "./analytics-attention.scss",
+  ],
   imports: [
     StateComponent,
     PaginationComponent,
     ButtonDirective,
+    DialogHeaderComponent,
     FieldDirective,
     TableDirective,
     FormLayoutDirective,
     A11yModule,
+    CdkMenuModule,
+    MatTooltipModule,
     ModalComponent,
     AvatarComponent,
     NgTemplateOutlet,
     DatePipe,
     RouterLink,
+    ButtonComponent,
     IconComponent,
     LoaderComponent,
   ],
@@ -98,8 +108,8 @@ export class AnalyticsDrilldownComponent implements AfterViewInit {
   @ViewChild(ModalComponent) private modal!: ModalComponent;
   @ViewChild(ModalComponent, { read: ViewContainerRef }) private modalContainer!: ViewContainerRef;
   @ViewChild(CdkTrapFocus) private trap!: CdkTrapFocus;
-  @ViewChild("closeButton") private closeButton!: ElementRef<HTMLButtonElement>;
-  @ViewChild("heading") private heading!: ElementRef<HTMLHeadingElement>;
+  @ViewChild(CdkMenuTrigger) private exportMenu?: CdkMenuTrigger;
+  @ViewChild(DialogHeaderComponent) private dialogHeader!: DialogHeaderComponent;
 
   protected readonly statusLabel = (status: ProgramAnalyticsAssignmentStatus): string =>
     assignmentStatusLabels[status];
@@ -185,11 +195,11 @@ export class AnalyticsDrilldownComponent implements AfterViewInit {
       const preview = !!this.state.preview();
       if (this.attached() && this.state.open() && preview !== this.focusedPreview) {
         this.focusedPreview = preview;
-        this.heading.nativeElement.focus();
+        this.dialogHeader.focusTitle();
       }
       if (this.attached() && this.state.open() && view !== this.focusedView) {
         this.focusedView = view;
-        this.heading.nativeElement.focus();
+        this.dialogHeader.focusTitle();
       }
     });
     this.destroyRef.onDestroy(() => {
@@ -215,7 +225,7 @@ export class AnalyticsDrilldownComponent implements AfterViewInit {
         // Portal уже в DOM. AutoCapture выключен, чтобы CDK не восстанавливал disconnected focus.
         this.trap.focusTrap.attachAnchors();
         this.trap.enabled = true;
-        this.closeButton.nativeElement.focus();
+        this.dialogHeader.focusClose();
       });
     overlay
       .detachments()
@@ -234,9 +244,13 @@ export class AnalyticsDrilldownComponent implements AfterViewInit {
       .keydownEvents()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(event => {
-        if (event.key === "Escape" && overlay.hasAttached()) {
+        if (event.key === "Escape" && overlay.hasAttached() && !event.defaultPrevented) {
           event.preventDefault();
           event.stopPropagation();
+          if (this.exportMenu?.isOpen()) {
+            this.exportMenu.close();
+            return;
+          }
           this.closeAnalyticsModal();
         }
       });
