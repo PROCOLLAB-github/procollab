@@ -47,7 +47,7 @@ const workspace: ExpertWorkspace = {
   ],
 };
 
-const setup = () => {
+const setup = (currentWorkspace = workspace) => {
   const calls = {
     previewExpertAllocation: vi.fn(() =>
       of({
@@ -89,7 +89,7 @@ const setup = () => {
   });
   const fixture = TestBed.createComponent(ExpertAllocationComponent);
   fixture.componentRef.setInput("programId", 42);
-  fixture.componentRef.setInput("workspace", workspace);
+  fixture.componentRef.setInput("workspace", currentWorkspace);
   const updated = vi.fn();
   fixture.componentInstance.updated.subscribe(updated);
   fixture.detectChanges();
@@ -146,7 +146,8 @@ describe("Распределение экспертов", () => {
     await vi.waitFor(() => expect(document.querySelector("#expert-allocation-title")).toBeTruthy());
     click("Распределить автоматически");
     click("Настроить экспертов");
-    click("Эксперты · 1");
+    document.querySelector<HTMLButtonElement>('[aria-label="Эксперты для кейса «Кейс»"]')!.click();
+    fixture.detectChanges();
     expect(document.querySelector("#expert-allocation-title")?.textContent).toContain(
       "Эксперты для кейса «Кейс»",
     );
@@ -161,6 +162,18 @@ describe("Распределение экспертов", () => {
     );
     expect(calls.applyExpertAllocation).not.toHaveBeenCalled();
     fixture.detectChanges();
+  });
+
+  it("отличает отсутствие проектов от завершённого распределения", async () => {
+    const { click, calls } = setup({ ...workspace, projects: [], submittedProjects: 0 });
+    await vi.waitFor(() => expect(document.querySelector("#expert-allocation-title")).toBeTruthy());
+
+    click("Распределить автоматически");
+
+    const dialog = document.querySelector('[aria-labelledby="expert-allocation-title"]');
+    expect(dialog?.textContent).toContain("Пока нет проектов для распределения.");
+    expect(dialog?.textContent).not.toContain("Все проекты уже распределены.");
+    expect(calls.previewExpertAllocation).not.toHaveBeenCalled();
   });
 
   it("требует свежий предпросмотр квоты и блокирует автоподбор до её сохранения", async () => {

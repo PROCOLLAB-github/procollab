@@ -54,26 +54,43 @@
 .experts__dialog {
   --ui-dialog-header-margin-bottom: 0;
 
-  width: min(520px, calc(100vw - 72px));
-  max-width: 100%;
+  width: 100%;
 
   label {
     display: grid;
-    gap: 4px;
+    gap: 6px;
   }
+
   p {
     margin: 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--grey-for-text);
   }
 }
 
-.experts__dialog--assignment {
-  width: min(632px, calc(100vw - 72px));
-}
+::ng-deep .modal .modal__body.experts-modal {
+  box-sizing: border-box;
+  width: 760px;
+  max-width: calc(100vw - 40px);
+  max-height: calc(var(--visual-viewport-height, 100dvh) - 40px);
+  padding: 24px;
+  overflow-y: auto;
 
-@media (min-width: 1000px) {
-  ::ng-deep .modal .modal__body.experts-modal:has(.experts__dialog--assignment) {
-    box-sizing: border-box;
-    width: min(680px, calc(100vw - 24px));
+  &--compact {
+    width: 560px;
+  }
+
+  &--scope {
+    width: 600px;
+  }
+
+  &--assignments {
+    width: 680px;
+  }
+
+  @media (max-width: 999px) {
+    padding: 20px;
   }
 }
 
@@ -104,7 +121,7 @@
 }
 
 .experts__filter-dialog {
-  width: min(384px, calc(100vw - 72px));
+  width: min(432px, calc(100vw - 72px));
 }
 
 .experts__filter-actions {
@@ -114,7 +131,13 @@
 }
 
 .experts__dialog-actions {
+  gap: 12px;
   justify-content: flex-end;
+
+  @media (max-width: 999px) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .experts__case-picker {

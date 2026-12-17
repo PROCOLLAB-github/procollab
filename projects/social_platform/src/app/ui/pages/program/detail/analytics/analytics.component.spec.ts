@@ -620,7 +620,7 @@ describe("ProgramAnalyticsComponent", () => {
 
   it.each([
     ["Участники без команды", "participants-without-team", "participantsWithoutTeam"],
-    ["Работы ожидают оценивания", "projects-awaiting-evaluation", "projectsAwaitingEvaluation"],
+    ["Работы без первой оценки", "projects-awaiting-evaluation", "projectsAwaitingEvaluation"],
   ] as const)("%s: button, zero disabled, tooltip отдельно", (label, view, key) => {
     const fixture = TestBed.createComponent(ProgramAnalyticsComponent);
     fixture.detectChanges();
@@ -718,7 +718,7 @@ describe("ProgramAnalyticsComponent", () => {
     ) as HTMLButtonElement[];
     expect(buttons.map(button => button.querySelector("span.text-body-10")?.textContent)).toEqual([
       "Участники без команды",
-      "Работы ожидают оценивания",
+      "Работы без первой оценки",
     ]);
     expect(fixture.nativeElement.textContent).not.toContain("Проекты не сдали решение");
     data.set({
@@ -900,13 +900,18 @@ describe("ProgramAnalyticsComponent", () => {
       fixture.componentInstance["attention"]().find(item => item.key === "awaiting-evaluation")!
         .tooltip;
     expect(hint()).toContain("нужное число полных оценок от разных экспертов");
+    const detail = fixture.debugElement.query(By.directive(AnalyticsDrilldownComponent))
+      .componentInstance as AnalyticsDrilldownComponent;
+    expect(detail.awaitingTitle()).toBe("Работы ожидают оценивания");
     data.set({
       ...model,
       evaluationStatus: { ...model.evaluationStatus, requiredEvaluators: null },
     });
     expect(hint()).toContain("частью назначений");
     data.set({ ...model, evaluationStatus: { ...model.evaluationStatus, mode: "open" } });
+    fixture.detectChanges();
     expect(hint()).toContain("ни одной оценки");
+    expect(detail.awaitingTitle()).toBe("Работы без первой оценки");
   });
 
   it("считает прогресс по фактическим назначениям независимо от числа оценок на проект", () => {
@@ -986,7 +991,7 @@ describe("ProgramAnalyticsComponent", () => {
     expect(card.textContent).not.toMatch(/Частично оценено|Максимум экспертов|Назначений всего/);
     expect(card.querySelectorAll('[data-testid="assignment-statuses"] button')).toHaveLength(2);
     expect(fixture.nativeElement.querySelector(".attention").textContent).toContain(
-      "Работы ожидают оценивания",
+      "Работы без первой оценки",
     );
   });
 
@@ -1027,7 +1032,7 @@ describe("ProgramAnalyticsComponent", () => {
 
     expect(attention?.textContent).toContain("Участники без команды");
     expect(attention?.textContent).toContain("3");
-    expect(attention?.textContent).toContain("Работы ожидают оценивания");
+    expect(attention?.textContent).toContain("Работы без первой оценки");
     expect(attention?.textContent).not.toContain("97");
     expect(attention?.querySelectorAll(".attention__list li").length).toBe(2);
     expect(attention?.querySelectorAll(".attention__list li strong").length).toBe(2);

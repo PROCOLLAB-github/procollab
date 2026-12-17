@@ -1,20 +1,51 @@
 /** @format */
 
+@use "styles/program-management-controls";
+@use "styles/ui-foundation";
+
+.ui-button.ui-button {
+  @include ui-foundation.button;
+  @include program-management-controls.compact-action($mobile-padding: 12px);
+}
+
+::ng-deep .modal .modal__body.expert-allocation {
+  box-sizing: border-box;
+  width: 680px;
+  max-width: calc(100vw - 40px);
+  max-height: calc(var(--visual-viewport-height, 100dvh) - 40px);
+  padding: 24px;
+  overflow-y: auto;
+
+  &--options {
+    width: 560px;
+  }
+
+  @media (max-width: 999px) {
+    padding: 20px;
+  }
+}
+
 .allocation-modal {
+  @include program-management-controls.body-copy;
+
+  --ui-dialog-header-margin-bottom: 0;
+
   display: grid;
-  gap: 16px;
-  width: min(632px, calc(100vw - 72px));
-  max-width: 100%;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
   overflow-wrap: anywhere;
 
   h3,
   p {
     margin: 0;
   }
-}
 
-.allocation-modal--options {
-  width: min(512px, calc(100vw - 72px));
+  p:not(.ui-alert) {
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--grey-for-text);
+  }
 }
 
 .allocation-modal__plan-head,
@@ -37,14 +68,16 @@
     gap: 8px 12px;
     align-items: center;
     padding-top: 12px;
-    border-top: 1px solid var(--ui-border, #e1dee6);
+    border-top: 1px solid var(--light-gray);
 
     h3 {
       font-size: var(--ui-font-body);
+      line-height: 20px;
     }
 
-    button {
-      width: 100%;
+    .ui-button.ui-button {
+      width: min(100%, 220px);
+      padding-inline: 12px;
     }
   }
 }
@@ -99,6 +132,10 @@ fieldset {
 }
 
 @media (max-width: 520px) {
+  .allocation-modal__choices article {
+    justify-items: start;
+  }
+
   .allocation-modal__choices article,
   .allocation-modal__actions {
     display: grid;

@@ -23,7 +23,11 @@ export function expertDialogBodyClass(kind: string | null): string {
       ? "compact"
       : kind === "scope"
         ? "scope"
-        : kind === "project" || kind === "assignments" || kind === "auto"
+        : kind === "project" ||
+            kind === "assignments" ||
+            kind === "auto" ||
+            kind === "assign" ||
+            kind === "assign-many"
           ? "assignments"
           : "wide";
   return `modal__body--no-flex experts-modal experts-modal--${variant}`;

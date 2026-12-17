@@ -616,7 +616,7 @@ export class ProgramManagementProjectsComponent {
 
   private filterParams({ selection, submission, evaluation }: ProjectFilters): Params {
     return {
-      case_scope: selection.scope,
+      case_scope: selection.scope === "all" ? null : selection.scope,
       case_name: selection.caseName ?? null,
       submission,
       evaluation,
@@ -688,6 +688,9 @@ export class ProgramManagementProjectsComponent {
       { id: "team", label: "Посмотреть команду" },
       { id: "evaluation", label: "Перейти к оценке", disabled: !!reason, reason },
     ];
+    if (presentationHref(project.project.presentationAddress)) {
+      actions.push({ id: "presentation", label: "Открыть презентацию" });
+    }
     if (casesConfigured) actions.push({ id: "case", label: "Сменить кейс" });
     if (this.submissionApplicable()) {
       actions.push({
@@ -722,6 +725,11 @@ export class ProgramManagementProjectsComponent {
       case "evaluation":
         this.openEvaluation(project);
         return;
+      case "presentation": {
+        const url = presentationHref(project.project.presentationAddress);
+        if (url) window.open(url, "_blank", "noopener,noreferrer");
+        return;
+      }
       case "case":
         this.openCaseChange(project);
         return;

@@ -339,13 +339,10 @@
   (openChange)="!$event && closeModal()"
 >
   @if (modal(); as dialog) {
-    <div
-      class="experts__dialog"
-      [class.experts__dialog--assignment]="dialog === 'assign' || dialog === 'assign-many'"
-      [attr.aria-busy]="busy()"
-    >
+    <div class="experts__dialog" [attr.aria-busy]="busy()">
       <app-dialog-header
         titleId="expert-action-title"
+        closeLabel="Закрыть окно"
         [title]="
           dialog === 'invite'
             ? 'Пригласить эксперта'
@@ -393,7 +390,7 @@
             />
             @if (inviteAttempted() && email.valid && !caseSelectionReady()) {
               <p appAlert="error" role="alert">
-                Выберите хотя бы один кейс или отметьте «Все кейсы».
+                Выберите хотя бы один кейс или отметьте «Без кейса» либо «Все кейсы».
               </p>
             }
             <p>Можно выбрать несколько кейсов. Изменить выбор можно позже в списке экспертов.</p>

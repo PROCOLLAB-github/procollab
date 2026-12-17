@@ -11,12 +11,12 @@ import type { ProgramCreateComponent } from "@ui/pages/program/create/create.com
 import { DeatilComponent } from "@ui/widgets/detail/detail.component";
 import { ProgramDetailMainComponent } from "@ui/pages/program/detail/main/main.component";
 import { ProgramDetailMainUIInfoService } from "@api/program/facades/detail/ui/program-detail-main-ui-info.service";
-import { ProgramDetailResolver } from "@ui/pages/program/detail/detail.resolver";
+import { ProgramManagementResolver } from "@ui/pages/program/detail/detail.resolver";
 import { programPreviewResolver } from "@ui/pages/program/launch/preview.resolver";
 import type { ProgramLaunchComponent } from "@ui/pages/program/launch/launch.component";
 const programContext = {
   providers: [ProgramDetailMainUIInfoService],
-  resolve: { data: ProgramDetailResolver },
+  resolve: { data: ProgramManagementResolver },
 };
 
 const matchTab =

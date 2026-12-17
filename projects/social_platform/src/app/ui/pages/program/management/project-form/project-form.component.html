@@ -390,14 +390,16 @@
   [open]="previewOpen()"
   (openChange)="previewOpen.set(false)"
   labelledBy="project-form-preview-title"
+  describedBy="project-form-preview-description"
 >
   <div class="project-form__dialog project-form__dialog--preview">
     <app-dialog-header
       title="Предпросмотр формы команды"
       titleId="project-form-preview-title"
+      closeLabel="Закрыть предпросмотр"
       (closed)="previewOpen.set(false)"
     />
-    <p class="project-form__muted">
+    <p id="project-form-preview-description" class="project-form__muted">
       Видны текущие настройки формы. Ответы и файлы в предпросмотре не отправляются.
     </p>
     @if (previewMessage(); as message) {

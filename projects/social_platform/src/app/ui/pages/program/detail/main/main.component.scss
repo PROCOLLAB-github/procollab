@@ -238,6 +238,10 @@
     .program__left {
       width: 100%;
       margin-bottom: 16px;
+
+      &--empty-preview {
+        display: none;
+      }
     }
 
     .program__details {

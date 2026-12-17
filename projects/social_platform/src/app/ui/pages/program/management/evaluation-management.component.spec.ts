@@ -183,7 +183,7 @@ describe("Навигация по оцениванию", () => {
     const email = dialog.querySelector<HTMLInputElement>("input[type=email]")!;
     email.value = "expert@example.test";
     email.dispatchEvent(new Event("input"));
-    dialog.querySelector<HTMLButtonElement>('[aria-label="Закрыть"]')!.click();
+    dialog.querySelector<HTMLButtonElement>('[aria-label="Закрыть окно"]')!.click();
     harness.detectChanges();
     const confirm = '[aria-labelledby="evaluation-discard-title"]';
     await vi.waitFor(() => expect(document.querySelector(confirm)).toBeTruthy());

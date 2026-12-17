@@ -685,9 +685,21 @@ describe("Список проектов программы", () => {
     expectProjects({ search: "город" }).flush(allProjects);
     harness.detectChanges();
 
+    const openDeck = vi.spyOn(window, "open").mockReturnValue(null);
+    try {
+      rowAction("Открыть презентацию");
+      expect(openDeck).toHaveBeenCalledExactlyOnceWith(
+        "https://example.org/deck.pdf",
+        "_blank",
+        "noopener,noreferrer",
+      );
+    } finally {
+      openDeck.mockRestore();
+    }
     rowAction("Перейти к оценке");
     await settleNavigation();
     const router = TestBed.inject(Router);
+    expect(router.parseUrl(router.url).queryParams["case_scope"]).toBeUndefined();
     expect(router.parseUrl(router.url).queryParams).toMatchObject({
       search: "город",
       selected: "901",
@@ -887,8 +899,8 @@ describe("Список проектов программы", () => {
     }
 
     function preview(token: string): void {
-      dialogButton("Проверить последствия").click();
-      harness.detectChanges();
+      expect(dialogButton("Сменить кейс").disabled).toBe(true);
+      http.expectNone({ method: "POST", url: caseUrl + "apply/" });
       const request = http.expectOne({ method: "POST", url: caseUrl + "preview/" });
       expect(request.request.body).toEqual({ case_name: newCase });
       request.flush({ ...previewData, preview_token: token });
@@ -920,6 +932,8 @@ describe("Список проектов программы", () => {
     );
     expect(dialogButton("Сменить кейс")).toBeUndefined();
 
+    dialogButton("Проверить последствия").click();
+    harness.detectChanges();
     preview("fresh-preview");
     dialogButton("Сменить кейс").click();
     harness.detectChanges();
@@ -1001,7 +1015,7 @@ describe("Список проектов программы", () => {
     expect(submitDialog()?.textContent).toContain("Участников в команде — 3");
     expect(submitDialog()?.textContent).toContain("Презентация — заполнено");
 
-    const confirm = submitDialogButton("Подтвердить сдачу");
+    const confirm = submitDialogButton("Сдать решения");
     confirm.click();
     confirm.click();
     harness.detectChanges();
@@ -1012,7 +1026,7 @@ describe("Список проектов программы", () => {
     expect(submitDialog()?.querySelector('[role="alert"]')?.textContent).toContain(
       "Проверьте готовность проекта ещё раз",
     );
-    expect(submitDialogButton("Подтвердить сдачу")).toBeUndefined();
+    expect(submitDialogButton("Сдать решения")).toBeUndefined();
 
     submitDialogButton("Проверить ещё раз").click();
     harness.detectChanges();
@@ -1021,7 +1035,7 @@ describe("Список проектов программы", () => {
       preview_token: "fresh-token",
     });
     harness.detectChanges();
-    submitDialogButton("Подтвердить сдачу").click();
+    submitDialogButton("Сдать решения").click();
     harness.detectChanges();
     const apply = http.expectOne({ method: "POST", url: submitUrl + "apply/" });
     expect(apply.request.body).toEqual({ preview_token: "fresh-token" });
@@ -1060,7 +1074,7 @@ describe("Список проектов программы", () => {
     expect(submitDialog()?.textContent).toContain("Команда не соответствует требованиям");
     expect(submitDialog()?.textContent).toContain("Презентация — не заполнено");
     expect(submitDialog()?.textContent).toContain("Зарегистрируйте команду.");
-    expect(submitDialogButton("Подтвердить сдачу").disabled).toBe(true);
+    expect(submitDialogButton("Сдать решения").disabled).toBe(true);
     submitDialogButton("Отмена").click();
     harness.detectChanges();
     expect(submitDialog()).toBeNull();

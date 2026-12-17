@@ -103,6 +103,21 @@ fieldset {
   width: min(100%, 560px);
 }
 
+.settings__dialog--discard {
+  --ui-dialog-header-margin-bottom: 0;
+
+  gap: var(--ui-space-sm);
+
+  > p {
+    color: var(--ui-text-muted);
+  }
+
+  .settings__actions {
+    justify-content: flex-start;
+    margin-top: var(--ui-space-sm);
+  }
+}
+
 @media (min-width: 1000px) {
   ::ng-deep .modal .modal__body.program-cover-crop {
     box-sizing: border-box;

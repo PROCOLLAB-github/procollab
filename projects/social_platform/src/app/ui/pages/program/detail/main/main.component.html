@@ -20,7 +20,10 @@
         }
       } @else {
         <div class="program__details">
-          <div class="program__left">
+          <div
+            class="program__left"
+            [class.program__left--empty-preview]="program()!.preview && !program()!.previewWidget"
+          >
             <aside class="program__aside">
               @if (
                 (!program()!.preview || program()!.previewWidget) &&
