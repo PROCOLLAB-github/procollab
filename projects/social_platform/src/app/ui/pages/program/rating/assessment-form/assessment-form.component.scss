@@ -1,4 +1,6 @@
 /** @format */
+@use "styles/ui-foundation";
+
 .rating {
   display: grid;
   gap: 20px;
@@ -38,8 +40,19 @@
 }
 
 .rating--preview {
-  input[type="number"] {
-    width: min(100%, 280px);
+  @media (min-width: 1000px) {
+    input.ui-field,
+    textarea.ui-field {
+      @include ui-foundation.control;
+
+      width: 100%;
+    }
+  }
+
+  @media (max-width: 999px) {
+    input[type="number"] {
+      width: min(100%, 280px);
+    }
   }
 
   .rating__boolean {
