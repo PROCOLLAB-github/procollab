@@ -44,6 +44,7 @@ import { ProgramLinkField } from "@domain/project/program-link-fields.model";
 import { AsyncState, failure, initial, loading, success } from "@domain/shared/async-state";
 import { SnackbarService } from "@domain/shared/snackbar.service";
 import {
+  AlertDirective,
   AvatarComponent,
   ButtonDirective,
   ChoiceDirective,
@@ -129,6 +130,7 @@ interface ProjectsExportRequest {
   selector: "app-program-management-projects",
   imports: [
     A11yModule,
+    AlertDirective,
     AvatarComponent,
     ButtonDirective,
     ChoiceDirective,

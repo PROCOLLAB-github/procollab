@@ -511,17 +511,20 @@
       @for (member of team.data.members; track member.id) {
         <div class="program-projects__team-member">
           <app-avatar [url]="presentationHref(member.avatar) ?? undefined" [size]="44" />
-          <div>
-            <a [routerLink]="profilePath(member.id)">{{ member.name }}</a>
+          <div class="program-projects__team-person">
+            <p>
+              <a [routerLink]="profilePath(member.id)">{{ member.name }}</a>
+            </p>
             <p class="program-projects__muted">{{ member.role }}</p>
-            <p>{{ member.email || "Почта не указана" }}</p>
+            <p class="program-projects__team-email">{{ member.email || "Почта не указана" }}</p>
           </div>
         </div>
       }
     } @else if (team.status === "failure") {
-      <app-state kind="error" [compact]="true" [title]="team.error">
+      <div appAlert="error">
+        <p>{{ team.error }}</p>
         <button type="button" appButton="secondary" (click)="retryTeam()">Повторить</button>
-      </app-state>
+      </div>
     } @else {
       <p role="status" aria-busy="true">Загружаем состав команды…</p>
     }
