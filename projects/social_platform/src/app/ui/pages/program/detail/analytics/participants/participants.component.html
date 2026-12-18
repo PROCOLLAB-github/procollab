@@ -130,6 +130,12 @@
       </ng-template>
 
       <p role="status" class="participants__removal-status">{{ removalMessage() }}</p>
+      @if (removalSelectionRequest()) {
+        <p role="status">Загружаем выбранные регистрации…</p>
+      }
+      @if (removalSelectionError(); as error) {
+        <p appAlert="error" role="alert">{{ error }}</p>
+      }
       @let page = pageState();
       @if (page.status === "failure") {
         <app-state kind="error" [title]="page.error">
@@ -150,7 +156,7 @@
                 type="checkbox"
                 [checked]="allSelected"
                 [indeterminate]="count > 0 && !allSelected"
-                [disabled]="!!removalRequest()"
+                [disabled]="removalBusy()"
                 (change)="selectAllMatching(selectMobile.checked)"
               />
               Выбрать всех участников по фильтрам
@@ -170,7 +176,7 @@
                     aria-label="Выбрать всех участников по фильтрам"
                     [checked]="allSelected"
                     [indeterminate]="count > 0 && !allSelected"
-                    [disabled]="!!removalRequest()"
+                    [disabled]="removalBusy()"
                     (change)="selectAllMatching(selectAll.checked)"
                   />
                 </th>
@@ -201,7 +207,7 @@
                       type="checkbox"
                       [checked]="selected"
                       [attr.aria-label]="'Выбрать участника: ' + name"
-                      [disabled]="!!removalRequest()"
+                      [disabled]="removalBusy()"
                       (change)="toggleSelection(person.id, selectRegistration.checked)"
                     />
                   </td>
@@ -238,7 +244,7 @@
                       data-program-guide="participants-actions"
                       [label]="'Действия участника: ' + name"
                       [actions]="participantActions(person)"
-                      [disabled]="!!removalRequest()"
+                      [disabled]="removalBusy()"
                       (action)="participantAction(person.id, $event.id)"
                     />
                   </td>
@@ -248,32 +254,28 @@
           </table>
           <div class="participants__bulk" [hidden]="!count">
             <strong role="status">Выбрано участников: {{ count }}</strong>
+            @if (count > removalLimit()) {
+              <p>
+                Для удаления выберите до {{ removalLimit() }} участников. Уточните фильтр или
+                снимите часть выбора.
+              </p>
+            }
             <button
               type="button"
               appButton="icon"
               aria-label="Выгрузить выбранных участников в Excel"
               title="Выгрузить выбранных участников в Excel"
-              [disabled]="!canExport() || !!removalRequest()"
+              [disabled]="!canExport() || removalBusy()"
               (click)="createExport(true)"
             >
               <i appIcon icon="download" appSquare="18" aria-hidden="true"></i>
             </button>
-            @if (count && !canRemoveSelection() && selectedPageIds().length) {
-              <button
-                type="button"
-                appButton="secondary"
-                [disabled]="!!removalRequest()"
-                (click)="keepPageSelection()"
-              >
-                Оставить выбор на этой странице
-              </button>
-            }
             <button
               type="button"
               appButton="secondary"
+              #bulkRemovalButton
               class="participants__remove"
               [disabled]="!canRemoveSelection()"
-              [title]="canRemoveSelection() ? '' : 'Для удаления оставьте выбор на одной странице'"
               (click)="openRemoval()"
             >
               Удалить из программы
@@ -282,7 +284,7 @@
               type="button"
               appButton="icon"
               aria-label="Снять весь выбор"
-              [disabled]="!!removalRequest()"
+              [disabled]="removalBusy()"
               (click)="clearSelection()"
             >
               <i appIcon icon="cross" appSquare="12" aria-hidden="true"></i>
@@ -321,6 +323,7 @@
 <app-modal
   [open]="filterOpen()"
   (openChange)="!$event && filterOpen.set(false)"
+  size="small"
   labelledBy="participant-filters-title"
 >
   <form
@@ -396,7 +399,7 @@
 >
   <section class="participants-dialog participants-answers program-launch-controls">
     <app-dialog-header
-      title="Ответы анкеты"
+      title="Анкета участника"
       titleId="participant-answers-title"
       (closed)="closeAnswers()"
     />
@@ -406,18 +409,15 @@
         <button type="button" appButton="secondary" (click)="retryAnswers()">Повторить</button>
       </app-state>
     } @else if (detail.status === "success") {
-      @if (detail.data.answers.length) {
-        <dl>
-          @for (answer of detail.data.answers; track $index) {
-            <div>
-              <dt>{{ answer.label?.trim() || answer.key?.trim() || "Ответ анкеты" }}</dt>
-              <dd>{{ answer.text }}</dd>
-            </div>
-          }
-        </dl>
-      } @else {
-        <app-state [compact]="true" title="Сохранённых ответов нет." />
-      }
+      <p>{{ detail.data.fullName }}</p>
+      <dl>
+        @for (answer of detail.data.answers; track $index) {
+          <div>
+            <dt>{{ answer.label?.trim() || answer.key?.trim() || "Ответ анкеты" }}</dt>
+            <dd>{{ answer.text }}</dd>
+          </div>
+        }
+      </dl>
     } @else {
       <app-state kind="loading" [compact]="true" title="Загружаем ответы анкеты…" />
     }
@@ -428,13 +428,13 @@
   @if (managerProgram()?.solutionStorageMode === "solution") {
     <app-solution-registration-removal
       [request]="{ programId: request.programId, ids: request.registrationIds }"
-      (closed)="removalRequest.set(null)"
+      (closed)="closeRemoval()"
       (completed)="registrationsRemoved(request, $event)"
     />
   } @else {
     <app-participant-removal-dialog
       [request]="request"
-      (closed)="removalRequest.set(null)"
+      (closed)="closeRemoval()"
       (removed)="registrationsRemoved(request, $event)"
     />
   }

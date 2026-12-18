@@ -99,6 +99,13 @@ export class ManagementRegistrationComponent {
     | "connection"
     | null
   >(null);
+  readonly connectionStatus = computed(() => {
+    const data = this.snapshot();
+    return data?.connection?.status ?? data?.externalStatus;
+  });
+  readonly canRequestConnection = computed(
+    () => this.snapshot()?.connection === null && this.connectionStatus() === "not_connected",
+  );
   readonly activeLink = computed(() => {
     const snapshot = this.snapshot();
     if (!snapshot || snapshot.programDraft) return null;
@@ -230,21 +237,12 @@ export class ManagementRegistrationComponent {
     queueMicrotask(() => this.trigger?.focus());
   }
   openConnection(event: Event) {
-    if (this.controlsLocked() || this.snapshot()?.connection === undefined) return;
-    const connection = this.snapshot()?.connection;
-    this.connectionForm.reset({
-      url: connection?.websiteUrl ?? "",
-      comment: connection?.comment ?? "",
-      contact: connection?.contact ?? "",
-    });
+    if (this.controlsLocked() || !this.canRequestConnection()) return;
+    this.connectionForm.reset();
     this.open("connection", event);
   }
   requestConnection() {
-    if (
-      this.dialog() !== "connection" ||
-      this.controlsLocked() ||
-      (this.snapshot()?.connection && this.connectionForm.pristine)
-    )
+    if (this.dialog() !== "connection" || this.controlsLocked() || !this.canRequestConnection())
       return;
     this.dialogError.set(null);
     this.connectionForm.markAllAsTouched();

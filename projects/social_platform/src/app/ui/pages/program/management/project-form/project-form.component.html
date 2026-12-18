@@ -56,32 +56,36 @@
           </label>
         </div>
       </section>
-      @if (snapshot()?.sections) {
-        <section class="project-form__card" aria-labelledby="sections-heading">
-          <h3 id="sections-heading" class="project-form__panel-title">Разделы проекта</h3>
+      <section class="project-form__card" aria-labelledby="sections-heading">
+        <h3 id="sections-heading" class="project-form__panel-title">Разделы проекта</h3>
+        <div class="project-form__row project-form__row--visibility">
+          <span>Основные данные</span>
+          <span class="project-form__muted">Всегда есть</span>
+        </div>
+        @for (section of sectionRows; track section.key) {
           <div class="project-form__row project-form__row--visibility">
-            <span>Основные данные</span>
-            <span class="project-form__muted">Всегда есть</span>
+            <span>{{ section.label }}</span>
+            <label class="project-form__boolean">
+              <input
+                type="checkbox"
+                appChoice
+                [checked]="sections()[section.key]"
+                [attr.aria-label]="'Показывать раздел «' + section.label + '»'"
+                [disabled]="saving() || !snapshot()?.sections"
+                (change)="toggleSection(section.key)"
+              />
+              <span>Показывать</span>
+            </label>
           </div>
-          @for (section of sectionRows; track section.key) {
-            <div class="project-form__row project-form__row--visibility">
-              <span>{{ section.label }}</span>
-              <label class="project-form__boolean">
-                <input
-                  type="checkbox"
-                  appChoice
-                  [checked]="sections()[section.key]"
-                  [attr.aria-label]="'Показывать раздел «' + section.label + '»'"
-                  [disabled]="saving()"
-                  (change)="toggleSection(section.key)"
-                />
-                <span>Показывать</span>
-              </label>
-            </div>
-          }
-          <p class="project-form__muted">Скрытые данные сохраняются.</p>
-        </section>
-      }
+        }
+        <p class="project-form__muted">
+          {{
+            snapshot()?.sections
+              ? "Скрытые данные сохраняются."
+              : "Доступность разделов определяется настройками программы."
+          }}
+        </p>
+      </section>
       <section
         class="project-form__card"
         aria-labelledby="fields-heading"
@@ -392,11 +396,10 @@
   labelledBy="project-form-preview-title"
   describedBy="project-form-preview-description"
 >
-  <div class="project-form__dialog project-form__dialog--preview">
+  <div #previewDialog class="project-form__dialog project-form__dialog--preview">
     <app-dialog-header
       title="Предпросмотр формы команды"
       titleId="project-form-preview-title"
-      closeLabel="Закрыть предпросмотр"
       (closed)="previewOpen.set(false)"
     />
     <p id="project-form-preview-description" class="project-form__muted">
@@ -487,6 +490,28 @@
                     >
                       {{ control.value ? "Заменить файл" : "Выбрать файл" }}
                     </button>
+                  </div>
+                }
+                @case ("radio") {
+                  <div
+                    role="radiogroup"
+                    [id]="id"
+                    [attr.aria-label]="field.label"
+                    [attr.aria-invalid]="invalid ? 'true' : null"
+                    [attr.aria-describedby]="hint"
+                  >
+                    @for (option of field.options; track $index) {
+                      <label class="project-form__boolean">
+                        <input
+                          appChoice
+                          type="radio"
+                          [name]="id"
+                          [value]="option"
+                          [formControl]="control"
+                        />
+                        {{ option }}
+                      </label>
+                    }
                   </div>
                 }
                 @default {

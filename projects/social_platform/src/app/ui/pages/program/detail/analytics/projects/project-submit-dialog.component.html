@@ -6,7 +6,7 @@
   labelledBy="project-submit-title"
   (openChange)="!$event && close()"
 >
-  <section class="project-action project-submit-dialog">
+  <section [attr.aria-busy]="!!pending()" class="project-action project-submit-dialog">
     <app-dialog-header
       closeLabel="Закрыть действие"
       title="Сдать решение за участника"
@@ -26,7 +26,7 @@
       </p>
     }
     @if (pending() === "preview") {
-      <p role="status">Проверяем готовность проекта…</p>
+      <p role="status">Проверяем проекты…</p>
     } @else if (pending() === "apply") {
       <p role="status">Сдаём проект…</p>
     }
@@ -94,7 +94,8 @@
     }
 
     @if (error()) {
-      <p appAlert="error">{{ error() }}</p>
+      <p appAlert="error" role="alert">{{ error() }}</p>
+      <button type="button" appButton="secondary" (click)="check()">Проверить повторно</button>
     }
 
     <footer>
@@ -104,20 +105,16 @@
         [disabled]="pending() === 'apply'"
         (click)="close()"
       >
-        {{ preview()?.submitted ? "Закрыть" : "Отмена" }}
+        Отмена
       </button>
-      @if (preview() && !preview()?.submitted) {
-        <button
-          type="button"
-          appButton="primary"
-          [disabled]="!!pending() || !token()"
-          (click)="confirm()"
-        >
-          Сдать решения
-        </button>
-      } @else if (error()) {
-        <button type="button" appButton="primary" (click)="check()">Проверить ещё раз</button>
-      }
+      <button
+        type="button"
+        appButton="primary"
+        [disabled]="!!pending() || !token()"
+        (click)="confirm()"
+      >
+        {{ pending() === "apply" ? "Выполняем…" : "Сдать решения" }}
+      </button>
     </footer>
   </section>
 </app-modal>

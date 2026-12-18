@@ -6,7 +6,7 @@
   labelledBy="project-detach-title"
   (openChange)="!$event && close()"
 >
-  <section class="project-action project-detach-dialog">
+  <section [attr.aria-busy]="!!pending()" class="project-action project-detach-dialog">
     <app-dialog-header
       closeLabel="Закрыть действие"
       title="Открепить проект от программы"
@@ -19,17 +19,20 @@
       {{ preview()?.projectName?.trim() || request().projectName }}
     </p>
 
+    <p appAlert="warning">
+      Заявка исчезнет из этой программы и ее рейтинга. Назначения экспертов этой программы будут
+      сняты. Сам проект, его команда и аккаунты участников сохранятся.
+    </p>
     @if (pending() === "preview") {
-      <p role="status">Проверяем последствия открепления…</p>
+      <p role="status">Проверяем проекты…</p>
     } @else if (pending() === "apply") {
       <p role="status">Открепляем проект…</p>
     }
 
     @if (preview(); as checked) {
-      <p appAlert="warning">
-        Проект исчезнет из списка проектов этой программы. Сам проект, команда и аккаунты участников
-        сохранятся.
-      </p>
+      @if (checked.scoreCount) {
+        <p appAlert="warning">У проекта есть сохраненные оценки. Результаты рейтинга изменятся.</p>
+      }
       <ul class="project-detach-dialog__consequences">
         <li>
           {{
@@ -68,6 +71,7 @@
 
     @if (error()) {
       <p appAlert="error" role="alert">{{ error() }}</p>
+      <button type="button" appButton="secondary" (click)="check()">Проверить повторно</button>
     }
 
     <footer>
@@ -79,18 +83,14 @@
       >
         Отмена
       </button>
-      @if (error()) {
-        <button type="button" appButton="primary" (click)="check()">Проверить ещё раз</button>
-      } @else {
-        <button
-          type="button"
-          appButton="danger"
-          [disabled]="!!pending() || !preview()?.previewToken"
-          (click)="confirm()"
-        >
-          Открепить проект
-        </button>
-      }
+      <button
+        type="button"
+        appButton="danger"
+        [disabled]="!!pending() || !preview()?.previewToken"
+        (click)="confirm()"
+      >
+        {{ pending() === "apply" ? "Выполняем…" : "Открепить проект" }}
+      </button>
     </footer>
   </section>
 </app-modal>

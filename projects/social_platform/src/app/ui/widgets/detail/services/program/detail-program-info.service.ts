@@ -46,6 +46,7 @@ export class DetailProgramInfoService {
   readonly isMembersPage = signal<boolean>(false);
   readonly isProjectsRatingPage = signal<boolean>(false);
   readonly isAnalyticsPage = signal<boolean>(false);
+  readonly isPublishedSolutionsPage = signal(false);
   readonly additionalFields = signal<PartnerProgramFields[]>([]);
   readonly isAssignProjectToProgramModalOpen = signal(false);
   readonly isProgramEndedModalOpen = signal(false);
@@ -59,24 +60,38 @@ export class DetailProgramInfoService {
     () => this.programDetailMainUIInfoService.program()?.currentProjectApplication ?? null,
   );
   readonly applicationPending = signal(false);
+  readonly applicationClosed = computed(() => {
+    const program = this.programDetailMainUIInfoService.program();
+    const deadline = program?.datetimeProjectSubmissionEnds || program?.datetimeRegistrationEnds;
+    return (
+      program?.solutionActionAvailable === false ||
+      (!!deadline && Date.parse(deadline) < Date.now())
+    );
+  });
   readonly applicationLabel = computed(() =>
     this.programDetailMainUIInfoService.program()?.solutionStorageMode === "solution"
       ? "Моё решение"
       : this.application()?.submitted
         ? "вы подали проект"
         : this.application()
-          ? "перейти в заявку"
-          : "создать заявку",
+          ? "Продолжить черновик"
+          : "Подать проект",
   );
 
   addNewProject(programId: number): void {
     const program = this.programDetailMainUIInfoService.program();
-    if (program?.solutionStorageMode === "solution") {
-      if (program.id === programId && !program.preview && program.isUserMember)
-        this.openSolution(programId);
+    if (!program || program.id !== programId || program.preview || !program.isUserMember) return;
+    if (program.solutionStorageMode === "solution") {
+      this.openSolution(programId);
       return;
     }
-    if (this.applicationPending() || this.application()?.submitted) return;
+    if (
+      this.applicationPending() ||
+      this.application()?.submitted ||
+      program.hasSubmittedTeamProject ||
+      this.applicationClosed()
+    )
+      return;
     if (this.application()) {
       this.openApplication();
       return;
@@ -105,6 +120,7 @@ export class DetailProgramInfoService {
       )
       .subscribe({
         next: result => {
+          if (this.programDetailMainUIInfoService.program()?.id !== programId) return;
           if (!result.ok) {
             const error = result.error.cause as
               | { status?: number; error?: { detail?: string } }
@@ -179,13 +195,24 @@ export class DetailProgramInfoService {
    * Использует ссылку из настроек программы и резервную ссылку MIR.
    */
   getRegistrationLink(program: Program): string | null {
-    if (program.registrationLink) return program.registrationLink;
+    const link = program.registrationLink?.trim();
+    if (link) return link;
     const normalizedName = program.name.replace(/\s+/g, " ").trim();
     if (normalizedName.includes(DetailProgramInfoService.MIR_PROGRAM_NAME)) {
       return DetailProgramInfoService.MIR_REGISTRATION_LINK;
     }
 
-    return program.registrationLink;
+    return null;
+  }
+
+  getOpenRegistrationLink(program: Program): string | null {
+    return this.registrationClosedReason(program) ? null : this.getRegistrationLink(program);
+  }
+
+  private registrationClosedReason(program: Program): "registration" | "submission" | null {
+    if (Date.now() > Date.parse(program.datetimeRegistrationEnds)) return "registration";
+    if (Date.now() > Date.parse(program.datetimeProjectSubmissionEnds)) return "submission";
+    return null;
   }
 
   /**
@@ -193,23 +220,12 @@ export class DetailProgramInfoService {
    * Если браузер блокирует новое окно, ссылка сохраняет штатный переход через target="_blank".
    */
   checkPrograRegistrationEnded(event: Event, program: Program): void {
-    if (
-      program?.datetimeRegistrationEnds &&
-      Date.now() > Date.parse(program.datetimeRegistrationEnds)
-    ) {
+    const closedReason = this.registrationClosedReason(program);
+    if (closedReason) {
       event.preventDefault();
       event.stopPropagation();
-      this.isProgramEndedModalOpen.set(true);
-      return;
-    }
-
-    if (
-      program?.datetimeProjectSubmissionEnds &&
-      Date.now() > Date.parse(program?.datetimeProjectSubmissionEnds)
-    ) {
-      event.preventDefault();
-      event.stopPropagation();
-      this.isProgramSubmissionProjectsEndedModalOpen.set(true);
+      if (closedReason === "registration") this.isProgramEndedModalOpen.set(true);
+      else this.isProgramSubmissionProjectsEndedModalOpen.set(true);
       return;
     }
 
@@ -225,7 +241,7 @@ export class DetailProgramInfoService {
   }
 
   applyUpdateStage(
-    stage: "projects" | "projects-rating" | "members" | "analytics",
+    stage: "projects" | "projects-rating" | "members" | "analytics" | "published-solutions",
     isStage: boolean,
   ): void {
     switch (stage) {
@@ -239,6 +255,10 @@ export class DetailProgramInfoService {
 
       case "projects-rating":
         this.isProjectsRatingPage.set(isStage);
+        break;
+
+      case "published-solutions":
+        this.isPublishedSolutionsPage.set(isStage);
         break;
 
       case "analytics":

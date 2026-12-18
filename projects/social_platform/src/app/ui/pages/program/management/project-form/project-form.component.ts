@@ -144,6 +144,7 @@ export class ManagementProjectFormComponent {
     ];
     return types.filter(type => snapshot.supportedTypes.includes(type));
   });
+  private readonly previewDialog = viewChild<ElementRef<HTMLElement>>("previewDialog");
   readonly previewOpen = signal(false);
   readonly previewFields = signal<PartnerProgramFields[]>([]);
   readonly previewForm = new FormRecord<FormControl>({});
@@ -400,7 +401,7 @@ export class ManagementProjectFormComponent {
     this.editorDirty.set(false);
   }
   canDelete(field: ManagementFormField): boolean {
-    return field.canDelete ?? (!field.answersCount && !field.standard);
+    return !field.answersCount && !field.standard && field.canDelete !== false;
   }
   private requiredInForm(field: ManagementFormField): boolean {
     return (
@@ -525,6 +526,17 @@ export class ManagementProjectFormComponent {
   previewSubmit(): void {
     this.previewForm.markAllAsTouched();
     this.previewInvalid.set(this.previewForm.invalid);
+    if (this.previewForm.invalid) {
+      afterNextRender(
+        () =>
+          this.previewDialog()
+            ?.nativeElement.querySelector<HTMLElement>(
+              ':is(input, textarea, select, button)[aria-invalid="true"], [role="radiogroup"][aria-invalid="true"] input',
+            )
+            ?.focus(),
+        { injector: this.injector },
+      );
+    }
     this.previewMessage.set(
       this.previewForm.invalid
         ? "Заполните отмеченные поля перед сдачей. Черновик и введенные значения сохранены в предпросмотре."

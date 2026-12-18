@@ -163,7 +163,7 @@ export class ManagementOrganizersComponent {
           i =>
             !this.busy() &&
             !!this.snapshot() &&
-            ((this.hasQueued() && this.allowDeliveryRefresh()) || i % 6 === 5),
+            (this.hasQueued() ? this.allowDeliveryRefresh() : i % 6 === 5),
         ),
         exhaustMap(() => {
           const id = this.programId();

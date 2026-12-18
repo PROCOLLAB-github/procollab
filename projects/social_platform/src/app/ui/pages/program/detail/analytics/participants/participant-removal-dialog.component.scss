@@ -1,13 +1,15 @@
 /** @format */
 
 @use "styles/ui-foundation";
+@use "styles/program-management-controls";
 
 .participant-removal {
   display: grid;
-  gap: var(--ui-space-md);
-  width: 480px;
+  gap: 20px;
+  width: min(520px, calc(100vw - 72px));
   max-width: 100%;
-  color: var(--ui-text);
+  font-size: 14px;
+  color: var(--black);
   overflow-wrap: anywhere;
 
   h3,
@@ -16,8 +18,22 @@
     margin: 0;
   }
 
+  p {
+    line-height: 1.5;
+  }
+
   ul {
-    padding-inline-start: var(--ui-space-lg);
+    max-height: 25dvh;
+    padding-inline-start: 20px;
+    overflow: auto;
+  }
+
+  summary {
+    cursor: pointer;
+  }
+
+  .ui-alert.ui-alert {
+    @include program-management-controls.status-notice;
   }
 
   li + li {
@@ -33,20 +49,12 @@
   footer {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--ui-space-sm);
-    justify-content: flex-end;
+    gap: 12px;
+    align-items: center;
   }
 
-  .ui-button {
+  .ui-button.ui-button {
     @include ui-foundation.button;
-
-    padding-inline: 14px;
-  }
-
-  @media screen and (max-width: 480px) {
-    footer {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-    }
+    @include program-management-controls.compact-action($mobile-padding: 12px);
   }
 }

@@ -9,7 +9,9 @@ import {
   signal,
   viewChild,
 } from "@angular/core";
+import { NgTemplateOutlet } from "@angular/common";
 import { HttpErrorResponse } from "@angular/common/http";
+import { userErrorMessage } from "@core/lib/models/error/user-error-message";
 import { FormBuilder, ReactiveFormsModule, Validators } from "@angular/forms";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
@@ -21,8 +23,6 @@ import {
   EMPTY,
   finalize,
   firstValueFrom,
-  map,
-  Observable,
   switchMap,
 } from "rxjs";
 import { A11yModule } from "@angular/cdk/a11y";
@@ -51,6 +51,7 @@ import {
   ProgramLaunchBasicSettings,
   ProgramLaunchDates,
   ProgramLaunchSettings,
+  ProgramLaunchSettingsWrite,
 } from "@domain/program/program-launch-settings.model";
 import { evaluationError } from "@utils/evaluation-workspace";
 import { ProgramManagementHeaderComponent } from "./management-header.component";
@@ -142,6 +143,7 @@ function toMoscowInput(value: string | null): string {
 @Component({
   selector: "app-program-launch-settings",
   imports: [
+    NgTemplateOutlet,
     RouterLink,
     ReactiveFormsModule,
     AlertDirective,
@@ -189,7 +191,7 @@ export class ProgramLaunchSettingsComponent {
   readonly imageFormats = `JPG, PNG, WebP или GIF · до ${IMAGE_MAX_SIZE_MB} МБ`;
   readonly confirmText = signal<string | null>(null);
   readonly confirmSaveAndMove = signal(false);
-  readonly publicationConfirm = signal(false);
+  readonly publicationConfirm = signal<ProgramLaunchSettings | null>(null);
   protected readonly solutionFormStatus = signal({ dirty: false, busy: false });
   private confirmResolve: ((choice: "stay" | "discard" | "save") => void) | null = null;
   private confirmTrigger: HTMLElement | null = null;
@@ -211,7 +213,12 @@ export class ProgramLaunchSettingsComponent {
   readonly loadError = signal<string | null>(null);
   readonly saveError = signal<string | null>(null);
   readonly saved = signal(false);
-  readonly confirmReopen = signal(false);
+  readonly confirmReopen = signal<{
+    programId: number;
+    body: ProgramLaunchSettingsWrite;
+    submissionOnly: boolean;
+    description: string;
+  } | null>(null);
   readonly basic = this.fb.group({
     name: ["", [Validators.required, Validators.pattern(/\S/), Validators.maxLength(255)]],
     city: [""],
@@ -258,7 +265,8 @@ export class ProgramLaunchSettingsComponent {
             this.program.set(null);
             this.saved.set(false);
             this.saveError.set(null);
-            this.confirmReopen.set(false);
+            this.confirmReopen.set(null);
+            this.publicationConfirm.set(null);
             this.loadError.set(null);
             this.loading.set(true);
             return this.api.settings(id).pipe(
@@ -338,7 +346,8 @@ export class ProgramLaunchSettingsComponent {
     message = "При выходе изменения будут потеряны.",
     saveAndMove = false,
   ): Promise<"stay" | "discard" | "save"> {
-    if (this.confirmResolve) return Promise.resolve("stay");
+    if (this.confirmResolve || this.confirmReopen() || this.publicationConfirm())
+      return Promise.resolve("stay");
     this.confirmTrigger =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     this.confirmText.set(message);
@@ -387,7 +396,7 @@ export class ProgramLaunchSettingsComponent {
     this.resetSettings(program);
     this.saveError.set(null);
     this.saved.set(false);
-    this.confirmReopen.set(false);
+    this.confirmReopen.set(null);
   }
 
   dateError(key: (typeof DATE_FIELDS)[number]["key"]): string | null {
@@ -401,9 +410,17 @@ export class ProgramLaunchSettingsComponent {
     return null;
   }
 
-  save(reopen = false): void {
+  save(): void {
     const program = this.program();
-    if (!program || this.saving() || this.uploading() || this.registrationEditor()?.busy()) return;
+    if (
+      !program ||
+      this.saving() ||
+      this.uploading() ||
+      this.registrationEditor()?.busy() ||
+      this.confirmReopen() ||
+      this.publicationConfirm()
+    )
+      return;
 
     const tab = this.tab();
     if (tab === "materials" || tab === "organizers" || tab === "project-form") return;
@@ -426,7 +443,7 @@ export class ProgramLaunchSettingsComponent {
 
     this.saved.set(false);
     this.saveError.set(null);
-    this.confirmReopen.set(false);
+    this.confirmReopen.set(null);
     const fields = Object.fromEntries(
       Object.entries(form.controls)
         .filter(([, control]) => control.dirty)
@@ -442,15 +459,80 @@ export class ProgramLaunchSettingsComponent {
           return [field, value ? new Date(`${value}:00+03:00`).toISOString() : null];
         }),
     );
-    this.saveRequest(
-      this.api
-        .updateSettings(program.id, tab === "dates" ? "dates" : "basic", {
-          ...fields,
-          expectedUpdatedAt: program.updatedAt,
-          ...(reopen ? { confirmReopen: true } : {}),
-        })
-        .pipe(map(value => () => this.resetSettings(value))),
-    );
+    this.saveSettings(program, tab === "dates" ? "dates" : "basic", {
+      ...fields,
+      expectedUpdatedAt: program.updatedAt,
+    });
+  }
+
+  closeReopen(): void {
+    this.confirmReopen.set(null);
+  }
+
+  reopenStages(): void {
+    const confirmation = this.confirmReopen();
+    const program = this.program();
+    this.closeReopen();
+    if (
+      !confirmation ||
+      !program ||
+      this.tab() !== "dates" ||
+      this.isBusy() ||
+      program.id !== confirmation.programId ||
+      program.updatedAt !== confirmation.body.expectedUpdatedAt
+    )
+      return;
+    this.saveSettings(program, "dates", { ...confirmation.body, confirmReopen: true });
+  }
+
+  private saveSettings(
+    program: ProgramLaunchSettings,
+    section: "basic" | "dates",
+    body: ProgramLaunchSettingsWrite,
+  ): void {
+    this.saving.set(true);
+    this.api
+      .updateSettings(program.id, section, body)
+      .pipe(
+        finalize(() => this.saving.set(false)),
+        takeUntilDestroyed(this.destroy),
+      )
+      .subscribe({
+        next: value => {
+          if (this.program()?.id !== program.id) return;
+          this.resetSettings(value);
+          this.saved.set(true);
+        },
+        error: error => {
+          if (this.program()?.id !== program.id) return;
+          if (
+            section === "dates" &&
+            !body.confirmReopen &&
+            error instanceof HttpErrorResponse &&
+            error.error?.code === "reopen_confirmation_required"
+          ) {
+            const changed = Object.keys(body).filter(key => key !== "expectedUpdatedAt");
+            const submissionOnly =
+              !program.draft &&
+              !!program.isCompetitive &&
+              changed.length === 1 &&
+              changed[0] === "datetimeProjectSubmissionEnds";
+            this.confirmReopen.set({
+              programId: program.id,
+              body,
+              submissionOnly,
+              description: submissionOnly
+                ? "Сохранение снова откроет прием решений."
+                : userErrorMessage(
+                    error.error.detail,
+                    "Изменение сроков снова откроет прием или оценивание.",
+                  ),
+            });
+          } else {
+            this.saveError.set(evaluationError(error));
+          }
+        },
+      });
   }
 
   async materialsRequested(event?: MouseEvent): Promise<void> {
@@ -627,9 +709,26 @@ export class ProgramLaunchSettingsComponent {
     }
   }
 
-  async returnToDraft(): Promise<void> {
+  askReturnToDraft(): void {
     const program = this.program();
     if (!program || program.draft || this.dirty() || this.isBusy()) return;
+    this.publicationConfirm.set(program);
+  }
+
+  returnToDraft(): void {
+    const program = this.program();
+    const confirmation = this.publicationConfirm();
+    if (!confirmation || this.isBusy()) return;
+    if (
+      !program ||
+      program.draft ||
+      this.dirty() ||
+      program.id !== confirmation.id ||
+      program.updatedAt !== confirmation.updatedAt
+    ) {
+      this.publicationConfirm.set(null);
+      return;
+    }
     this.saving.set(true);
     this.saveError.set(null);
     this.api
@@ -639,41 +738,17 @@ export class ProgramLaunchSettingsComponent {
         finalize(() => this.saving.set(false)),
       )
       .subscribe({
-        next: () => {
+        next: value => {
+          if (this.program()?.id !== program.id) return;
+          this.resetSettings(value);
           this.saving.set(false);
-          this.publicationConfirm.set(false);
-          void this.router.navigateByUrl(this.paths.program.launch(program.id));
-        },
-        error: error => {
-          this.publicationConfirm.set(false);
-          this.saveError.set(evaluationError(error));
-        },
-      });
-  }
-
-  private saveRequest(response: Observable<() => void>, onSuccess?: () => void): void {
-    this.saving.set(true);
-    response
-      .pipe(
-        finalize(() => this.saving.set(false)),
-        takeUntilDestroyed(this.destroy),
-      )
-      .subscribe({
-        next: apply => {
-          apply();
+          this.publicationConfirm.set(null);
           this.saved.set(true);
-          this.saving.set(false);
-          onSuccess?.();
         },
         error: error => {
-          if (
-            error instanceof HttpErrorResponse &&
-            error.error?.code === "reopen_confirmation_required"
-          ) {
-            this.confirmReopen.set(true);
-          } else {
-            this.saveError.set(evaluationError(error));
-          }
+          if (this.program()?.id !== program.id) return;
+          this.publicationConfirm.set(null);
+          this.saveError.set(evaluationError(error));
         },
       });
   }

@@ -37,7 +37,7 @@
             <div class="launch__check-action">
               <a
                 appButton="secondary"
-                [routerLink]="paths.program.management(state.program.id)"
+                [routerLink]="paths.program.management(state.program.id, 'settings')"
                 [queryParams]="{
                   tab: check.code === 'cases' ? 'project-form' : check.section,
                   return: 'launch',
@@ -124,7 +124,9 @@
           <p>{{ warning }}</p>
         }
         <div class="launch__actions">
-          <a appButton="secondary" [routerLink]="paths.program.management(state.program.id)"
+          <a
+            appButton="secondary"
+            [routerLink]="paths.program.management(state.program.id, 'settings')"
             >Настройки программы</a
           ><a appButton="primary" [routerLink]="paths.program.detail(state.program.id)"
             >Открыть программу</a

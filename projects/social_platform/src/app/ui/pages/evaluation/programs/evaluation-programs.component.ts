@@ -31,6 +31,8 @@ import {
 import { ModalComponent } from "@ui/primitives/modal/modal.component";
 import { EvaluationUseCase } from "@api/program/use-cases/evaluation.use-case";
 import { EvaluationProgram, EvaluationPrograms } from "@domain/program/evaluation-workspace.model";
+import { ProgramUpdated } from "@domain/program/program-updated.event";
+import { EventBus } from "@domain/shared/event-bus";
 import { SnackbarService } from "@domain/shared/snackbar.service";
 import { GetCabinetApplicationsUseCase } from "@api/solution/use-cases/solution-evaluation.use-cases";
 import {
@@ -83,6 +85,7 @@ const positive = (value: string | null) => {
 export class EvaluationProgramsComponent {
   readonly navigation = inject(EvaluationNavigationService);
   private readonly api = inject(EvaluationUseCase);
+  private readonly events = inject(EventBus);
   private readonly applications = inject(GetCabinetApplicationsUseCase);
   private readonly getFilters = inject(GetProgramFiltersUseCase);
   private readonly exports = inject(ExportFileService);
@@ -400,13 +403,13 @@ export class EvaluationProgramsComponent {
     this.navigate({ invitation: null });
   }
   accept(): void {
-    const id = this.selected()?.invitationId;
+    const program = this.selected();
     const accountId = this.accountId();
-    if (!id || !accountId || this.busy()) return;
+    if (!program?.invitationId || !accountId || this.busy()) return;
     this.busy.set(true);
     this.error.set(null);
     this.api
-      .acceptOwn(id)
+      .acceptOwn(program.invitationId)
       .pipe(
         finalize(() => {
           if (accountId === this.accountId()) this.busy.set(false);
@@ -414,8 +417,17 @@ export class EvaluationProgramsComponent {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
-        next: () => {
+        next: result => {
           if (accountId !== this.accountId()) return;
+          if (result.accepted !== true || result.programId !== program.id) {
+            this.error.set("Не удалось принять приглашение. Повторите попытку.");
+            return;
+          }
+          this.events.emit<ProgramUpdated>({
+            type: "ProgramUpdated",
+            payload: { programId: program.id },
+            occurredAt: new Date(),
+          });
           this.selected.set(null);
           this.snackbar.success("Приглашение принято");
           this.navigate({ invitation: null });

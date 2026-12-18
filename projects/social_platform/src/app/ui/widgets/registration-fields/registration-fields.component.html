@@ -11,15 +11,17 @@
         [formControl]="field.type === 'multiselect' ? picker(field) : control(field)"
       />
       @if (field.type === "multiselect") {
-        <button
-          appButton="secondary"
-          class="answer__add-university"
-          type="button"
-          [disabled]="control(field).disabled || !canAddUniversity(field)"
-          (click)="addUniversity(field)"
-        >
-          Добавить вуз
-        </button>
+        @if (customUniversity(field)) {
+          <button
+            appButton="secondary"
+            class="answer__add-university"
+            type="button"
+            [disabled]="control(field).disabled || !canAddUniversity(field)"
+            (click)="addUniversity(field)"
+          >
+            Добавить вуз
+          </button>
+        }
         @for (value of $any(control(field).value); track value) {
           <label class="answer__choice"
             ><input

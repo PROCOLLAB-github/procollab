@@ -45,7 +45,9 @@ class NewsCardStub {
   delete = output<number>();
 }
 @Component({ selector: "app-program-role-widget", template: "Виджет" })
-class WidgetStub {}
+class WidgetStub {
+  readonly participantOnly = input(false);
+}
 
 describe("Program page: program-scoped news and role visibility", () => {
   const news = { ...FeedNews.default(), id: 1, text: "Существующая новость", files: [] };
@@ -159,12 +161,14 @@ describe("Program page: program-scoped news and role visibility", () => {
       expect(mine).not.toHaveBeenCalled();
     },
   );
-  it("не показывает материалы эксперту без роли участника", () => {
+  it("показывает эксперту материалы с публичной страницы", () => {
     const f = render({
       isUserExpert: true,
       materials: [{ title: "Материалы для команды", url: "https://procollab.ru/" }],
     });
-    expect(f.nativeElement.querySelector("app-program-links")).toBeNull();
+    expect(f.nativeElement.querySelector("app-program-links a")?.href).toBe(
+      "https://procollab.ru/",
+    );
   });
   it("loads and shows both existing and newly created news for manager without member role", () => {
     const f = render({ isUserManager: true });
@@ -194,8 +198,42 @@ describe("Program page: program-scoped news and role visibility", () => {
     expect(fetch).not.toHaveBeenCalled();
     expect(mine).not.toHaveBeenCalled();
   });
+  it("показывает участнику-эксперту оба виджета и только доступные курсы", () => {
+    const f = render({
+      isUserMember: true,
+      isUserExpert: true,
+      courses: [
+        { id: 8, title: "Доступный курс", isAvailable: true },
+        { id: 9, title: "Закрытый курс", isAvailable: false },
+      ],
+    });
+    const widgets = f.debugElement.queryAll(By.directive(WidgetStub));
+    expect(widgets.map(widget => widget.componentInstance.participantOnly())).toEqual([
+      false,
+      true,
+    ]);
+    expect(f.nativeElement.querySelector(".program__right a")?.getAttribute("href")).toBe(
+      "/office/courses/8",
+    );
+    expect(f.nativeElement.textContent).not.toContain("Закрытый курс");
+  });
+  it("связывает положение и опубликованные работы с программой", () => {
+    const f = render({
+      presentationAddress: "https://example.test/regulation.pdf",
+      publishedProjectsAvailable: true,
+    });
+    expect(
+      Array.from(
+        f.nativeElement.querySelectorAll(".program__resources a") as NodeListOf<HTMLAnchorElement>,
+        link => [link.textContent?.trim(), link.getAttribute("href")],
+      ),
+    ).toEqual([
+      ["Положение", "https://example.test/regulation.pdf"],
+      ["Проекты участников", "/office/program/12/projects"],
+    ]);
+  });
   it("preserves advertisement and no internal content for an unrelated user", () => {
-    const f = render({});
+    const f = render({ advertisementImageAddress: "https://example.test/announcement.png" });
     expect(f.nativeElement.querySelector(".program__advertisement")).toBeTruthy();
     expect(
       f.nativeElement.querySelector("app-program-role-widget,app-news-card,app-news-form"),

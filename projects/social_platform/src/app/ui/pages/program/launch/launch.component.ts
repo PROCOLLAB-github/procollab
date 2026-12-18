@@ -19,7 +19,6 @@ import {
   EMPTY,
   finalize,
   switchMap,
-  tap,
 } from "rxjs";
 import { AlertDirective, ButtonDirective, DialogHeaderComponent, FieldDirective } from "@uilib";
 import { ModalComponent } from "@ui/primitives/modal/modal.component";
@@ -55,7 +54,7 @@ export class ProgramLaunchComponent {
   private readonly destroy = inject(DestroyRef);
   private readonly refresh = new BehaviorSubject(0);
   private contextId = 0;
-  private recoveryDraft: boolean | null = null;
+  private recoveringPublication = false;
   private trigger: HTMLElement | null = null;
   private focusChecklist =
     this.router.getCurrentNavigation()?.extras.state?.["focusLaunchChecklist"] === true;
@@ -74,12 +73,17 @@ export class ProgramLaunchComponent {
       .pipe(
         switchMap(([params]) =>
           defer(() => {
-            this.contextId = Number(params.get("programId"));
+            const id = Number(params.get("programId"));
+            if (this.contextId !== id) {
+              this.contextId = id;
+              this.recoveringPublication = false;
+              this.publishError.set(null);
+            }
             this.state.set(null);
             this.loading.set(true);
             this.error.set(null);
             this.confirmOpen.set(false);
-            return this.api.readiness(this.contextId, this.recoveryDraft !== null).pipe(
+            return this.api.readiness(this.contextId, this.recoveringPublication).pipe(
               catchError(e => {
                 this.error.set(evaluationError(e));
                 return EMPTY;
@@ -98,10 +102,8 @@ export class ProgramLaunchComponent {
             injector: this.injector,
           });
         }
-        if (state.program.draft === this.recoveryDraft) {
-          this.publishError.set(null);
-          this.recoveryDraft = null;
-        }
+        this.recoveringPublication = false;
+        if (!state.program.draft) this.publishError.set(null);
       });
     if (this.route.snapshot.queryParamMap.has("previewError"))
       this.publishError.set(
@@ -113,7 +115,7 @@ export class ProgramLaunchComponent {
   }
   confirm(event: Event) {
     const state = this.state();
-    if (!state || (state.program.draft && !state.canPublish) || this.busy()) return;
+    if (!state?.program.draft || !state.canPublish || this.busy()) return;
     this.trigger = event.currentTarget as HTMLElement;
     this.publishError.set(null);
     this.confirmOpen.set(true);
@@ -125,17 +127,12 @@ export class ProgramLaunchComponent {
   }
   applyPublication() {
     const state = this.state();
-    if (!state || (state.program.draft && !state.canPublish) || this.busy()) return;
+    if (!state?.program.draft || !state.canPublish || this.busy()) return;
     const id = state.program.id;
     this.busy.set(true);
     this.publishError.set(null);
-    const action = state.program.draft
-      ? this.api.publish(id, state.revision)
-      : this.api.returnToDraft(id, state.program.updatedAt).pipe(
-          tap(() => this.snackbar.success("Программа возвращена в черновик.")),
-          switchMap(() => this.api.readiness(id)),
-        );
-    action
+    this.api
+      .publish(id, state.revision)
       .pipe(
         finalize(() => this.busy.set(false)),
         takeUntilDestroyed(this.destroy),
@@ -151,7 +148,7 @@ export class ProgramLaunchComponent {
           this.publishError.set(evaluationError(e));
           this.confirmOpen.set(false);
           // A fresh checklist can recover a successful update after a lost response.
-          this.recoveryDraft = !state.program.draft;
+          this.recoveringPublication = true;
           this.refresh.next(this.refresh.value + 1);
         },
       });

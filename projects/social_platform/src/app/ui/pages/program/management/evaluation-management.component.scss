@@ -24,71 +24,15 @@
   }
 
   > .evaluation-management__sections {
-    display: grid;
+    @include program-management-controls.section-navigation;
+
     grid-row: 2 / span 8;
     grid-column: 1;
-    gap: 6px;
-    align-items: start;
-    margin: 0;
-
-    a {
-      justify-content: flex-start;
-      background: transparent;
-      border: 0;
-    }
-    a[aria-current="page"] { color: var(--accent); }
   }
-}
 
-@media (max-width: 800px) {
-  .evaluation-management {
+  @media (max-width: 800px) {
     display: block;
-
-    > .evaluation-management__sections {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 4px 8px;
-      min-width: 0;
-      margin-bottom: 16px;
-
-      a {
-        flex: 0 0 auto;
-        justify-content: center;
-        min-width: 44px;
-        min-height: 44px;
-        padding-inline: 8px;
-        margin-block: 0;
-        border-bottom: 1px solid transparent;
-
-        &[aria-current="page"] {
-          color: var(--accent-text);
-          border-bottom-color: var(--accent);
-        }
-
-        &::after {
-          content: none;
-        }
-
-        &:focus-visible {
-          outline: 2px solid var(--accent);
-          outline-offset: -2px;
-        }
-      }
-    }
   }
-}
-
-.evaluation-management__sections a {
-  display: flex;
-  align-items: center;
-  min-height: 36px;
-  padding-inline: 8px;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 20px;
-  color: var(--black);
-  text-decoration: none;
-  border-radius: 6px;
 }
 
 .evaluation-management__discard-actions {

@@ -27,6 +27,7 @@ import {
   timer,
 } from "rxjs";
 import { saveAs } from "file-saver";
+import { ProgramProjectAssignmentSelection } from "@api/program/facades/detail/program-project-assignment-selection.service";
 import { EvaluationUseCase } from "@api/program/use-cases/evaluation.use-case";
 import {
   DistributionProject,
@@ -92,6 +93,7 @@ export class ManagementExpertsComponent {
   readonly allocationExpertChange = output<string>();
   readonly confirmDiscard = input.required<() => Promise<boolean>>();
   private readonly api = inject(EvaluationUseCase);
+  private readonly incomingAssignment = inject(ProgramProjectAssignmentSelection);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly allocationOpen = signal(false);
@@ -376,6 +378,13 @@ export class ManagementExpertsComponent {
       this.tab();
       untracked(() => this.clearRosterSelection());
     });
+    effect(() => {
+      const programId = this.programId();
+      const workspace = this.workspace();
+      if (this.tab() !== "distribution" || this.loading() || !workspace || this.busy()) return;
+
+      untracked(() => this.openIncomingAssignment(programId, workspace.projects ?? []));
+    });
     effect(cleanup => {
       const id = this.programId();
       if (this.tab() !== "experts" || !this.hasQueuedInvitations()) return;
@@ -403,6 +412,31 @@ export class ManagementExpertsComponent {
       cleanup(() => refresh.unsubscribe());
     });
     effect(() => this.busyChange.emit(this.busy()));
+  }
+
+  private openIncomingAssignment(programId: number, projects: DistributionProject[]): void {
+    const incoming = this.incomingAssignment.take(programId);
+    if (!incoming?.length) return;
+
+    const available = new Map(projects.map(project => [project.id, project]));
+    const linked = new Map(projects.map(project => [project.programLinkId, project]));
+    const selected = incoming.map(project =>
+      project.projectId === undefined ? linked.get(project.id) : available.get(project.projectId),
+    );
+    const targets = selected.filter((project): project is DistributionProject => !!project);
+    const cases = new Set(targets.map(project => project.caseName));
+
+    if (
+      targets.length !== incoming.length ||
+      new Set(targets.map(project => project.id)).size !== targets.length ||
+      cases.size !== 1
+    ) {
+      this.error.set("Выбранные проекты изменились. Выберите сданные проекты одного кейса заново.");
+      return;
+    }
+
+    this.selectedProjectIds.set(new Set(targets.map(project => project.id)));
+    this.openProjectSelection();
   }
 
   private canRefreshDelivery(): boolean {

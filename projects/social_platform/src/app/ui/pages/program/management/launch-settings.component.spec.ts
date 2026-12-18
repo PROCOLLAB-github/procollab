@@ -22,6 +22,7 @@ describe("Program release settings", () => {
   const program = {
     id: 8,
     draft: true,
+    isCompetitive: true,
     name: "Новая программа",
     updatedAt: "program-version",
     datetimeStarted: "2030-07-01T10:15:40Z",
@@ -44,6 +45,7 @@ describe("Program release settings", () => {
     const api = {
       settings: vi.fn(() => of({ ...program, draft })),
       updateSettings: vi.fn(() => of({ ...program, updatedAt: "next-version" })),
+      returnToDraft: vi.fn(() => of(program)),
     };
     const transport = {
       get: vi.fn((path: string) => of(path.endsWith("project-form/") ? projectForm : { seen: [] })),
@@ -59,6 +61,7 @@ describe("Program release settings", () => {
         of({
           draft: { mode: "external", fields: [] },
           revision: 2,
+          programDraft: draft,
           published: null,
           answeredFieldIds: [],
         }),
@@ -121,6 +124,60 @@ describe("Program release settings", () => {
       transport,
     };
   }
+
+  it.each(["basic", "dates"])("показывает действия только в активной форме %s", tab => {
+    const { fixture } = setup(tab);
+    const root: HTMLElement = fixture.nativeElement;
+    const actions = root.querySelectorAll<HTMLButtonElement>(".settings__form-actions button");
+    expect(Array.from(actions, button => button.textContent?.trim())).toEqual([
+      "Сохранить изменения",
+      "Отменить",
+    ]);
+    expect(actions[0].form?.id).toBe("program-" + tab);
+    expect(actions[0].disabled).toBe(true);
+    expect(actions[1].type).toBe("button");
+    expect(root.querySelector(".settings__tabs [aria-current=page]")?.textContent?.trim()).toBe(
+      tab === "basic" ? "Страница" : "Сроки",
+    );
+    expect(root.textContent).not.toContain("К подготовке программы");
+  });
+
+  it("подтверждает повторное открытие только срока сдачи с исходной версией настроек", () => {
+    const { component, fixture, api } = setup("dates", false);
+    const deadline = component.dates.controls.datetimeProjectSubmissionEnds;
+    deadline.setValue("2030-07-14T20:00");
+    deadline.markAsDirty();
+    api.updateSettings.mockReturnValueOnce(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 400,
+            error: { code: "reopen_confirmation_required" },
+          }),
+      ),
+    );
+
+    component.save();
+    fixture.detectChanges();
+    expect(component.confirmReopen()).toMatchObject({ submissionOnly: true });
+
+    component.reopenStages();
+    expect(api.updateSettings).toHaveBeenNthCalledWith(2, 8, "dates", {
+      datetimeProjectSubmissionEnds: "2030-07-14T17:00:00.000Z",
+      expectedUpdatedAt: "program-version",
+      confirmReopen: true,
+    });
+    expect(component.confirmReopen()).toBeNull();
+  });
+
+  it("не возвращает программу в черновик по подтверждению для устаревшей версии", () => {
+    const { component, api } = setup("basic", false);
+    component.askReturnToDraft();
+    expect(component.publicationConfirm()?.updatedAt).toBe("program-version");
+    component.updateVersion("changed-version");
+    component.returnToDraft();
+    expect(api.returnToDraft).not.toHaveBeenCalled();
+  });
 
   it("opens the materials tab through settings and hides the generic submit button", () => {
     const { fixture, materials } = setup("materials");
@@ -267,7 +324,11 @@ describe("Program release settings", () => {
     const host = fixture.nativeElement as HTMLElement;
     expect(host.textContent).toContain("Способ регистрации");
     expect(host.textContent).toContain("Сохранить ссылку");
-    expect(host.textContent).toContain("Опубликовать внешний способ");
+    expect(host.textContent).toContain("Сохранить анкету");
+    expect(host.textContent).not.toContain("Опубликована версия");
+    expect(host.querySelector("app-management-registration details")?.hasAttribute("open")).toBe(
+      false,
+    );
     expect(registration.settings).toHaveBeenCalledExactlyOnceWith(8);
     expect(api.updateSettings).not.toHaveBeenCalled();
 

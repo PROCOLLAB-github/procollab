@@ -1,5 +1,6 @@
 /** @format */
-import { ChangeDetectionStrategy, Component, input } from "@angular/core";
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, input } from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormControl, FormRecord, ReactiveFormsModule, Validators } from "@angular/forms";
 import { FieldDirective, ChoiceDirective, ButtonDirective } from "@uilib";
 import { RegistrationField, RegistrationValue } from "@domain/program/program-registration.model";
@@ -40,6 +41,7 @@ export class RegistrationFieldsComponent {
   readonly errors = input<Record<string, string>>({});
   readonly prefix = input("answer");
   readonly regions = [...russianRegions];
+  private readonly destroy = inject(DestroyRef);
   control(field: RegistrationField) {
     return this.group().controls[field.id];
   }
@@ -53,6 +55,7 @@ export class RegistrationFieldsComponent {
   toggle(field: RegistrationField, value: string, checked: boolean) {
     const control = this.control(field),
       values = control.value;
+    if (control.disabled || (checked && this.selected(field, value))) return;
     control.setValue(
       checked
         ? [...(Array.isArray(values) ? values : []), value]
@@ -90,24 +93,37 @@ export class RegistrationFieldsComponent {
     this.control(field).markAsDirty();
     this.control(field).markAsTouched();
   }
+  customUniversity(field: RegistrationField): boolean {
+    return !!this.picker(field).value?.startsWith("Другое:");
+  }
   canAddUniversity(field: RegistrationField): boolean {
     const value = this.picker(field).value?.trim();
     return !!value && value !== "Другое:" && !this.selected(field, value);
   }
   addUniversity(field: RegistrationField): void {
-    if (!this.canAddUniversity(field) || this.control(field).disabled) return;
     const picker = this.picker(field);
-    this.toggle(field, picker.value!.trim(), true);
-    picker.reset("");
+    const value = picker.value?.trim();
+    if (!value || value === "Другое:" || this.control(field).disabled) return;
+    this.toggle(field, value, true);
+    picker.reset("", { emitEvent: false });
   }
   readonly pickers = new Map<string, FormControl<string | null>>();
   picker(field: RegistrationField) {
-    let control = this.pickers.get(field.id);
-    if (!control) {
-      control = new FormControl<string>("");
-      if (this.control(field).disabled) control.disable();
-      this.pickers.set(field.id, control);
-    }
+    const existing = this.pickers.get(field.id);
+    if (existing) return existing;
+    const control = new FormControl<string>("");
+    if (this.control(field).disabled) control.disable();
+    this.pickers.set(field.id, control);
+    control.valueChanges.pipe(takeUntilDestroyed(this.destroy)).subscribe(value => {
+      if (value && !this.customUniversity(field)) {
+        this.addUniversity(field);
+      }
+    });
+    const answer = this.control(field);
+    answer.statusChanges.pipe(takeUntilDestroyed(this.destroy)).subscribe(() => {
+      if (answer.disabled && control.enabled) control.disable({ emitEvent: false });
+      if (answer.enabled && control.disabled) control.enable({ emitEvent: false });
+    });
     return control;
   }
 }

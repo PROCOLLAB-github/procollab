@@ -3,21 +3,19 @@
 @if (program()) {
   <main class="project">
     <section class="program__main">
-      <!-- advertisementImageAddress поле только для тех кто не участник программы поэтому нельзя сделать toggle и давать появляться или нет полю -->
       @if (!program()!.isUserMember && !program()!.isUserManager && !program()!.isUserExpert) {
-        <div class="program__advertisement">
-          @if (program()!.advertisementImageAddress) {
-            <img
-              [src]="program()!.advertisementImageAddress"
-              [alt]="program()!.name"
-              loading="lazy"
-              decoding="async"
-            />
+        @let advertisementUrl = program()!.advertisementImageAddress?.trim();
+        <div [class.program__advertisement]="!!advertisementUrl">
+          @if (advertisementUrl) {
+            <img [src]="advertisementUrl" [alt]="program()!.name" loading="lazy" decoding="async" />
           }
         </div>
-        @if (publicPage()) {
-          <ng-container [ngTemplateOutlet]="aboutProgram" />
+        @if (publicPage() && program()!.description) {
+          <ng-container *ngTemplateOutlet="aboutProgram" />
+        } @else {
+          <ng-container *ngTemplateOutlet="programResources" />
         }
+        <ng-container *ngTemplateOutlet="programMaterials" />
       } @else {
         <div class="program__details">
           <div
@@ -29,16 +27,27 @@
                 (!program()!.preview || program()!.previewWidget) &&
                 (program()!.isUserMember || program()!.isUserManager || program()!.isUserExpert)
               ) {
-                <app-program-role-widget></app-program-role-widget>
+                <app-program-role-widget />
+              }
+              @if (
+                !program()!.preview &&
+                program()!.isUserMember &&
+                program()!.isUserExpert &&
+                !canOpenManagement()
+              ) {
+                <app-program-role-widget [participantOnly]="true" />
               }
             </aside>
           </div>
 
           <div class="program__content">
+            @if (applicationBlockedMessage(); as message) {
+              <p class="program__launch-notice" appAlert="info" role="status">{{ message }}</p>
+            }
             @if (program()!.isUserMember && !program()!.preview) {
               <app-my-certificate [programId]="program()!.id" />
             }
-            <ng-container [ngTemplateOutlet]="aboutProgram" />
+            <ng-container *ngTemplateOutlet="aboutProgram" />
             <div class="news">
               @if (program()!.isUserManager) {
                 <app-news-form
@@ -65,6 +74,18 @@
           </div>
 
           <div class="program__right">
+            @if (availableCourses().length) {
+              <aside class="program__section">
+                <h3 class="text-body-12">Курсы программы</h3>
+                @for (course of availableCourses(); track course.id) {
+                  <a
+                    class="program__resource-link"
+                    [routerLink]="AppRoutes.courses.detail(course.id)"
+                    >{{ course.title }}</a
+                  >
+                }
+              </aside>
+            }
             @if (program()!.isUserMember && program()!.links?.length && program()!.links) {
               <aside class="links program__section">
                 <app-program-links
@@ -74,15 +95,7 @@
                 ></app-program-links>
               </aside>
             }
-            @if (program()!.isUserMember && program()!.materials?.length) {
-              <aside class="program__aside program__section">
-                <app-program-links
-                  title="материалы"
-                  icon="book"
-                  [links]="materialLinks()"
-                ></app-program-links>
-              </aside>
-            }
+            <ng-container *ngTemplateOutlet="programMaterials" />
           </div>
         </div>
       }
@@ -112,14 +125,57 @@
           }
         </div>
       }
-      @if (program()!.landingUrl; as landingUrl) {
-        @if (program()!.preview) {
-          <p>Сайт программы: {{ landingUrl }}</p>
-        } @else {
-          <a [href]="landingUrl" target="_blank" rel="noopener noreferrer">Сайт программы</a>
-        }
+      @if (program()!.preview && program()!.landingUrl) {
+        <p>Сайт программы: {{ program()!.landingUrl }}</p>
       }
+      <ng-container *ngTemplateOutlet="programResources" />
     </div>
+  </ng-template>
+
+  <ng-template #programResources>
+    @if (
+      !program()!.preview &&
+      !canOpenManagement() &&
+      (program()!.presentationAddress?.trim() ||
+        program()!.solutionStorageMode === "solution" ||
+        program()!.publishedProjectsAvailable)
+    ) {
+      <div class="program__resources">
+        @if (program()!.presentationAddress?.trim(); as documentUrl) {
+          <a
+            class="program__resource-link"
+            [href]="documentUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {{
+              program()!.name.includes("Технолидеры Будущего")
+                ? "Каталог лучших стартапов 2022/23"
+                : "Положение"
+            }}
+          </a>
+        }
+        @if (program()!.solutionStorageMode === "solution") {
+          <a
+            class="program__resource-link"
+            [routerLink]="AppRoutes.program.publishedSolutions(program()!.id)"
+            >Решения</a
+          >
+        } @else if (program()!.publishedProjectsAvailable) {
+          <a class="program__resource-link" [routerLink]="AppRoutes.program.projects(program()!.id)"
+            >Проекты участников</a
+          >
+        }
+      </div>
+    }
+  </ng-template>
+
+  <ng-template #programMaterials>
+    @if (program()!.materials?.length && (!canOpenManagement() || program()!.isUserMember)) {
+      <aside class="program__aside program__section">
+        <app-program-links title="материалы" icon="book" [links]="materialLinks()" />
+      </aside>
+    }
   </ng-template>
 
   <app-modal [open]="showProgramModal()" (openChange)="showProgramModal.set(!showProgramModal())">

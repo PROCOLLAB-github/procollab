@@ -37,6 +37,7 @@ import { AppRoutes } from "@api/paths/app-routes";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { finalize } from "rxjs";
 import { ProgramLinksComponent } from "@ui/widgets/program-links/program-links.component";
+import { solutionCreationBlockedMessage } from "@api/solution/solution-navigation";
 import { MyCertificateComponent } from "./my-certificate.component";
 
 /** Страница основной вкладки программы с описанием, ссылками и новостями. */
@@ -91,12 +92,31 @@ export class ProgramDetailMainComponent implements OnInit, OnDestroy {
   protected readonly readFullDescription = this.expandService.readFullDescription;
 
   protected readonly program = this.programDetailMainUIInfoService.program;
+  protected readonly canOpenManagement = computed(() => {
+    const program = this.program();
+    return program?.isUserManager === true || program?.canManageProgram === true;
+  });
+  protected readonly availableCourses = computed(() => {
+    const program = this.program();
+    return program?.isUserMember && !program.preview
+      ? (program.courses ?? []).filter(course => course.isAvailable)
+      : [];
+  });
+  protected readonly applicationBlockedMessage = computed(() => {
+    const program = this.program();
+    return program?.isUserMember &&
+      !program.preview &&
+      program.solutionStorageMode === "solution" &&
+      program.solutionActionAvailable === false
+      ? solutionCreationBlockedMessage(program.solutionActionBlockedReason ?? null)
+      : null;
+  });
   protected readonly publicPage = computed(() => {
     const program = this.program();
     return (
       program?.draft === false &&
       !program.isUserMember &&
-      !program.isUserManager &&
+      !this.canOpenManagement() &&
       !program.isUserExpert
     );
   });

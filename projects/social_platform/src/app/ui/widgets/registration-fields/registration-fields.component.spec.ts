@@ -21,13 +21,17 @@ describe("Поля анкеты участника", () => {
     fixture.componentRef.setInput("group", group);
     const component = fixture.componentInstance;
     const picker = component.picker(field);
+    picker.setValue("МГУ");
+    picker.setValue("МГУ");
+    expect(group.getRawValue()[field.id]).toEqual(["МГУ"]);
+    expect(picker.value).toBe("");
     picker.setValue("Другое: ");
     expect(component.canAddUniversity(field)).toBe(false);
     picker.setValue("Другое: Московский");
     picker.setValue("Другое: Московский институт");
-    expect(group.getRawValue()[field.id]).toEqual([]);
+    expect(group.getRawValue()[field.id]).toEqual(["МГУ"]);
     component.addUniversity(field);
-    expect(group.getRawValue()[field.id]).toEqual(["Другое: Московский институт"]);
+    expect(group.getRawValue()[field.id]).toEqual(["МГУ", "Другое: Московский институт"]);
     expect(picker.value).toBe("");
   });
   it("числовой ввод из DOM отправляет число, включая дробное значение", () => {

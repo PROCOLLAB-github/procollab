@@ -205,26 +205,20 @@ describe("Редактор анкеты регистрации", () => {
     expect(component.draft()).toEqual({ mode: "external", fields: [] });
     expect(component.dirty()).toBe(true);
     expect(component.dialog()).toBeNull();
-    expect(fixture.nativeElement.textContent).toContain("Заявка на рассмотрении");
+    expect(fixture.nativeElement.textContent).toContain("Запрос отправлен администратору");
   });
   it("сохраняет данные заявки при ошибке и даёт повторить отправку", () => {
     const { component, api, fixture } = setup(false, {
       ...snapshot,
       draft: { ...snapshot.draft, mode: "external" },
-      connection: pendingConnection,
+      connection: null,
     });
-    expect(fixture.nativeElement.textContent).toContain("Заявка на рассмотрении");
     const requestButton = Array.from(
       fixture.nativeElement.querySelectorAll("button") as NodeListOf<HTMLButtonElement>,
-    ).find(button => button.textContent?.trim() === "Открыть заявку")!;
+    ).find(button => button.textContent?.trim() === "Запросить подключение")!;
     requestButton.click();
-    const { url, comment, contact } = component.connectionForm.controls;
-    expect(url.value).toBe(pendingConnection.websiteUrl);
-    expect(comment.value).toBe(pendingConnection.comment);
-    expect(contact.value).toBe(pendingConnection.contact);
-    component.requestConnection();
-    expect(api.requestConnection).not.toHaveBeenCalled();
-
+    const { url } = component.connectionForm.controls;
+    expect(url.value).toBe("");
     url.setValue("ftp://event.test");
     url.markAsDirty();
     component.requestConnection();
@@ -252,6 +246,9 @@ describe("Редактор анкеты регистрации", () => {
     expect(api.requestConnection).toHaveBeenCalledTimes(2);
     expect(component.snapshot()?.connection?.id).toBe(9);
     expect(component.dialog()).toBeNull();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain("Запрос отправлен администратору");
+    expect(fixture.nativeElement.textContent).not.toContain("Запросить подключение");
   });
   it("сохраняет настройки ссылки на старом API без поля заявки", () => {
     const { component, fixture } = setup(false, { ...snapshot, connection: undefined });

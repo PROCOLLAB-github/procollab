@@ -301,12 +301,6 @@ export class ProgramAnalyticsComponent implements OnInit {
       : "Открытое оценивание",
   );
 
-  protected readonly awaitingTitle = computed(() =>
-    this.data()?.evaluationStatus.mode === "open"
-      ? "Работы без первой оценки"
-      : "Работы ожидают оценивания",
-  );
-
   protected readonly attention = computed<AnalyticsMetric[]>(() => {
     const overview = this.data();
     if (!overview) return [];
@@ -333,7 +327,7 @@ export class ProgramAnalyticsComponent implements OnInit {
       },
       {
         key: "awaiting-evaluation",
-        label: this.awaitingTitle(),
+        label: "Работы ожидают оценивания",
         value: overview.attention.projectsAwaitingEvaluation,
         tooltip: this.awaitingEvaluationTooltip(
           overview.evaluationStatus.mode,

@@ -1,0 +1,110 @@
+/** @format */
+@use "styles/responsive";
+@use "styles/ui-foundation";
+
+.info__program-cover-frame {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.info__program-logo-frame {
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 1px solid var(--dark-grey);
+  border-radius: 50%;
+}
+
+.info__actions--program > .info__program-action.ui-button {
+  @include ui-foundation.button;
+}
+
+.info__body--program .info__actions.info__actions--program {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  align-items: stretch;
+  padding: 0 0 20px;
+
+  &:not(:has(> .info__program-action)) {
+    padding: 0;
+  }
+
+  @media (min-width: 360px) {
+    &:has(> .info__program-action + .info__program-action) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  > .info__program-action.ui-button {
+    display: inline-flex;
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 8px 12px;
+    font-size: 12px;
+    line-height: 16px;
+    text-align: center;
+    white-space: normal;
+  }
+
+  @include responsive.apply-desktop {
+    grid-template-columns: minmax(0, 320px);
+    justify-content: center;
+    min-height: 72px;
+    padding: 66px 0 16px;
+
+    &:has(> .info__program-action + .info__program-action) {
+      grid-template-columns: minmax(0, 1fr) 160px minmax(0, 1fr);
+      gap: 0;
+      padding: 22px 0 18px;
+
+      > .info__program-action + .info__program-action {
+        grid-column: 3;
+      }
+    }
+
+    > .info__program-action.ui-button {
+      min-height: 32px;
+      padding-block: 6px;
+    }
+  }
+}
+
+.info__program-heading {
+  margin: 0 auto 20px;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.3;
+  color: var(--black);
+  text-align: center;
+  overflow-wrap: anywhere;
+
+  &:has(+ .info__program-invitation) {
+    margin-bottom: 8px;
+  }
+}
+
+.info__program-invitation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+  margin: 0 0 12px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dark-grey);
+
+  a {
+    color: var(--accent-text);
+
+    &:hover {
+      color: var(--accent-dark);
+    }
+  }
+
+  @include responsive.apply-desktop {
+    justify-content: center;
+    margin-bottom: 20px;
+  }
+}

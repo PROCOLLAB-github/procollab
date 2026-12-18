@@ -13,6 +13,7 @@ export interface ProgramManagementParticipant {
   registeredAt: string;
   region?: string | null;
   lastActivity?: string | null;
+  hasRegistrationAnswers?: boolean;
 }
 
 export interface ProgramManagementParticipantsPage {
@@ -79,10 +80,19 @@ export class ProgramManagementParticipantsService {
     programId: number,
     query: ParticipantListQuery,
   ): Observable<ProgramManagementParticipantsPage> {
-    let params = new HttpParams()
-      .set("limit", query.limit)
-      .set("offset", query.offset)
-      .set("order", query.order);
+    const params = this.filterParams(query).set("limit", query.limit).set("offset", query.offset);
+    return this.api.get(`/programs/${programId}/management/participants/`, params);
+  }
+
+  selection(programId: number, filters: ParticipantListFilters) {
+    return this.api.get<{ ids: number[] }>(
+      `/programs/${programId}/management/participants/selection/`,
+      this.filterParams(filters),
+    );
+  }
+
+  private filterParams(query: ParticipantListFilters): HttpParams {
+    let params = new HttpParams().set("order", query.order);
     if (query.search) params = params.set("search", query.search);
     if (query.regionScope) params = params.set("region_scope", query.regionScope);
     if (query.region) params = params.set("region", query.region);
@@ -90,7 +100,7 @@ export class ProgramManagementParticipantsService {
     if (query.activityFrom) params = params.set("activity_from", query.activityFrom);
     if (query.activityTo) params = params.set("activity_to", query.activityTo);
 
-    return this.api.get(`/programs/${programId}/management/participants/`, params);
+    return params;
   }
 
   answers(

@@ -1,3 +1,5 @@
+/** @format */
+
 .program {
   display: flex;
   flex-direction: column;
@@ -25,10 +27,23 @@
     align-items: center;
   }
 
-  &__title {
+  &__logo {
+    display: block;
+    flex: 0 0 30px;
+    height: 30px;
     overflow: hidden;
+    border-radius: 50%;
+
+    img {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+  }
+
+  &__title {
+    min-width: 0;
     color: var(--black);
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
 }
