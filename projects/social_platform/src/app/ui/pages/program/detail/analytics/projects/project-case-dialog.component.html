@@ -6,7 +6,7 @@
   labelledBy="project-case-title"
   (openChange)="!$event && close()"
 >
-  <section class="project-action project-case-dialog">
+  <section [attr.aria-busy]="!!pending()" class="project-action project-case-dialog">
     <app-dialog-header
       closeLabel="Закрыть действие"
       title="Сменить кейс"
@@ -27,6 +27,7 @@
           Новый кейс
           <select
             #caseSelect
+            aria-label="Новый кейс"
             [value]="caseName()"
             [disabled]="!!pending()"
             (change)="selectCase(caseSelect.value)"
@@ -49,7 +50,7 @@
     @if (pending() === "options") {
       <p role="status">Загружаем варианты кейсов…</p>
     } @else if (pending() === "preview") {
-      <p role="status">Проверяем последствия смены кейса…</p>
+      <p role="status">Проверяем проекты…</p>
     } @else if (pending() === "apply") {
       <p role="status">Сохраняем новый кейс…</p>
     }
@@ -72,10 +73,12 @@
           <p>
             Сохранятся назначения экспертов — <strong>{{ checked.keptAssignmentsCount }}</strong>
           </p>
-          <p [appAlert]="checked.removedAssignmentsCount ? 'warning' : 'info'">
-            Будут сняты назначения экспертов —
-            <strong>{{ checked.removedAssignmentsCount }}</strong>
-          </p>
+          @if (checked.removedAssignmentsCount) {
+            <p appAlert="warning">
+              Будет снято назначений экспертов без оценки: {{ checked.removedAssignmentsCount }}. Их
+              доступ ограничен другим кейсом.
+            </p>
+          }
           @if (checked.removedExperts.length) {
             <ul aria-label="Эксперты, с которых снимут назначения">
               @for (expert of checked.removedExperts; track $index) {
@@ -89,6 +92,9 @@
 
     @if (error()) {
       <p appAlert="error" role="alert">{{ error() }}</p>
+      <button type="button" appButton="secondary" (click)="options() ? check() : loadOptions()">
+        Проверить повторно
+      </button>
     }
 
     <footer>
@@ -100,29 +106,14 @@
       >
         Отмена
       </button>
-      @if (caseChoices().length && (!error() || preview())) {
-        <button
-          type="button"
-          appButton="primary"
-          [disabled]="!!pending() || !preview()?.previewToken"
-          (click)="confirm()"
-        >
-          Сменить кейс
-        </button>
-      } @else if (caseChoices().length) {
-        <button
-          type="button"
-          appButton="primary"
-          [disabled]="!caseName() || !!pending()"
-          (click)="check()"
-        >
-          Проверить последствия
-        </button>
-      } @else if (error() && !options()) {
-        <button type="button" appButton="primary" (click)="loadOptions()">
-          Повторить загрузку
-        </button>
-      }
+      <button
+        type="button"
+        appButton="primary"
+        [disabled]="!!pending() || !preview()?.previewToken"
+        (click)="confirm()"
+      >
+        {{ pending() === "apply" ? "Выполняем…" : "Сменить кейс" }}
+      </button>
     </footer>
   </section>
 </app-modal>

@@ -38,7 +38,7 @@
         >
         @if (isOrganizer) {
           <a appButton="secondary" [routerLink]="organizerProgramLink(invite.program)">
-            {{ isDraft(invite.program) ? "К подготовке программы" : "На страницу программы" }}
+            На страницу программы
           </a>
         } @else {
           <a appButton="secondary" routerLink="/office/evaluation">Мои программы</a>

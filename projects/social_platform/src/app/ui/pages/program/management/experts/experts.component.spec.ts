@@ -4,6 +4,7 @@ import { TestBed } from "@angular/core/testing";
 import { HttpErrorResponse } from "@angular/common/http";
 import { of, throwError } from "rxjs";
 import { saveAs } from "file-saver";
+import { ProgramProjectAssignmentSelection } from "@api/program/facades/detail/program-project-assignment-selection.service";
 import { EvaluationUseCase } from "@api/program/use-cases/evaluation.use-case";
 import { ExpertWorkspace } from "@domain/program/evaluation-workspace.model";
 import { ManagementExpertsComponent } from "./experts.component";
@@ -77,7 +78,11 @@ const workspace: ExpertWorkspace = {
   ],
 };
 
-async function setupRoster(tab: "experts" | "distribution", data = workspace) {
+async function setupRoster(
+  tab: "experts" | "distribution",
+  data = workspace,
+  incoming?: Parameters<ProgramProjectAssignmentSelection["set"]>[0],
+) {
   const api = {
     workspace: vi.fn(() => of(data)),
     exportExperts: vi.fn(() => of(new Blob())),
@@ -90,6 +95,7 @@ async function setupRoster(tab: "experts" | "distribution", data = workspace) {
     imports: [ManagementExpertsComponent],
     providers: [provideRouter([]), { provide: EvaluationUseCase, useValue: api }],
   });
+  if (incoming) TestBed.inject(ProgramProjectAssignmentSelection).set(incoming);
   const fixture = TestBed.createComponent(ManagementExpertsComponent);
   fixture.componentRef.setInput("programId", 12);
   fixture.componentRef.setInput("tab", tab);
@@ -505,6 +511,47 @@ describe("Ручное назначение эксперта", () => {
 describe("Массовое распределение экспертов", () => {
   const selector = '[aria-labelledby="expert-action-title"]';
   const empty = { ...workspace.projects![0], experts: [] };
+
+  it("открывает массовое назначение для входящего выбора и передаёт ID проектов, а не связей", async () => {
+    const projects = [
+      { ...empty, id: 77, programLinkId: 88 },
+      { ...empty, id: 78, programLinkId: 89 },
+      { ...empty, id: 89, programLinkId: 90 },
+    ];
+    const { api, click } = await setupRoster(
+      "distribution",
+      { ...workspace, projects },
+      {
+        programId: 12,
+        projects: [{ id: 88, projectId: 77 }, { id: 89 }],
+      },
+    );
+    await vi.waitFor(() => expect(document.querySelector(selector)).toBeTruthy());
+    const dialog = document.querySelector<HTMLElement>(selector)!;
+    expect(dialog.textContent).toContain("Назначить экспертов нескольким проектам");
+    expect(api.saveProjectExperts).not.toHaveBeenCalled();
+    dialog.querySelector<HTMLInputElement>("fieldset input")!.click();
+    click("Назначить 2 проектам", dialog);
+    expect(api.saveProjectExperts).toHaveBeenCalledExactlyOnceWith(12, {
+      revision: workspace.revision,
+      projectIds: [77, 78],
+      expertIds: [8],
+      mode: "add",
+    });
+  });
+
+  it("просит обновить межстраничный выбор, если часть проектов больше недоступна", async () => {
+    const { api, element } = await setupRoster("distribution", workspace, {
+      programId: 12,
+      projects: [
+        { id: 88, projectId: 77 },
+        { id: 89, projectId: 78 },
+      ],
+    });
+    expect(element.textContent).toContain("Выбранные проекты изменились.");
+    expect(document.querySelector(selector)).toBeNull();
+    expect(api.saveProjectExperts).not.toHaveBeenCalled();
+  });
 
   it("выбирает проекты на всех страницах фильтра и назначает эксперта одним запросом", async () => {
     const projects = [

@@ -1,5 +1,6 @@
 /** @format */
 
+import type { ProgramImageFraming } from "./program-image-framing.model";
 import type { ProgramRoleWidget } from "./program-role-widget.model";
 
 export interface ProgramCurrentApplication {
@@ -14,6 +15,7 @@ export class Program {
   imageAddress!: string;
   coverImageAddress!: string;
   mobileCoverImageAddress?: string | null;
+  imageFraming?: ProgramImageFraming | null;
   landingUrl?: string | null;
   presentationAddress!: string;
   advertisementImageAddress!: string;
@@ -46,6 +48,7 @@ export class Program {
   hasSubmittedTeamProject?: boolean;
   publishedProjectsAvailable?: boolean;
   isUserExpert?: boolean;
+  pendingExpertInvitationId?: number | null;
   isUserMember!: boolean;
   currentProjectApplication!: ProgramCurrentApplication | null;
   welcomeAcknowledgedAt!: string | null;

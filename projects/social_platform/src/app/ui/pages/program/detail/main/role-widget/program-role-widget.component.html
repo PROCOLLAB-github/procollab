@@ -167,7 +167,14 @@
     <footer class="widget__footer">
       @switch (data.role) {
         @case ("organizer") {
-          <a [routerLink]="routes.program.management(data.programId, 'analytics')">Открыть →</a>
+          <a
+            [routerLink]="
+              program()?.draft
+                ? routes.program.launch(data.programId)
+                : routes.program.management(data.programId, 'analytics')
+            "
+            >Открыть →</a
+          >
         }
         @case ("expert") {
           <a [routerLink]="routes.office.evaluation()" [queryParams]="{ program: data.programId }"

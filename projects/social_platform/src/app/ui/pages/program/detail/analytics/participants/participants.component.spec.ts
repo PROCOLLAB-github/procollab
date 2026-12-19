@@ -34,6 +34,7 @@ describe("Список участников программы", () => {
     full_name: "Мария Котова",
     email: null,
     registered_at: "2026-10-02T10:15:00Z",
+    has_registration_answers: true,
   };
   let http: HttpTestingController;
   let program: ProgramDetailMainUIInfoService["program"];
@@ -84,7 +85,7 @@ describe("Список участников программы", () => {
   function expectPage(offset: number, search: string | null = null, programId = 12) {
     const url = `/api/programs/${programId}/management/participants/`;
     const request = http.expectOne(req => req.method === "GET" && req.url === url);
-    expect(request.request.params.get("limit")).toBe("25");
+    expect(request.request.params.get("limit")).toBe("20");
     expect(request.request.params.get("offset")).toBe(String(offset));
     expect(request.request.params.get("search")).toBe(search);
     return request;
@@ -125,7 +126,7 @@ describe("Список участников программы", () => {
     button("Действия участника: Мария Котова").click();
     harness.detectChanges();
     const item = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')).find(
-      element => element.textContent?.trim() === "Ответы анкеты",
+      element => element.textContent?.trim() === "Посмотреть анкету",
     );
     item!.click();
     harness.detectChanges();
@@ -178,7 +179,7 @@ describe("Список участников программы", () => {
       ...emptyPage,
       count: 2,
       results: [
-        { ...participant, id: 50, full_name: "Иван Орлов" },
+        { ...participant, id: 50, full_name: "Иван Орлов", has_registration_answers: false },
         { ...participant, user_id: 1051 },
       ],
     });
@@ -205,7 +206,7 @@ describe("Список участников программы", () => {
     ).toBe(true);
     button("Действия участника: Иван Орлов").click();
     await renderOverlay();
-    expect(menuItem("Ответы анкеты")).toBeTruthy();
+    expect(menuItem("Посмотреть анкету")).toBeNull();
     expect(menuItem("Открыть профиль")).toBeNull();
   });
 
@@ -214,7 +215,7 @@ describe("Список участников программы", () => {
     await open();
     expectLatestExport().flush({ job: null });
     expectPage(0).flush({
-      count: 26,
+      count: 21,
       next: "/next/",
       previous: null,
       results: [{ ...participant, id: 50 }],
@@ -226,14 +227,14 @@ describe("Список участников программы", () => {
 
     button("Далее").click();
     harness.detectChanges();
-    expectPage(25).flush({
-      count: 26,
+    expectPage(20).flush({
+      count: 21,
       next: null,
       previous: "/prev/",
       results: [{ ...participant, user_id: 1051 }],
     });
     harness.detectChanges();
-    expect(button("Удалить из программы").disabled).toBe(true);
+    expect(button("Удалить из программы").disabled).toBe(false);
     button("Снять весь выбор").click();
     harness.detectChanges();
     selectRegistration();
@@ -257,7 +258,10 @@ describe("Список участников программы", () => {
     const text = removalDialog()!.textContent!;
     for (const effect of [
       "ответы из их регистрационных анкет",
-      "Аккаунты, проекты и сохранённые оценки останутся",
+      "Аккаунты на платформе сохранятся",
+      "Проекты и сохранённые оценки останутся",
+      "Среди выбранных есть руководители проектов",
+      "Изменятся команды заявок",
       "Мария Котова",
       "Исключаемый проект",
       "исчезнет из рейтинга",
@@ -286,7 +290,7 @@ describe("Список участников программы", () => {
     expect(harness.routeNativeElement!.textContent).toContain("Удалено регистраций: 1");
     expect(answersDialog()).toBeNull();
     expectPage(0).flush({
-      count: 25,
+      count: 20,
       next: null,
       previous: null,
       results: [{ ...participant, id: 50 }],
@@ -336,12 +340,13 @@ describe("Список участников программы", () => {
     expectPage(0).flush(emptyPage);
   });
 
-  it("выбирает до 25 регистраций, сохраняет выбор при отмене и сбрасывает его при поиске или переходе", async () => {
+  it("проверяет все 54 выбранные регистрации, сохраняет выбор при отмене и сбрасывает его при новом поиске", async () => {
     program.set({ ...Program.default(), id: 12, isUserManager: true });
     await open();
     expectLatestExport().flush({ job: null });
-    const results = Array.from({ length: 25 }, (_, index) => ({ ...participant, id: 51 + index }));
-    expectPage(0).flush({ ...emptyPage, count: 40, results });
+    const ids = Array.from({ length: 54 }, (_, index) => 51 + index);
+    const results = ids.slice(0, 20).map(id => ({ ...participant, id }));
+    expectPage(0).flush({ ...emptyPage, count: ids.length, results });
     harness.detectChanges();
     harness
       .routeNativeElement!.querySelector<HTMLInputElement>(
@@ -349,12 +354,18 @@ describe("Список участников программы", () => {
       )!
       .click();
     harness.detectChanges();
-    expect(button("Удалить из программы").disabled).toBe(true);
-    http.expectNone(previewUrl);
-    button("Оставить выбор на этой странице").click();
+    expect(button("Удалить из программы").disabled).toBe(false);
+    button("Удалить из программы").click();
     harness.detectChanges();
-    const pending = await openRemovalDialog();
-    expect(pending.request.body).toEqual({ registration_ids: results.map(row => row.id) });
+    const selection = http.expectOne(
+      req => req.method === "GET" && req.url === listUrl + "selection/",
+    );
+    expect(selection.request.params.keys()).toEqual(["order"]);
+    http.expectNone(previewUrl);
+    selection.flush({ ids });
+    await renderOverlay();
+    const pending = http.expectOne(previewUrl);
+    expect(pending.request.body).toEqual({ registration_ids: ids });
     removalDialog()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     harness.detectChanges();
     expect(pending.cancelled).toBe(true);
@@ -376,11 +387,42 @@ describe("Список участников программы", () => {
     http.expectNone(applyUrl);
   });
 
+  it("не открывает проверку удаления по несовпадающей или неподдерживаемой серверной выборке", async () => {
+    program.set({ ...Program.default(), id: 12, isUserManager: true });
+    await open();
+    expectLatestExport().flush({ job: null });
+    expectPage(0).flush({ ...emptyPage, count: 54, results: [participant] });
+    harness.detectChanges();
+    harness
+      .routeNativeElement!.querySelector<HTMLInputElement>('thead input[type="checkbox"]')!
+      .click();
+    harness.detectChanges();
+
+    button("Удалить из программы").click();
+    harness.detectChanges();
+    const match = (req: { url: string }) => req.url === listUrl + "selection/";
+    http.expectOne(match).flush({ ids: [51, 52] });
+    harness.detectChanges();
+    expect(harness.routeNativeElement!.textContent).toContain("Состав выборки изменился.");
+    expect(removalDialog()).toBeNull();
+    http.expectNone(previewUrl);
+
+    button("Удалить из программы").click();
+    harness.detectChanges();
+    http.expectOne(match).flush({}, { status: 404, statusText: "Not Found" });
+    harness.detectChanges();
+    expect(harness.routeNativeElement!.textContent).toContain(
+      "Не удалось получить выбранные регистрации.",
+    );
+    http.expectNone(previewUrl);
+    http.expectNone(applyUrl);
+  });
+
   it("запрашивает страницы с фиксированным offset и сбрасывает его при поиске", async () => {
     program.set({ ...Program.default(), id: 12, isUserManager: true });
     await open();
     expectLatestExport().flush({ job: null });
-    expectPage(0).flush({ count: 26, next: "/ignore/", previous: null, results: [participant] });
+    expectPage(0).flush({ count: 21, next: "/ignore/", previous: null, results: [participant] });
     harness.detectChanges();
     expect(harness.routeNativeElement!.textContent).toContain("Мария Котова");
     expect(harness.routeNativeElement!.textContent).toContain("Не указана");
@@ -392,9 +434,9 @@ describe("Список участников программы", () => {
 
     button("Далее").click();
     harness.detectChanges();
-    expectPage(25).flush({ count: 26, next: null, previous: "/ignore/", results: [participant] });
+    expectPage(20).flush({ count: 21, next: null, previous: "/ignore/", results: [participant] });
     harness.detectChanges();
-    expect(harness.routeNativeElement!.textContent).toContain("26–26 из 26");
+    expect(harness.routeNativeElement!.textContent).toContain("21–21 из 21");
 
     enterSearch("  Котова +@  ");
     http.expectNone(req => req.url === listUrl);
@@ -516,7 +558,7 @@ describe("Список участников программы", () => {
     expectPage(0).flush(emptyPage);
     enterSearch("Котова");
     submitSearch();
-    expectPage(0, "Котова").flush({ ...emptyPage, count: 26, results: [participant] });
+    expectPage(0, "Котова").flush({ ...emptyPage, count: 21, results: [participant] });
     harness.detectChanges();
     const root = harness.routeNativeElement!;
     const selectAll = () =>
@@ -529,8 +571,8 @@ describe("Список участников программы", () => {
     selectAll().click();
     harness.detectChanges();
     expect(selectAll().checked).toBe(true);
-    expect(root.textContent).toContain("Выбрано участников: 26");
-    expect(button("Удалить из программы").disabled).toBe(true);
+    expect(root.textContent).toContain("Выбрано участников: 21");
+    expect(button("Удалить из программы").disabled).toBe(false);
 
     button("Выгрузить выбранных участников в Excel").click();
     const entireFilter = http.expectOne({ method: "POST", url: jobsUrl });
@@ -540,9 +582,9 @@ describe("Список участников программы", () => {
 
     button("Далее").click();
     harness.detectChanges();
-    expectPage(25, "Котова").flush({
+    expectPage(20, "Котова").flush({
       ...emptyPage,
-      count: 26,
+      count: 21,
       results: [{ ...participant, id: 76, user_id: 1076 }],
     });
     harness.detectChanges();
@@ -550,7 +592,7 @@ describe("Список участников программы", () => {
     rowCheckbox().click();
     harness.detectChanges();
     expect(selectAll().indeterminate).toBe(true);
-    expect(root.textContent).toContain("Выбрано участников: 25");
+    expect(root.textContent).toContain("Выбрано участников: 20");
 
     button("Выгрузить выбранных участников в Excel").click();
     const withExclusion = http.expectOne({ method: "POST", url: selectionUrl });
@@ -570,20 +612,20 @@ describe("Список участников программы", () => {
     program.set({ ...Program.default(), id: 12, isUserManager: true });
     await open();
     expectLatestExport().flush({ job: null });
-    expectPage(0).flush({ ...emptyPage, count: 26, results: [participant] });
+    expectPage(0).flush({ ...emptyPage, count: 21, results: [participant] });
     harness.detectChanges();
     selectRegistration();
 
     button("Далее").click();
     harness.detectChanges();
-    expectPage(25).flush({
+    expectPage(20).flush({
       ...emptyPage,
-      count: 26,
+      count: 21,
       results: [{ ...participant, id: 76, user_id: 1076 }],
     });
     harness.detectChanges();
     selectRegistration();
-    expect(button("Удалить из программы").disabled).toBe(true);
+    expect(button("Удалить из программы").disabled).toBe(false);
     button("Выгрузить выбранных участников в Excel").click();
     const create = http.expectOne({ method: "POST", url: selectionUrl });
     expect(create.request.body).toEqual({
@@ -604,11 +646,11 @@ describe("Список участников программы", () => {
     expectPage(0).flush(emptyPage);
     enterSearch("  Котова  ");
     submitSearch();
-    expectPage(0, "Котова").flush({ ...emptyPage, count: 26, results: [participant] });
+    expectPage(0, "Котова").flush({ ...emptyPage, count: 21, results: [participant] });
     harness.detectChanges();
     button("Далее").click();
     harness.detectChanges();
-    expectPage(25, "Котова").flush({ ...emptyPage, count: 26, results: [participant] });
+    expectPage(20, "Котова").flush({ ...emptyPage, count: 21, results: [participant] });
     enterSearch("Неприменённый поиск");
 
     button("Выгрузить участников в Excel").click();

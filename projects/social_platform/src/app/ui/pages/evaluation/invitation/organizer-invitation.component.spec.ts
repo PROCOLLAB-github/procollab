@@ -142,7 +142,7 @@ describe("Приглашение организатора", () => {
     );
     expect(links).toEqual([
       "/office/program/7/management/settings?tab=organizers",
-      "/office/program/7/launch",
+      "/office/program/7/preview",
     ]);
   });
   it("отправляет восстановление пароля с токеном приглашения организатора", () => {

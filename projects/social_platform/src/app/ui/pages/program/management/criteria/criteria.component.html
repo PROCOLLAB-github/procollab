@@ -1,8 +1,5 @@
 <!-- @format -->
 <div class="criteria">
-  @if (saved()) {
-    <p appAlert="success" role="status">Критерии сохранены.</p>
-  }
   @if (loading()) {
     <section class="criteria__card" aria-busy="true" aria-live="polite">
       Загружаем критерии…

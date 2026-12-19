@@ -238,13 +238,13 @@ export class ExpertInvitationComponent {
 
   organizerProgramLink(program: ExpertInvitation["program"]): string {
     return this.isDraft(program)
-      ? this.paths.program.launch(program.id)
+      ? this.paths.program.preview(program.id)
       : this.paths.program.detail(program.id);
   }
 
   destination(programId: number): string {
     return this.isOrganizer
-      ? this.paths.program.management(programId)
+      ? this.paths.program.management(programId, "settings")
       : this.paths.office.evaluation();
   }
 }

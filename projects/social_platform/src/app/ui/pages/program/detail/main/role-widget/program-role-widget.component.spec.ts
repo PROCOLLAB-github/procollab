@@ -152,7 +152,8 @@ describe("ProgramRoleWidgetComponent", () => {
     expect(f.nativeElement.textContent).toContain("Не отправлен");
     expect(f.nativeElement.querySelectorAll("a")).toHaveLength(1);
   });
-  it("shows four organizer counts without a standalone percentage", () => {
+  it.each([false, true])("shows the organizer counts and destination (draft=%s)", draft => {
+    TestBed.inject(ProgramDetailMainUIInfoService).program.set({ ...Program.default(), draft });
     const f = render({
       role: "organizer",
       programId: 12,
@@ -170,7 +171,7 @@ describe("ProgramRoleWidgetComponent", () => {
       [...f.nativeElement.querySelectorAll("dd")].map((el: HTMLElement) => el.textContent?.trim()),
     ).toEqual(["248", "61", "54", "19"]);
     expect(f.nativeElement.querySelector("a").getAttribute("href")).toBe(
-      "/office/program/12/management/analytics",
+      draft ? "/office/program/12/launch" : "/office/program/12/management/analytics",
     );
   });
   it("shows only two expert counters and the real evaluation route", () => {

@@ -2,8 +2,15 @@
 
 import { TestBed } from "@angular/core/testing";
 import { of } from "rxjs";
-import { HttpParams } from "@angular/common/http";
-import { ApiService } from "@corelib";
+import {
+  HTTP_INTERCEPTORS,
+  HttpClient,
+  HttpParams,
+  provideHttpClient,
+  withInterceptorsFromDi,
+} from "@angular/common/http";
+import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
+import { ApiService, CamelcaseInterceptor, LoggerService } from "@corelib";
 import { ProgramHttpAdapter } from "./program-http.adapter";
 import { Program, ProgramDataSchema } from "@domain/program/program.model";
 import { ProgramCreate } from "@domain/program/program-create.model";
@@ -147,6 +154,44 @@ describe("ProgramHttpAdapter", () => {
 
     expect(api.get).toHaveBeenCalledExactlyOnceWith("/programs/5/");
   });
+
+  it.each([true, false])(
+    "передаёт флаги, кадрирование и приглашение из ответа API (черновик %s)",
+    draft => {
+      TestBed.configureTestingModule({
+        providers: [
+          ProgramHttpAdapter,
+          provideHttpClient(withInterceptorsFromDi()),
+          provideHttpClientTesting(),
+          { provide: HTTP_INTERCEPTORS, multi: true, useClass: CamelcaseInterceptor },
+          { provide: LoggerService, useValue: { warn: vi.fn() } },
+          { provide: ApiService, useExisting: HttpClient },
+        ],
+      });
+      const request = TestBed.inject(HttpTestingController);
+      const response = vi.fn();
+      TestBed.inject(ProgramHttpAdapter).getOne(5).subscribe(response);
+      request.expectOne("/programs/5/").flush({
+        id: 5,
+        draft,
+        is_competitive: !draft,
+        is_user_expert: false,
+        can_manage_program: true,
+        image_framing: { mobile_cover: { x: 25, y: 30, zoom: 1.5 } },
+        pending_expert_invitation_id: 17,
+      });
+      expect(response).toHaveBeenCalledExactlyOnceWith({
+        id: 5,
+        draft,
+        isCompetitive: !draft,
+        isUserExpert: false,
+        canManageProgram: true,
+        imageFraming: { mobileCover: { x: 25, y: 30, zoom: 1.5 } },
+        pendingExpertInvitationId: 17,
+      });
+      request.verify();
+    },
+  );
 
   it.each(["all", "completed", "pending"] as const)(
     "назначения: scope=%s передаётся query-параметром",

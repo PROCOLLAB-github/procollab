@@ -150,3 +150,70 @@
     }
   }
 }
+
+@mixin section-navigation {
+  display: grid;
+  gap: 6px;
+  align-items: start;
+  min-width: 0;
+  margin: 0;
+
+  a {
+    position: relative;
+    display: grid;
+    align-items: center;
+    justify-content: flex-start;
+    min-height: 32px;
+    color: var(--black);
+    text-align: center;
+    text-decoration: none;
+    background: transparent;
+    border: 0;
+
+    &[aria-current="page"] {
+      color: var(--accent);
+    }
+
+    &:hover {
+      color: var(--accent-text);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+  }
+
+  @media (min-width: 801px) and (max-width: 999px) {
+    a {
+      margin-block: 6px;
+    }
+
+    a::after {
+      position: absolute;
+      inset: -6px 0;
+      content: "";
+    }
+  }
+
+  @media (max-width: 800px) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    margin-bottom: 16px;
+
+    a {
+      flex: 0 0 auto;
+      justify-content: center;
+      min-width: 44px;
+      min-height: 44px;
+      padding-inline: 8px;
+      border-bottom: 1px solid transparent;
+
+      &[aria-current="page"] {
+        color: var(--accent-text);
+        border-bottom-color: var(--accent);
+      }
+    }
+  }
+}

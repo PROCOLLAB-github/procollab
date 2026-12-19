@@ -10,6 +10,7 @@ import {
 
 export interface ProjectBulkSelectedRow {
   id: number;
+  projectId?: number;
   caseName: string | null;
   submitted: boolean;
   draft: boolean;
@@ -19,14 +20,7 @@ export type ProjectBulkAction = "submit" | "assign";
 
 export interface ProjectBulkRequest {
   programId: number;
-  action: ProjectBulkAction;
   ids: number[];
-}
-
-export interface ProjectBulkExpert {
-  id: number;
-  name: string;
-  email: string;
 }
 
 export interface ProjectBulkPreview {
@@ -59,28 +53,19 @@ export class ProgramManagementProjectBulkService {
     );
   }
 
-  experts({ programId, ids }: ProjectBulkRequest) {
-    return this.api.post<{ experts: ProjectBulkExpert[] }>(this.root(programId) + "bulk/experts/", {
+  preview({ programId, ids }: ProjectBulkRequest) {
+    return this.api.post<ProjectBulkPreview>(this.root(programId) + "bulk/preview/", {
+      action: "submit",
       ids,
     });
   }
 
-  preview(request: ProjectBulkRequest, expertIds: number[]) {
-    return this.api.post<ProjectBulkPreview>(
-      this.root(request.programId) + "bulk/preview/",
-      this.data(request, expertIds),
-    );
-  }
-
-  apply(request: ProjectBulkRequest, expertIds: number[], previewToken: string) {
-    return this.api.post<ProjectBulkResult>(this.root(request.programId) + "bulk/apply/", {
-      ...this.data(request, expertIds),
+  apply({ programId, ids }: ProjectBulkRequest, previewToken: string) {
+    return this.api.post<ProjectBulkResult>(this.root(programId) + "bulk/apply/", {
+      action: "submit",
+      ids,
       previewToken,
     });
-  }
-
-  private data({ action, ids }: ProjectBulkRequest, expertIds: number[]) {
-    return action === "assign" ? { action, ids, expertIds } : { action, ids };
   }
 
   private root(programId: number) {

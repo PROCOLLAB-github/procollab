@@ -145,6 +145,10 @@
   max-width: 512px;
 }
 
+.organizers__dialog .organizers__actions {
+  justify-content: flex-end;
+}
+
 @media (max-width: 999px) {
   .organizers__filters {
     grid-template-columns: 1fr;

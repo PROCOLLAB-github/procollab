@@ -101,7 +101,7 @@ describe("DetailProgramInfoService", () => {
   }
 
   it("currentProjectApplication=null offers application creation", () => {
-    expect(service.applicationLabel()).toBe("создать заявку");
+    expect(service.applicationLabel()).toBe("Подать проект");
     expect(service.application()).toBeNull();
   });
 
@@ -126,7 +126,7 @@ describe("DetailProgramInfoService", () => {
       submitted: false,
     });
     expect(programUI.program()?.currentProjectApplication).toEqual(service.application());
-    expect(service.applicationLabel()).toBe("перейти в заявку");
+    expect(service.applicationLabel()).toBe("Продолжить черновик");
     service.addNewProject(12);
     expect(create).toHaveBeenCalledTimes(1);
     expect(router.navigate).toHaveBeenCalledTimes(2);
@@ -138,7 +138,7 @@ describe("DetailProgramInfoService", () => {
   it("backend draft immediately offers navigation with backend IDs and does not create", () => {
     setCurrentApplication({ projectId: 10, programLinkId: 44, submitted: false });
 
-    expect(service.applicationLabel()).toBe("перейти в заявку");
+    expect(service.applicationLabel()).toBe("Продолжить черновик");
     service.addNewProject(12);
     expect(TestBed.inject(ApplyProjectToProgramUseCase).execute).not.toHaveBeenCalled();
     expect(TestBed.inject(GetProgramProjectAdditionalFieldsUseCase).execute).not.toHaveBeenCalled();
@@ -164,7 +164,7 @@ describe("DetailProgramInfoService", () => {
       programLinkId: 700,
       submitted: false,
     });
-    expect(service.applicationLabel()).toBe("перейти в заявку");
+    expect(service.applicationLabel()).toBe("Продолжить черновик");
     expect(TestBed.inject(GetMyProjectsUseCase).execute).not.toHaveBeenCalled();
     expect(TestBed.inject(GetProjectUseCase).execute).not.toHaveBeenCalled();
   });
@@ -187,7 +187,7 @@ describe("DetailProgramInfoService", () => {
 
     service.addNewProject(12);
     expect(service.application()).toBeNull();
-    expect(service.applicationLabel()).toBe("создать заявку");
+    expect(service.applicationLabel()).toBe("Подать проект");
     expect(service.applicationPending()).toBe(false);
     expect(router.navigate).not.toHaveBeenCalled();
 
@@ -214,7 +214,7 @@ describe("DetailProgramInfoService", () => {
     );
     setCurrentApplication({ projectId: 100, programLinkId: 202, submitted: false });
 
-    expect(service.applicationLabel()).toBe("перейти в заявку");
+    expect(service.applicationLabel()).toBe("Продолжить черновик");
     service.addNewProject(12);
     expect(router.navigate).toHaveBeenCalledExactlyOnceWith(["/office/projects/100/edit"], {
       queryParams: { editingStep: "additional", fromProgram: true, programLinkId: 202 },
@@ -228,6 +228,38 @@ describe("DetailProgramInfoService", () => {
     const registrationLink = "https://example.test/register";
 
     expect(service.getRegistrationLink(program({ registrationLink }))).toBe(registrationLink);
+  });
+
+  it("показывает кнопку внешней регистрации до завершения разрешённых сроков", () => {
+    const registrationLink = "https://example.test/register";
+    const past = new Date(Date.now() - 1_000).toISOString();
+    expect(service.getOpenRegistrationLink(program({ registrationLink }))).toBe(registrationLink);
+    expect(
+      service.getOpenRegistrationLink(
+        program({ registrationLink, datetimeRegistrationEnds: past }),
+      ),
+    ).toBeNull();
+    expect(
+      service.getOpenRegistrationLink(
+        program({ registrationLink, datetimeProjectSubmissionEnds: past }),
+      ),
+    ).toBeNull();
+  });
+
+  it("не создаёт проект из предпросмотра, после дедлайна или для другой программы", () => {
+    const fields = vi.mocked(TestBed.inject(GetProgramProjectAdditionalFieldsUseCase).execute);
+    programUI.program.set(program({ id: 12, isUserMember: true, preview: true }));
+    service.addNewProject(12);
+    programUI.program.set(
+      program({
+        id: 12,
+        isUserMember: true,
+        datetimeProjectSubmissionEnds: new Date(Date.now() - 1_000).toISOString(),
+      }),
+    );
+    service.addNewProject(12);
+    service.addNewProject(13);
+    expect(fields).not.toHaveBeenCalled();
   });
 
   it("не предлагает встроенную регистрацию без внешней ссылки", () => {

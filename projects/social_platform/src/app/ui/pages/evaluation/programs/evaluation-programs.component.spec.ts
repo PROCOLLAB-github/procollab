@@ -12,6 +12,8 @@ import { GetProgramFiltersUseCase } from "@api/program/use-cases/get-program-fil
 import { ExportFileService } from "@api/export-file/export-file.service";
 import { SolutionCabinetApplications } from "@domain/solution/solution-contract.model";
 import { fail, ok } from "@domain/shared/result.type";
+import { ProgramUpdated } from "@domain/program/program-updated.event";
+import { EventBus } from "@domain/shared/event-bus";
 import { SnackbarService } from "@domain/shared/snackbar.service";
 import { EvaluationProgramsComponent } from "./evaluation-programs.component";
 
@@ -382,9 +384,13 @@ describe("Кабинет эксперта: только реальные наз�
     );
     expect(fixture.nativeElement.querySelector('a[href^="/auth/login"]')).toBeTruthy();
   });
-  it("приглашение открывается по ссылке, отправляется однократно и обновляет профиль", () => {
+  it("приглашение открывается по ссылке, отправляется однократно и обновляет профиль и программу", () => {
     const { c, api, auth, profiles, fixture } = setup({ invitation: "19" });
     const notification = vi.spyOn(TestBed.inject(SnackbarService), "success");
+    const updateProgram = vi.fn();
+    const updates = TestBed.inject(EventBus)
+      .on<ProgramUpdated>("ProgramUpdated")
+      .subscribe(updateProgram);
     expect(c.selected()?.invitationId).toBe(19);
     const request = new Subject<{ accepted: boolean; programId: number }>();
     api.acceptOwn.mockReturnValue(request);
@@ -392,6 +398,7 @@ describe("Кабинет эксперта: только реальные наз�
     c.accept();
     expect(api.acceptOwn).toHaveBeenCalledTimes(1);
     expect(notification).not.toHaveBeenCalled();
+    expect(updateProgram).not.toHaveBeenCalled();
     c.close();
     expect(c.selected()).not.toBeNull();
     request.next({ accepted: true, programId: 8 });
@@ -401,6 +408,22 @@ describe("Кабинет эксперта: только реальные наз�
     expect(notification).toHaveBeenCalledExactlyOnceWith("Приглашение принято");
     expect(auth.fetchProfile).toHaveBeenCalledOnce();
     expect(profiles.applyProfileUpdated).toHaveBeenCalledWith({ id: 10 });
+    expect(updateProgram).toHaveBeenCalledExactlyOnceWith({
+      type: "ProgramUpdated",
+      payload: { programId: 8 },
+      occurredAt: expect.any(Date),
+    });
+    updates.unsubscribe();
+  });
+  it("сохраняет приглашение при неподтверждённом принятии", () => {
+    const { c, api, auth } = setup({ invitation: "19" });
+    const events = vi.spyOn(TestBed.inject(EventBus), "emit");
+    api.acceptOwn.mockReturnValue(of({ accepted: false, programId: 8 }));
+    c.accept();
+    expect(c.selected()?.invitationId).toBe(19);
+    expect(c.error()).toBeTruthy();
+    expect(events).not.toHaveBeenCalled();
+    expect(auth.fetchProfile).not.toHaveBeenCalled();
   });
   it("не открывает чужое приглашение; ошибка принятия остается в модалке", () => {
     const { c, api } = setup({ invitation: "999" });

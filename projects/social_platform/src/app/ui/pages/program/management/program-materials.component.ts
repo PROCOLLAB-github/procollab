@@ -147,6 +147,12 @@ export class ProgramMaterialsComponent implements OnInit {
     this.editing.set(material);
   }
 
+  dismissDialog(): void {
+    if (this.deleting()) this.closeDelete();
+    else if (this.confirmingDiscard()) this.resolveDiscard(false);
+    else this.closeEditor();
+  }
+
   closeEditor(): void {
     if (this.busy() || this.confirmingDiscard()) return;
     this.dragActive.set(false);
@@ -280,6 +286,7 @@ export class ProgramMaterialsComponent implements OnInit {
   openDelete(material: ProgramMaterial): void {
     this.resetFeedback();
     this.deleting.set(material);
+    afterNextRender(() => this.stayButton()?.nativeElement.focus(), { injector: this.injector });
   }
 
   closeDelete(): void {

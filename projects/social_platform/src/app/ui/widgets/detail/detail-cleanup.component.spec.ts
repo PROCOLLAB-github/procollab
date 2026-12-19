@@ -22,7 +22,11 @@ describe("Detail cleanup actions", () => {
   const type = signal("program");
   const submitted = signal(false);
   const pending = signal(false);
-  const label = signal("создать заявку");
+  const label = signal("Подать проект");
+  const member = signal(true);
+  const userType = signal<number | undefined>(1);
+  const manager = signal(false);
+  const expert = signal(false);
   const copyLink = vi.fn();
   const create = vi.fn();
   const profile = signal<any>({ id: 7 });
@@ -32,7 +36,11 @@ describe("Detail cleanup actions", () => {
     info.set(Program.default());
     submitted.set(false);
     pending.set(false);
-    label.set("создать заявку");
+    label.set("Подать проект");
+    member.set(true);
+    userType.set(1);
+    manager.set(false);
+    expert.set(false);
     copyLink.mockClear();
     profile.set({ id: 7 });
     create.mockClear();
@@ -59,10 +67,10 @@ describe("Detail cleanup actions", () => {
               useValue: {
                 info,
                 listType: type,
-                userType: signal(1),
-                isUserMember: signal(true),
-                isUserManager: signal(false),
-                isUserExpert: signal(false),
+                userType,
+                isUserMember: member,
+                isUserManager: manager,
+                isUserExpert: expert,
                 isInProject: signal(true),
                 isProjectAssigned: submitted,
                 isContactsModalOpen: signal(false),
@@ -78,11 +86,14 @@ describe("Detail cleanup actions", () => {
                 isMembersPage: signal(false),
                 isProjectsRatingPage: signal(false),
                 isAnalyticsPage: signal(false),
+                isPublishedSolutionsPage: signal(false),
                 isAssignProjectToProgramModalOpen: signal(false),
                 isProgramEndedModalOpen: signal(false),
                 isProgramSubmissionProjectsEndedModalOpen: signal(false),
                 applicationLabel: label,
                 applicationPending: pending,
+                applicationClosed: signal(false),
+                getOpenRegistrationLink: (program: Program) => program.registrationLink,
                 addNewProject: create,
               },
             },
@@ -103,28 +114,109 @@ describe("Detail cleanup actions", () => {
       .compileComponents();
   });
 
-  it("renders create, open-existing and submitted CTA states without changing submitted disabling", () => {
+  it("показывает действие с заявкой до сдачи и блокирует повторный запрос", () => {
     const fixture = TestBed.createComponent(DeatilComponent);
     fixture.detectChanges();
     const button = () =>
-      fixture.nativeElement.querySelector(".bar__add-project") as HTMLButtonElement;
-    expect(button().textContent).toContain("создать заявку");
-    // The unrelated deadline flag is absent for programs.
+      fixture.nativeElement.querySelector(".info__program-action") as HTMLButtonElement;
+    expect(button().textContent).toContain("Подать проект");
     expect(button().disabled).toBe(false);
     button().click();
     expect(create).toHaveBeenCalledTimes(1);
-    label.set("перейти в заявку");
+    label.set("Продолжить черновик");
     fixture.detectChanges();
-    expect(button().textContent).toContain("перейти в заявку");
+    expect(button().textContent).toContain("Продолжить черновик");
     expect(button().disabled).toBe(false);
     pending.set(true);
     fixture.detectChanges();
     expect(button().disabled).toBe(true);
     pending.set(false);
     submitted.set(true);
-    label.set("вы подали проект");
     fixture.detectChanges();
-    expect(button().disabled).toBe(true);
+    expect(button()).toBeNull();
+  });
+
+  it.each([360, 999, 1000, 1280])(
+    "показывает один вход в управление для организатора при ширине %i",
+    width => {
+      vi.stubGlobal("innerWidth", width);
+      manager.set(true);
+      info.set({ ...Program.default(), id: 20 });
+      const fixture = TestBed.createComponent(DeatilComponent);
+      fixture.detectChanges();
+      const actions = fixture.nativeElement.querySelector(".info__actions--program") as HTMLElement;
+      const links = Array.from(actions.querySelectorAll("a"), link => [
+        link.textContent?.trim(),
+        link.getAttribute("href"),
+      ]);
+      expect(links).toEqual([["Управление программой", "/office/program/20/management/analytics"]]);
+      vi.unstubAllGlobals();
+    },
+  );
+
+  it("учитывает canManageProgram без членства и ведёт в подготовку черновика", () => {
+    member.set(false);
+    info.set({ ...Program.default(), id: 20, draft: true, canManageProgram: true });
+    const fixture = TestBed.createComponent(DeatilComponent);
+    fixture.detectChanges();
+    const actions = fixture.nativeElement.querySelector(".info__actions--program") as HTMLElement;
+    expect(actions.querySelector("a")?.getAttribute("href")).toBe("/office/program/20/launch");
+    expect(actions.querySelector("button")).toBeNull();
+  });
+
+  it.each([360, 1280])(
+    "открывает кабинет оценки эксперту с фильтром программы при ширине %i",
+    width => {
+      vi.stubGlobal("innerWidth", width);
+      member.set(false);
+      expert.set(true);
+      info.set({ ...Program.default(), id: 20 });
+      const fixture = TestBed.createComponent(DeatilComponent);
+      fixture.detectChanges();
+      const links = Array.from(
+        fixture.nativeElement.querySelectorAll(
+          ".info__actions--program a",
+        ) as NodeListOf<HTMLAnchorElement>,
+        link => [link.textContent?.trim(), link.getAttribute("href")],
+      );
+      expect(links).toEqual([["Оценка проектов", "/office/evaluation?program=20"]]);
+      vi.unstubAllGlobals();
+    },
+  );
+
+  it.each([
+    [360, "mobile"],
+    [1280, "desktop"],
+  ] as const)("показывает посетителю подходящую обложку и ссылки при ширине %i", (width, cover) => {
+    vi.stubGlobal("innerWidth", width);
+    member.set(false);
+    info.set({
+      ...Program.default(),
+      id: 20,
+      mobileCoverImageAddress: "https://example.test/mobile.png",
+      coverImageAddress: "https://example.test/desktop.png",
+      registrationLink: "https://example.test/registration",
+      landingUrl: "https://example.test/program",
+      pendingExpertInvitationId: 7,
+    });
+    const fixture = TestBed.createComponent(DeatilComponent);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector(".info__program-cover-frame img")?.getAttribute("src")).toBe(
+      "https://example.test/" + cover + ".png",
+    );
+    const links = Array.from(host.querySelectorAll(".info__actions--program a"), link => [
+      link.textContent?.trim(),
+      link.getAttribute("href"),
+    ]);
+    expect(links).toEqual([
+      ["Зарегистрироваться", "https://example.test/registration"],
+      ["Подробнее", "https://example.test/program"],
+    ]);
+    expect(host.querySelector(".info__program-invitation a")?.getAttribute("href")).toBe(
+      "/office/evaluation?invitation=7",
+    );
+    vi.unstubAllGlobals();
   });
 
   it.each([7, 8])("shares the viewed profile using the existing copy-link flow (id=%s)", id => {
@@ -184,9 +276,12 @@ describe("Detail cleanup actions", () => {
 
   it("does not wait for the current profile before offering application creation", () => {
     profile.set(null);
+    userType.set(undefined);
     const fixture = TestBed.createComponent(DeatilComponent);
     fixture.detectChanges();
-    const button = fixture.nativeElement.querySelector(".bar__add-project") as HTMLButtonElement;
+    const button = fixture.nativeElement.querySelector(
+      ".info__program-action",
+    ) as HTMLButtonElement;
     expect(button.disabled).toBe(false);
     button.click();
     expect(create).toHaveBeenCalledTimes(1);

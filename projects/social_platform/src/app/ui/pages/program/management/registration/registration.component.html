@@ -122,35 +122,35 @@
           title="Внешняя форма регистрации"
           titleId="registration-connection-title"
         />
-        @if (data.connection !== undefined) {
-          @if (data.connection; as connection) {
-            @if (connection.status === "connected") {
-              <div appAlert="success" role="status">
-                <strong>Форма подключена</strong>
-                @if (data.externalUrl) {
-                  <p>{{ data.externalUrl }}</p>
-                }
-              </div>
-            } @else {
-              <div appAlert="warning" role="status">
-                <strong>Запрос отправлен администратору</strong>
-                <p>Заявка на рассмотрении. После подключения здесь появится адрес формы.</p>
-                <p>{{ connection.websiteUrl }}</p>
-              </div>
+        @if (connectionStatus() === "connected") {
+          <div appAlert="success" role="status">
+            <strong>Форма подключена</strong>
+            @if (data.externalUrl) {
+              <p>{{ data.externalUrl }}</p>
             }
-          } @else {
-            <div appAlert="warning">
-              <strong>Форма ещё не подключена</strong>
-              <p>
-                Чтобы ответы с сайта создавали участников на платформе, требуется настройка
-                интеграции.
-              </p>
-            </div>
-          }
-          <p>
-            Для лендинга можно использовать встроенную форму PROCOLLAB. Выберите этот способ
-            регистрации, чтобы получить ссылку после публикации.
-          </p>
+          </div>
+        } @else if (connectionStatus() === "requested") {
+          <div appAlert="warning" role="status">
+            <strong>Запрос отправлен администратору</strong>
+            <p>
+              Мы свяжемся с вами в ближайшее время. После подключения можно будет опубликовать
+              внешний способ регистрации.
+            </p>
+          </div>
+        } @else if (canRequestConnection()) {
+          <div appAlert="warning">
+            <strong>Форма ещё не подключена</strong>
+            <p>
+              Чтобы ответы с сайта создавали участников на платформе, требуется настройка
+              интеграции.
+            </p>
+          </div>
+        }
+        <p>
+          На лендинге можно разместить ссылку на встроенную форму PROCOLLAB — подключение для этого
+          не требуется.
+        </p>
+        @if (canRequestConnection()) {
           <button
             appButton="secondary"
             type="button"
@@ -158,10 +158,21 @@
             [disabled]="controlsLocked()"
             (click)="openConnection($event)"
           >
-            {{ data.connection ? "Открыть заявку" : "Запросить подключение" }}
+            Запросить подключение
           </button>
         }
-        <ng-content select="[registrationExternalLink]" />
+        @if (
+          externalLink() ||
+          externalLinkDirty() ||
+          connectionStatus() === "connected" ||
+          data.published?.mode === "external" ||
+          data.connection === undefined
+        ) {
+          <details>
+            <summary>Ссылка на внешнюю регистрацию</summary>
+            <ng-content select="[registrationExternalLink]" />
+          </details>
+        }
       </section>
     }
     <section class="registration__card">
@@ -197,12 +208,6 @@
             <p>Ссылка ведёт на действующую страницу регистрации.</p>
           }
         </div>
-      }
-      @if (data.published) {
-        <p>
-          Опубликована версия {{ data.publishedVersion }} ·
-          {{ data.published.mode === "native" ? "через PROCOLLAB" : "через внешний сайт" }}
-        </p>
       }
       @if (activeLink(); as link) {
         <div class="registration__link">
@@ -240,11 +245,7 @@
           [appButtonLoading]="busy()"
           (click)="save(true, $event)"
         >
-          @if (data.programDraft) {
-            {{ draft().mode === "native" ? "Сохранить анкету" : "Сохранить внешний способ" }}
-          } @else {
-            {{ draft().mode === "native" ? "Опубликовать форму" : "Опубликовать внешний способ" }}
-          }
+          {{ data.programDraft ? "Сохранить анкету" : "Опубликовать форму" }}
         </button>
       </div>
     </section>
@@ -450,10 +451,10 @@
             appButton="primary"
             type="submit"
             form="registration-connection-form"
-            [disabled]="controlsLocked() || (!!snapshot()?.connection && connectionForm.pristine)"
+            [disabled]="controlsLocked()"
             [appButtonLoading]="busy()"
           >
-            {{ snapshot()?.connection ? "Отправить изменения" : "Отправить запрос" }}
+            Отправить запрос
           </button>
         } @else if (dialog() === "archive") {
           <button appButton="secondary" type="button" (click)="close()">Отмена</button

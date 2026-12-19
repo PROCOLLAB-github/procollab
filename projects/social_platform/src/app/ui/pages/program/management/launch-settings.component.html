@@ -44,6 +44,32 @@
           }
         }
       </nav>
+      <ng-template #formActions>
+        <div class="settings__actions settings__form-actions">
+          <button
+            appButton="primary"
+            type="submit"
+            [attr.form]="'program-' + tab()"
+            [disabled]="
+              saving() ||
+              !!uploading() ||
+              !!confirmReopen() ||
+              (tab() === 'basic' ? !basic.dirty : !dates.dirty)
+            "
+            [appButtonLoading]="saving()"
+          >
+            Сохранить изменения
+          </button>
+          <button
+            appButton="secondary"
+            type="button"
+            [disabled]="saving() || !!uploading()"
+            (click)="cancelSettings()"
+          >
+            Отменить
+          </button>
+        </div>
+      </ng-template>
       @switch (tab()) {
         @case ("basic") {
           <form id="program-basic" [formGroup]="basic" (ngSubmit)="save()">
@@ -68,7 +94,7 @@
                     cdkMenuItem
                     [disabled]="saving() || !!uploading() || dirty()"
                     [attr.aria-describedby]="dirty() ? 'program-publication-dirty' : null"
-                    (cdkMenuItemTriggered)="publicationConfirm.set(true)"
+                    (cdkMenuItemTriggered)="askReturnToDraft()"
                   >
                     Вернуть в черновик
                   </button>
@@ -217,11 +243,15 @@
                 >
               </label>
             </fieldset>
+            <ng-container [ngTemplateOutlet]="formActions" />
           </form>
         }
         @case ("dates") {
           <form id="program-dates" [formGroup]="dates" (ngSubmit)="save()">
-            <fieldset [disabled]="saving() || confirmReopen()" data-program-guide="settings-dates">
+            <fieldset
+              [disabled]="saving() || !!confirmReopen()"
+              data-program-guide="settings-dates"
+            >
               <app-section-header title="Календарь программы" [alignTitleBaseline]="true">
                 <span sectionHeaderTitleAction class="settings__muted">UTC+3</span>
               </app-section-header>
@@ -254,6 +284,7 @@
                 }
               }
             </fieldset>
+            <ng-container [ngTemplateOutlet]="formActions" />
           </form>
         }
         @case ("registration") {
@@ -325,40 +356,6 @@
       @if (saved()) {
         <p appAlert="success" role="status">Изменения сохранены.</p>
       }
-      <div class="settings__actions">
-        @if (tab() === "basic" || tab() === "dates") {
-          <button
-            appButton="primary"
-            type="submit"
-            [attr.form]="'program-' + tab()"
-            [disabled]="
-              saving() ||
-              !!uploading() ||
-              confirmReopen() ||
-              (tab() === 'basic' ? !basic.dirty : !dates.dirty)
-            "
-            [appButtonLoading]="saving()"
-          >
-            Сохранить изменения
-          </button>
-          <button
-            appButton="secondary"
-            type="button"
-            [disabled]="saving() || !!uploading()"
-            (click)="cancelSettings()"
-          >
-            Отменить
-          </button>
-        }
-        @if (fromLaunch()) {
-          <a
-            appButton="secondary"
-            [routerLink]="paths.program.launch(program.id)"
-            [state]="{ focusLaunchChecklist: true }"
-            >К подготовке программы</a
-          >
-        }
-      </div>
     </section>
   }
 </main>
@@ -396,45 +393,48 @@
   </section>
 </app-modal>
 <app-modal
-  [open]="confirmReopen()"
+  [open]="!!confirmReopen()"
   labelledBy="program-reopen-title"
-  (openChange)="!$event && confirmReopen.set(false)"
+  describedBy="program-reopen-description"
+  (openChange)="!$event && closeReopen()"
 >
-  <section class="settings__dialog">
-    <app-dialog-header
-      title="Повторно открыть этапы программы?"
-      titleId="program-reopen-title"
-      (closed)="confirmReopen.set(false)"
-    />
-    <p>Изменение сроков снова откроет приём решений или оценивание.</p>
-    <div class="settings__actions">
-      <button
-        appButton="secondary"
-        type="button"
-        cdkFocusInitial
-        (click)="confirmReopen.set(false)"
-      >
-        Отмена
-      </button>
-      <button appButton="primary" type="button" (click)="save(true)">
-        Подтвердить и сохранить
-      </button>
-    </div>
-  </section>
+  @if (confirmReopen(); as confirmation) {
+    <section class="settings__dialog">
+      <app-dialog-header
+        [title]="
+          confirmation.submissionOnly
+            ? 'Снова открыть прием решений?'
+            : 'Снова открыть прием или оценивание?'
+        "
+        titleId="program-reopen-title"
+        (closed)="closeReopen()"
+      />
+      <p appAlert="warning" id="program-reopen-description">{{ confirmation.description }}</p>
+      <div class="settings__actions">
+        <button appButton="secondary" type="button" cdkFocusInitial (click)="closeReopen()">
+          Отмена
+        </button>
+        <button appButton="primary" type="button" (click)="reopenStages()">
+          {{ confirmation.submissionOnly ? "Открыть прием" : "Подтвердить и сохранить" }}
+        </button>
+      </div>
+    </section>
+  }
 </app-modal>
 <app-modal
-  [open]="publicationConfirm()"
+  [open]="!!publicationConfirm()"
   labelledBy="program-return-title"
-  (openChange)="!$event && !saving() && publicationConfirm.set(false)"
+  describedBy="program-return-description"
+  (openChange)="!$event && !saving() && publicationConfirm.set(null)"
 >
   <section class="settings__dialog" [attr.aria-busy]="saving()">
     <app-dialog-header
       title="Вернуть программу в черновик?"
       titleId="program-return-title"
       [closeDisabled]="saving()"
-      (closed)="publicationConfirm.set(false)"
+      (closed)="publicationConfirm.set(null)"
     />
-    <p>
+    <p appAlert="warning" id="program-return-description">
       Программа исчезнет из каталога и станет недоступна участникам. Участники, заявки, решения и
       оценки сохранятся. Программу можно будет опубликовать снова через подготовку к запуску.
     </p>
@@ -444,7 +444,7 @@
         type="button"
         cdkFocusInitial
         [disabled]="saving()"
-        (click)="publicationConfirm.set(false)"
+        (click)="publicationConfirm.set(null)"
       >
         Отмена
       </button>

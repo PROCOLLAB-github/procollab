@@ -75,6 +75,8 @@ type ParticipantSelection =
   | { mode: "filtered"; excludedIds: ReadonlySet<number> };
 
 const EXPORT_POLL_INTERVAL_MS = 3000;
+const LEGACY_REMOVAL_LIMIT = 500;
+const SOLUTION_REMOVAL_LIMIT = 10_000;
 const DEFAULT_ORDER = "activity_desc";
 const ACTIVITY_ORDER = [
   { value: "activity_desc", label: "Сначала активные", icon: "sort-activity-desc" },
@@ -113,6 +115,8 @@ export class ProgramManagementParticipantsComponent {
   private readonly injector = inject(Injector);
   private readonly fb = inject(FormBuilder).nonNullable;
   private readonly pageTitle = viewChild.required<ElementRef<HTMLElement>>("pageTitle");
+  private readonly bulkRemovalButton =
+    viewChild<ElementRef<HTMLButtonElement>>("bulkRemovalButton");
   private readonly program = inject(ProgramDetailMainUIInfoService).program;
   private readonly participants = inject(ProgramManagementParticipantsService);
   private readonly routeProgramId = toSignal(
@@ -141,7 +145,7 @@ export class ProgramManagementParticipantsComponent {
     return null;
   });
 
-  protected readonly pageSize = 25;
+  protected readonly pageSize = 20;
   protected readonly searchInput = linkedSignal({
     source: this.routeProgramId,
     computation: () => "",
@@ -206,6 +210,26 @@ export class ProgramManagementParticipantsComponent {
     source: this.pageScope,
     computation: (): ProgramParticipantRemovalTarget | null => null,
   });
+  protected readonly removalSelectionRequest = linkedSignal({
+    source: this.pageScope,
+    computation: (): {
+      programId: number;
+      count: number;
+      pageIds: number[];
+      excludedIds: ReadonlySet<number>;
+    } | null => null,
+  });
+  protected readonly removalSelectionError = linkedSignal({
+    source: this.pageScope,
+    computation: () => "",
+  });
+  protected readonly removalBusy = computed(
+    () => !!this.removalRequest() || !!this.removalSelectionRequest(),
+  );
+  private readonly restoringBulkRemovalFocus = linkedSignal({
+    source: this.pageScope,
+    computation: () => false,
+  });
   protected readonly removalMessage = linkedSignal({
     source: this.managerProgramId,
     computation: () => "",
@@ -235,19 +259,18 @@ export class ProgramManagementParticipantsComponent {
       ? page.data.results.filter(row => this.isSelected(row.id)).map(row => row.id)
       : [];
   });
-  protected readonly canRemoveSelection = computed(() => {
-    const page = this.pageState();
-    if (page.status !== "success") return false;
-
-    const pageIds = this.selectedPageIds();
-    return (
-      pageIds.length > 0 &&
-      pageIds.length <= this.pageSize &&
-      (this.selection().mode === "filtered"
-        ? page.data.count === page.data.results.length
-        : pageIds.length === this.selectedCount())
-    );
-  });
+  protected readonly removalLimit = computed(() =>
+    this.managerProgram()?.solutionStorageMode === "solution"
+      ? SOLUTION_REMOVAL_LIMIT
+      : LEGACY_REMOVAL_LIMIT,
+  );
+  protected readonly canRemoveSelection = computed(
+    () =>
+      this.pageState().status === "success" &&
+      this.selectedCount() > 0 &&
+      this.selectedCount() <= this.removalLimit() &&
+      !this.removalBusy(),
+  );
 
   private exportProgramId: number | null = null;
   private exportSearchRevision = 0;
@@ -334,6 +357,51 @@ export class ProgramManagementParticipantsComponent {
     });
 
     effect(onCleanup => {
+      const selection = this.removalSelectionRequest();
+      if (!selection) return;
+
+      const request = this.participants
+        .selection(selection.programId, this.selectionFilters())
+        .subscribe({
+          next: result => {
+            if (this.removalSelectionRequest() !== selection) return;
+
+            const ids = new Set(Array.isArray(result?.ids) ? result.ids : []);
+            const validIds = [...ids].every(id => Number.isSafeInteger(id) && id > 0);
+            for (const id of selection.excludedIds) ids.delete(id);
+            if (
+              !validIds ||
+              ids.size !== selection.count ||
+              selection.pageIds.some(id => !ids.has(id))
+            ) {
+              this.removalSelectionError.set(
+                "Состав выборки изменился. Обновите список участников.",
+              );
+            } else {
+              this.removalRequest.set({
+                programId: selection.programId,
+                registrationIds: [...ids],
+              });
+            }
+            this.removalSelectionRequest.set(null);
+            if (!this.removalRequest()) this.restoreBulkRemovalFocus();
+          },
+          error: error => {
+            if (this.removalSelectionRequest() !== selection) return;
+            this.removalSelectionError.set(
+              this.requestError(
+                error,
+                "Не удалось получить выбранные регистрации. Повторите попытку.",
+              ),
+            );
+            this.removalSelectionRequest.set(null);
+            this.restoreBulkRemovalFocus();
+          },
+        });
+      onCleanup(() => request.unsubscribe());
+    });
+
+    effect(onCleanup => {
       const programId = this.managerProgramId();
       const registrationId = this.selectedRegistration();
       this.answerRefresh();
@@ -342,7 +410,10 @@ export class ProgramManagementParticipantsComponent {
 
       this.answerState.set(loading());
       const request = this.participants.answers(programId, registrationId).subscribe({
-        next: answers => this.answerState.set(success(answers)),
+        next: answers => {
+          if (!answers.answers.length) this.closeAnswers();
+          else this.answerState.set(success(answers));
+        },
         error: error =>
           this.answerState.set(
             failure(this.requestError(error, "Не удалось загрузить ответы анкеты.")),
@@ -451,7 +522,7 @@ export class ProgramManagementParticipantsComponent {
   protected toggleSelection(registrationId: number, checked: boolean): void {
     const page = this.pageState();
     if (
-      this.removalRequest() ||
+      this.removalBusy() ||
       page.status !== "success" ||
       !page.data.results.some(row => row.id === registrationId)
     )
@@ -473,20 +544,14 @@ export class ProgramManagementParticipantsComponent {
 
   protected selectAllMatching(checked: boolean): void {
     const page = this.pageState();
-    if (this.removalRequest() || page.status !== "success") return;
+    if (this.removalBusy() || page.status !== "success") return;
 
     if (checked) this.selection.set({ mode: "filtered", excludedIds: new Set() });
     else this.clearSelection();
   }
 
   protected clearSelection(): void {
-    if (!this.removalRequest()) this.selection.set({ mode: "selected", ids: new Set() });
-  }
-
-  protected keepPageSelection(): void {
-    if (!this.removalRequest()) {
-      this.selection.set({ mode: "selected", ids: new Set(this.selectedPageIds()) });
-    }
+    if (!this.removalBusy()) this.selection.set({ mode: "selected", ids: new Set() });
   }
 
   protected participantActions(person: ProgramManagementParticipant): RowAction[] {
@@ -498,41 +563,75 @@ export class ProgramManagementParticipantsComponent {
         routerLink: this.paths.profile.detail(person.userId),
       });
     }
-    return [
-      ...actions,
-      { id: "answers", label: "Ответы анкеты" },
-      { id: "remove", label: "Удалить из программы", destructive: true },
-    ];
+    if (person.hasRegistrationAnswers) {
+      actions.push({ id: "answers", label: "Посмотреть анкету" });
+    }
+    actions.push({ id: "remove", label: "Удалить из программы", destructive: true });
+    return actions;
   }
 
   protected participantAction(registrationId: number, action: string): void {
     const page = this.pageState();
-    if (
-      this.managerProgramId() === null ||
-      this.removalRequest() ||
-      page.status !== "success" ||
-      !page.data.results.some(row => row.id === registrationId)
-    )
-      return;
-    if (action === "answers") this.selectedRegistration.set(registrationId);
+    if (this.managerProgramId() === null || this.removalBusy() || page.status !== "success") return;
+
+    const person = page.data.results.find(row => row.id === registrationId);
+    if (!person) return;
+    if (action === "answers" && person.hasRegistrationAnswers) {
+      this.selectedRegistration.set(registrationId);
+    }
     if (action === "remove") this.openRemoval(registrationId);
   }
 
   protected openRemoval(registrationId?: number): void {
     const programId = this.managerProgramId();
-    if (programId === null || this.removalRequest()) return;
+    if (programId === null || this.removalBusy()) return;
     if (registrationId === undefined && !this.canRemoveSelection()) return;
 
-    const registrationIds =
-      registrationId === undefined ? this.selectedPageIds() : [registrationId];
     this.removalMessage.set("");
-    this.removalRequest.set({ programId, registrationIds });
+    this.removalSelectionError.set("");
+    this.restoringBulkRemovalFocus.set(registrationId === undefined);
+    const selection = this.selection();
+    if (registrationId === undefined && selection.mode === "filtered") {
+      this.removalSelectionRequest.set({
+        programId,
+        count: this.selectedCount(),
+        pageIds: this.selectedPageIds(),
+        excludedIds: selection.excludedIds,
+      });
+      return;
+    }
+
+    if (registrationId !== undefined) {
+      this.removalRequest.set({ programId, registrationIds: [registrationId] });
+    } else if (selection.mode === "selected") {
+      this.removalRequest.set({ programId, registrationIds: [...selection.ids] });
+    }
+  }
+
+  protected closeRemoval(): void {
+    this.removalRequest.set(null);
+    this.restoreBulkRemovalFocus();
+  }
+
+  private restoreBulkRemovalFocus(): void {
+    if (!this.restoringBulkRemovalFocus()) return;
+    this.restoringBulkRemovalFocus.set(false);
+    const programId = this.managerProgramId();
+    afterNextRender(
+      () => {
+        if (this.managerProgramId() === programId) {
+          this.bulkRemovalButton()?.nativeElement.focus({ preventScroll: true });
+        }
+      },
+      { injector: this.injector },
+    );
   }
 
   protected registrationsRemoved(request: ProgramParticipantRemovalTarget, removed: number): void {
     if (request !== this.removalRequest() || request.programId !== this.managerProgramId()) return;
 
     this.removalRequest.set(null);
+    this.restoringBulkRemovalFocus.set(false);
     this.clearSelection();
     const expandedId = this.selectedRegistration();
     if (expandedId !== null && request.registrationIds.includes(expandedId)) {
@@ -571,7 +670,7 @@ export class ProgramManagementParticipantsComponent {
     if (programId === null || programId !== this.exportProgramId || !this.canExport()) return;
 
     const selection = selectedOnly ? this.selection() : null;
-    if (selectedOnly && (!this.selectedCount() || this.removalRequest())) return;
+    if (selectedOnly && (!this.selectedCount() || this.removalBusy())) return;
 
     const exportSelection =
       selection?.mode === "selected"

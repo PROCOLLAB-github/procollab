@@ -62,7 +62,7 @@
 
     label {
       display: grid;
-      gap: 8px;
+      gap: 6px;
       min-width: 0;
       font-weight: 600;
     }
@@ -71,8 +71,10 @@
       @include ui-foundation.control;
 
       width: 100%;
-      min-height: 48px;
-      padding-inline: 12px 44px;
+      min-height: 44px;
+      padding-inline: 16px 44px;
+
+      @include program-management-controls.field-text;
     }
 
     footer {
@@ -80,6 +82,7 @@
       gap: 12px;
       align-items: center;
       justify-content: space-between;
+      min-height: 44px;
     }
 
     .ui-button {
@@ -88,8 +91,6 @@
   }
 
   &__team {
-    @include program-management-controls.body-copy;
-
     position: fixed;
     inset: 0 0 0 auto;
     z-index: 110;
@@ -99,19 +100,37 @@
     padding: 24px;
     overflow: auto;
     overscroll-behavior: contain;
+    font-size: 16px;
+    line-height: normal;
     color: var(--black);
     overflow-wrap: anywhere;
     background: var(--light-white);
     border-left: 1px solid var(--medium-grey-for-outline);
 
     h2 {
-      @include program-management-controls.section-title;
+      margin: 0;
+      font-size: 16px;
+      line-height: normal;
     }
 
     h3 {
-      margin: 16px 0 0;
+      margin: 20px 0 0;
+      font-size: 12px;
+      line-height: normal;
+    }
+
+    p {
+      margin: 8px 0;
       font-size: 14px;
-      line-height: 21px;
+    }
+
+    .ui-button.ui-button {
+      @include ui-foundation.button;
+      @include program-management-controls.compact-action($mobile-padding: 12px);
+    }
+
+    .ui-alert {
+      @include program-management-controls.status-notice;
     }
   }
 
@@ -126,21 +145,14 @@
     justify-content: space-between;
   }
 
-  &__team-close.ui-button {
-    flex: 0 0 32px;
-    width: 32px;
-    min-width: 32px;
-    height: 32px;
-    min-height: 32px;
-    padding: 0;
-    border-radius: 50%;
+  &__team-heading &__team-close.ui-button {
+    flex-shrink: 0;
+    color: var(--accent);
+    border-radius: 45px;
 
-    @media (max-width: 999px) {
-      flex-basis: 44px;
-      width: 44px;
-      min-width: 44px;
-      height: 44px;
-      min-height: 44px;
+    i {
+      width: 12px;
+      height: 12px;
     }
   }
 
@@ -149,17 +161,35 @@
     padding-block: 16px;
     border-top: 1px solid var(--medium-grey-for-outline);
 
+    app-avatar {
+      flex-shrink: 0;
+    }
+  }
+
+  &__team-person {
+    min-width: 0;
+    overflow-wrap: anywhere;
+
     p {
       margin: 0 0 4px;
     }
 
-    app-avatar {
-      flex-shrink: 0;
-    }
-
     a {
+      display: inline-block;
+      padding-block: 4px;
       font-weight: 600;
       color: var(--accent-text);
+      cursor: pointer;
+    }
+
+    .program-projects__muted {
+      line-height: 1.5;
+    }
+
+    .program-projects__team-email {
+      margin-bottom: 0;
+      font-size: 12px;
+      line-height: 18px;
     }
   }
 }

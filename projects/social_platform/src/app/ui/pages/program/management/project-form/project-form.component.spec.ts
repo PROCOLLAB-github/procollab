@@ -135,7 +135,10 @@ describe("Organizer cases and common fields", () => {
     data.fields = [field];
     pending.next(data);
     await fixture.whenStable();
-    expect(fixture.nativeElement.querySelector("#sections-heading")).toBeNull();
+    const sections = fixture.nativeElement.querySelector(
+      'section[aria-labelledby="sections-heading"]',
+    );
+    expect(sections.querySelectorAll("input:disabled")).toHaveLength(4);
     component.openPreview();
     expect(component.previewForm.get("prototype")?.hasError("required")).toBe(false);
     expect(component.dirty()).toBe(false);

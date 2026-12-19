@@ -18,6 +18,10 @@ app-program-management-participants {
     @include program-management-controls.compact-action($mobile-padding: 12px);
   }
 
+  .ui-alert.ui-alert {
+    @include program-management-controls.status-notice;
+  }
+
   .ui-field.ui-field {
     @include program-management-controls.field-text;
 
@@ -89,7 +93,14 @@ app-program-management-participants {
     align-items: center;
   }
 
-  &__export-status,
+  &__export-status {
+    margin: 0;
+    color: var(--grey-for-text);
+    overflow-wrap: anywhere;
+
+    &:not(:empty) { margin-top: 12px; }
+  }
+
   &__removal-status,
   &__meta {
     margin: 4px 0;
@@ -133,7 +144,7 @@ app-program-management-participants {
     display: block;
     flex: 0 0 6px;
     height: 6px;
-    margin: -3px 2px 0;
+    margin: -3px 5px 0;
     border-right: 1px solid currentcolor;
     border-bottom: 1px solid currentcolor;
     transform: rotate(45deg);
@@ -166,12 +177,27 @@ app-program-management-participants {
       &:first-child { width: 36px; }
       &:nth-child(2) { width: 32px; }
       &:nth-child(3) { width: 19%; }
+      &:nth-child(4) { width: 23%; }
+
+      &:nth-child(5),
+      &:nth-child(6) { width: 14%; }
       &:last-child { width: 44px; }
     }
 
     a {
       font-weight: 600;
       color: var(--accent-text);
+    }
+  }
+
+  @media (min-width: 1000px) {
+    &__table td.participants__row-actions {
+      padding: 4px;
+      text-align: right;
+    }
+
+    &__header-actions .participants__export-trigger.ui-button {
+      padding: 0;
     }
   }
 
@@ -318,7 +344,8 @@ app-program-management-participants {
 .participants-dialog {
   display: grid;
   gap: 16px;
-  width: min(432px, 100%);
+  width: 432px;
+  max-width: 100%;
 
   app-dialog-header { --ui-dialog-header-margin-bottom: 0; }
 
@@ -331,13 +358,19 @@ app-program-management-participants {
   footer {
     display: flex;
     gap: 12px;
+    align-items: center;
     justify-content: space-between;
     min-height: 44px;
   }
 }
 
-.participants-filters select.ui-field.ui-field {
-  padding-block: 8px;
+.participants-filters {
+  line-height: normal;
+
+  select.ui-field.ui-field {
+    padding-block: 12px;
+    line-height: normal;
+  }
 }
 
 .participants-filters__period {

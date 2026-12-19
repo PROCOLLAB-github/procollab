@@ -110,7 +110,13 @@
         @if (submissionApplicable()) {
           <span
             >Оценено {{ readyCount() }} из {{ matchingCount() }}
-            {{ matchingCount() | pluralize: ["проекта", "проектов", "проектов"] }}</span
+            {{
+              matchingCount()
+                | pluralize
+                  : (solutionMode()
+                      ? ["решения", "решений", "решений"]
+                      : ["проекта", "проектов", "проектов"])
+            }}</span
           >
         }
         @if (updatedTime(); as time) {
@@ -134,7 +140,20 @@
       <p class="results__muted">В критериях нет баллов — рейтинг не рассчитывается.</p>
     }
     @if (!data.groups.length) {
-      <app-state title="Сданных проектов пока нет" />
+      <app-state
+        [title]="
+          solutionMode() && !submissionApplicable()
+            ? 'Оценивание не требуется'
+            : solutionMode()
+              ? 'Сданных решений пока нет'
+              : 'Сданных проектов пока нет'
+        "
+        [description]="
+          solutionMode() && !submissionApplicable()
+            ? 'В этой программе материалы сохраняются без сдачи решения.'
+            : undefined
+        "
+      />
     } @else if (!projectCount()) {
       <app-state icon="search" title="Ничего не найдено" description="Измените поиск или фильтры.">
         <button
@@ -333,9 +352,8 @@
         двух знаков.
       </p>
       <p>
-        Для места в рейтинге нужны полные оценки от разных экспертов. Требуемое число оценок —
-        {{ snapshot()?.requiredEvaluators }}. Места рассчитываются внутри кейса, равные баллы дают
-        одинаковое место.
+        Место появляется после получения {{ snapshot()?.requiredEvaluators }} полных оценок. Места
+        рассчитываются внутри кейса, равные баллы дают одинаковое место.
       </p>
     } @else {
       <fieldset class="results__scope">
@@ -367,7 +385,11 @@
       </fieldset>
       <p class="results__muted">Два листа: рейтинг и оценки экспертов.</p>
       @if (exportScope() === "current" && !projectCount()) {
-        <p appAlert="info">В текущей выборке нет проектов.</p>
+        <p appAlert="info">
+          {{
+            solutionMode() ? "В текущей выборке нет решений." : "В текущей выборке нет проектов."
+          }}
+        </p>
       }
       <button
         type="button"

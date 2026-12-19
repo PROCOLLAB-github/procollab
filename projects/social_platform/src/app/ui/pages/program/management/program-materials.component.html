@@ -90,12 +90,22 @@
 </ng-template>
 
 <app-modal
-  [open]="editing() !== null"
+  [open]="editing() !== null || deleting() !== null"
   [labelledBy]="
-    confirmingDiscard() ? 'program-material-discard-title' : 'program-material-editor-title'
+    deleting()
+      ? 'program-material-delete-title'
+      : confirmingDiscard()
+        ? 'program-material-discard-title'
+        : 'program-material-editor-title'
   "
-  [describedBy]="confirmingDiscard() ? 'program-material-discard-description' : undefined"
-  (openChange)="!$event && (confirmingDiscard() ? resolveDiscard(false) : closeEditor())"
+  [describedBy]="
+    deleting()
+      ? 'program-material-delete-description'
+      : confirmingDiscard()
+        ? 'program-material-discard-description'
+        : undefined
+  "
+  (openChange)="!$event && dismissDialog()"
 >
   @if (editing()) {
     <form
@@ -192,16 +202,7 @@
         </div>
       </section>
     }
-  }
-</app-modal>
-
-<app-modal
-  [open]="deleting() !== null"
-  labelledBy="program-material-delete-title"
-  describedBy="program-material-delete-description"
-  (openChange)="!$event && closeDelete()"
->
-  @if (deleting(); as material) {
+  } @else if (deleting(); as material) {
     <section class="materials__dialog program-launch-controls">
       <app-dialog-header
         title="Удалить материал?"
@@ -217,7 +218,13 @@
       </p>
       <ng-container [ngTemplateOutlet]="feedback" />
       <div class="materials__actions">
-        <button appButton="secondary" type="button" [disabled]="saving()" (click)="closeDelete()">
+        <button
+          #stayButton
+          appButton="secondary"
+          type="button"
+          [disabled]="saving()"
+          (click)="closeDelete()"
+        >
           Отмена
         </button>
         <button

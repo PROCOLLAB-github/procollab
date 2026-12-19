@@ -5,6 +5,7 @@ import { HttpTestingController, provideHttpClientTesting } from "@angular/common
 import { TestBed } from "@angular/core/testing";
 import { provideRouter, Router } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
+import { ProgramProjectAssignmentSelection } from "@api/program/facades/detail/program-project-assignment-selection.service";
 import { AppRoutes } from "@api/paths/app-routes";
 import { ProgramDetailMainUIInfoService } from "@api/program/facades/detail/ui/program-detail-main-ui-info.service";
 import { API_URL, CamelcaseInterceptor } from "@corelib";
@@ -179,11 +180,18 @@ describe("Список проектов программы", () => {
     await settleNavigation();
   }
 
+  function openProgramFields(): void {
+    host()
+      .querySelector<HTMLButtonElement>('button[aria-label^="Поля проекта в программе:"]')!
+      .click();
+    harness.detectChanges();
+  }
+
   function rowAction(label: string): void {
     host().querySelector<HTMLButtonElement>("app-row-actions button")!.click();
     harness.detectChanges();
     const action = Array.from(
-      document.querySelectorAll<HTMLButtonElement>('[role="menu"] button'),
+      document.querySelectorAll<HTMLElement>('[role="menu"] [role="menuitem"]'),
     ).find(item => item.textContent?.trim() === label);
     expect(action).toBeDefined();
     action!.click();
@@ -286,6 +294,7 @@ describe("Список проектов программы", () => {
     await new Promise(resolve => setTimeout(resolve, 0));
     harness.detectChanges();
     const dialog = () => document.querySelector<HTMLElement>(".project-submit-dialog")!;
+    expect(dialog().textContent).toContain("Сдать решение за участника");
     expect(dialog().textContent).toContain("Срок сдачи прошёл");
     Array.from(dialog().querySelectorAll<HTMLButtonElement>("button"))
       .find(item => item.textContent?.trim() === "Сдать решения")!
@@ -304,7 +313,69 @@ describe("Список проектов программы", () => {
     expect(host().textContent).not.toContain("Выбрано проектов");
   });
 
-  it("открывает замену экспертов одного проекта по идентификатору связи", async () => {
+  it("после ошибки массовой сдачи требует повторную проверку и показывает первые 100 проблем", async () => {
+    setProgram(12);
+    await open();
+    expectFilters().flush(filters);
+    expectProjects().flush({
+      ...allProjects,
+      count: 101,
+      next: "/next/",
+      results: [{ ...row, draft: false, submitted: false }],
+    });
+    harness.detectChanges();
+    host().querySelector<HTMLInputElement>('thead input[type="checkbox"]')!.click();
+    harness.detectChanges();
+    const ids = Array.from({ length: 101 }, (_, index) => 901 + index);
+    http
+      .expectOne(
+        req =>
+          req.method === "GET" && req.url === "/api/programs/12/management/projects/selection/",
+      )
+      .flush({
+        ids,
+        total_count: 101,
+        projects: ids.map(id => ({ id, case_name: caseName, submitted: false, draft: false })),
+      });
+    harness.detectChanges();
+    expect(host().textContent).toContain("Выбрано проектов: 101");
+    button("Сдать проекты").click();
+    harness.detectChanges();
+    const root = "/api/programs/12/management/projects/bulk/";
+    http
+      .expectOne({ method: "POST", url: root + "preview/" })
+      .flush({}, { status: 409, statusText: "Conflict" });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    harness.detectChanges();
+    const dialog = document.querySelector<HTMLElement>(".project-submit-dialog")!;
+    const action = (label: string) =>
+      Array.from(dialog.querySelectorAll("button")).find(
+        item => item.textContent?.trim() === label,
+      )!;
+    expect(action("Сдать решения").disabled).toBe(true);
+    action("Проверить повторно").click();
+    harness.detectChanges();
+    http.expectOne({ method: "POST", url: root + "preview/" }).flush({
+      items: Array.from({ length: 101 }, (_, index) => ({
+        id: 901 + index,
+        name: "Проект " + index,
+        errors: ["Заполните заявку."],
+      })),
+      ready_count: 0,
+      already_submitted_count: 0,
+      can_apply: false,
+      preview_token: null,
+    });
+    harness.detectChanges();
+    expect(dialog.querySelectorAll(".project-action__errors strong")).toHaveLength(100);
+    expect(dialog.textContent).toContain("Показаны первые 100 заявок с ошибками из 101.");
+    expect(action("Сдать решения").disabled).toBe(true);
+    http.expectNone(root + "apply/");
+    action("Отмена").click();
+    harness.detectChanges();
+  });
+
+  it("передаёт в распределение ID одного проекта и сохраняет ID связи для совместимости", async () => {
     setProgram(12);
     await open();
     expectFilters().flush(filters);
@@ -316,71 +387,44 @@ describe("Список проектов программы", () => {
     const navigate = vi.spyOn(TestBed.inject(Router), "navigate").mockResolvedValue(true);
     button("Назначить экспертов").click();
     expect(navigate).toHaveBeenCalledWith(["/office/program/12/management/projects"], {
-      queryParams: { tab: "allocation", project: 901 },
+      queryParams: { tab: "allocation" },
     });
+    expect(TestBed.inject(ProgramProjectAssignmentSelection).take(12)).toEqual([
+      expect.objectContaining({ id: 901, projectId: row.project.id }),
+    ]);
     http.expectNone("/api/programs/12/management/projects/bulk/experts/");
   });
 
-  it("загружает экспертов для выбранных связей и подтверждает только выбранных экспертов", async () => {
+  it("передаёт в распределение все проекты, выбранные по фильтрам", async () => {
     setProgram(12);
     await open();
     expectFilters().flush(filters);
-    expectProjects().flush({
-      ...allProjects,
-      count: 2,
-      results: [
-        { ...row, draft: false },
-        { ...row, program_project_id: 902, project: { ...row.project, id: 74 }, draft: false },
-      ],
-    });
+    expectProjects().flush({ ...allProjects, count: 2 });
     harness.detectChanges();
-    host()
-      .querySelectorAll<HTMLInputElement>('tbody input[type="checkbox"]')
-      .forEach(input => input.click());
+    host().querySelector<HTMLInputElement>('thead input[type="checkbox"]')!.click();
     harness.detectChanges();
+    http
+      .expectOne(req => req.url === "/api/programs/12/management/projects/selection/")
+      .flush({
+        ids: [901, 902],
+        total_count: 2,
+        projects: [
+          { id: 901, project_id: 73, case_name: caseName, submitted: true, draft: false },
+          { id: 902, project_id: 74, case_name: caseName, submitted: true, draft: false },
+        ],
+      });
+    harness.detectChanges();
+    const navigate = vi.spyOn(TestBed.inject(Router), "navigate").mockResolvedValue(true);
     button("Назначить экспертов").click();
-    harness.detectChanges();
-    const root = "/api/programs/12/management/projects/bulk/";
-    const experts = http.expectOne({ method: "POST", url: root + "experts/" });
-    expect(experts.request.body).toEqual({ ids: [901, 902] });
-    experts.flush({ experts: [{ id: 29, name: "Анна", email: "anna@example.com" }] });
-    await new Promise(resolve => setTimeout(resolve, 0));
-    harness.detectChanges();
-    const dialog = () => document.querySelector<HTMLElement>(".project-submit-dialog")!;
-    const dialogButton = (label: string) =>
-      Array.from(dialog().querySelectorAll<HTMLButtonElement>("button")).find(
-        item => item.textContent?.trim() === label,
-      )!;
-    expect(dialogButton("Проверить назначение").disabled).toBe(true);
-    dialog().querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
-    harness.detectChanges();
-    dialogButton("Проверить назначение").click();
-    const preview = http.expectOne({ method: "POST", url: root + "preview/" });
-    expect(preview.request.body).toEqual({ action: "assign", ids: [901, 902], expert_ids: [29] });
-    preview.flush({
-      items: [],
-      ready_count: 1,
-      already_submitted_count: 0,
-      after_deadline: false,
-      can_apply: true,
-      preview_token: "assign-proof",
+
+    expect(navigate).toHaveBeenCalledWith(["/office/program/12/management/projects"], {
+      queryParams: { tab: "allocation" },
     });
-    harness.detectChanges();
-    dialogButton("Подтвердить назначение").click();
-    const apply = http.expectOne({ method: "POST", url: root + "apply/" });
-    expect(apply.request.body).toEqual({
-      action: "assign",
-      ids: [901, 902],
-      expert_ids: [29],
-      preview_token: "assign-proof",
-    });
-    apply.flush(
-      { detail: "Данные изменились. Проверьте проекты заново." },
-      { status: 409, statusText: "Conflict" },
-    );
-    harness.detectChanges();
-    expect(dialog().textContent).toContain("Данные изменились");
-    expect(dialogButton("Подтвердить назначение")).toBeUndefined();
+    expect(TestBed.inject(ProgramProjectAssignmentSelection).take(12)).toEqual([
+      expect.objectContaining({ id: 901, projectId: 73 }),
+      expect.objectContaining({ id: 902, projectId: 74 }),
+    ]);
+    http.expectNone(req => req.url.includes("/bulk/"));
   });
 
   it("использует актуальные варианты кейса, серверные фильтры и страницы по 20 строк", async () => {
@@ -685,17 +729,17 @@ describe("Список проектов программы", () => {
     expectProjects({ search: "город" }).flush(allProjects);
     harness.detectChanges();
 
-    const openDeck = vi.spyOn(window, "open").mockReturnValue(null);
-    try {
-      rowAction("Открыть презентацию");
-      expect(openDeck).toHaveBeenCalledExactlyOnceWith(
-        "https://example.org/deck.pdf",
-        "_blank",
-        "noopener,noreferrer",
-      );
-    } finally {
-      openDeck.mockRestore();
-    }
+    const trigger = host().querySelector<HTMLButtonElement>("app-row-actions button")!;
+    trigger.click();
+    harness.detectChanges();
+    const presentation = document.querySelector<HTMLAnchorElement>(
+      '[role="menu"] a[aria-label="Открыть презентацию"]',
+    );
+    expect(presentation?.href).toBe("https://example.org/deck.pdf");
+    expect(presentation?.target).toBe("_blank");
+    expect(presentation?.rel).toBe("noopener noreferrer");
+    trigger.click();
+    harness.detectChanges();
     rowAction("Перейти к оценке");
     await settleNavigation();
     const router = TestBed.inject(Router);
@@ -829,6 +873,35 @@ describe("Список проектов программы", () => {
     http.expectNone("/api/programs/12/management/projects/901/submit/preview/");
   });
 
+  it("объясняет недоступные действия для программы без кейсов и сдачи решений", async () => {
+    setProgram(12);
+    await open();
+    expectFilters().flush([]);
+    expectProjects().flush({
+      ...allProjects,
+      cases_configured: false,
+      submission_applicable: false,
+      results: [{ ...row, submitted: false }],
+    });
+    harness.detectChanges();
+    host().querySelector<HTMLButtonElement>("app-row-actions button")!.click();
+    harness.detectChanges();
+    const menu = document.querySelector('[role="menu"]')!;
+    const actions = [
+      ["Перейти к оценке", "В программе нет оценивания"],
+      ["Сменить кейс", "В программе не настроены кейсы"],
+      ["Сдать решение", "В программе нет сдачи решений"],
+    ];
+    for (const [label, reason] of actions) {
+      const action = menu.querySelector(`[aria-label="${label}"]`);
+      expect(action?.getAttribute("aria-disabled")).toBe("true");
+      expect(action?.textContent).toContain(reason);
+    }
+    expect(menu.textContent).not.toContain("Детали проекта");
+    expect(menu.textContent).not.toContain("Свернуть детали");
+    expect(host().querySelector('button[aria-label^="Поля проекта в программе:"]')).toBeTruthy();
+  });
+
   it("раскрывает метаданные связи и сохраняет формат текста полей", async () => {
     setProgram(12);
     await open();
@@ -837,7 +910,7 @@ describe("Список проектов программы", () => {
     harness.detectChanges();
     http.expectNone(fieldsUrl(901));
 
-    rowAction("Детали проекта");
+    openProgramFields();
     harness.detectChanges();
     const fields = http.expectOne({ method: "GET", url: fieldsUrl(901) });
     expect(host().querySelector("#program-project-901 a")?.getAttribute("href")).toBe(
@@ -876,7 +949,7 @@ describe("Список проектов программы", () => {
     expectFilters().flush(filters);
     expectProjects().flush(allProjects);
     harness.detectChanges();
-    rowAction("Детали проекта");
+    openProgramFields();
     harness.detectChanges();
     http.expectOne(fieldsUrl(901)).flush(snapshot);
     harness.detectChanges();
@@ -912,7 +985,7 @@ describe("Список проектов программы", () => {
     const text = dialog().textContent;
     expect(text).toContain("Сохранятся оценки — 7");
     expect(text).toContain("Сохранятся назначения экспертов — 4");
-    expect(text).toContain("Будут сняты назначения экспертов — 1");
+    expect(text).toContain("Будет снято назначений экспертов без оценки: 1");
     expect(text).toContain("Алексей Петров");
     dialogButton("Отмена").click();
     harness.detectChanges();
@@ -930,9 +1003,9 @@ describe("Список проектов программы", () => {
     expect(dialog().querySelector('[role="alert"]')?.textContent).toContain(
       "Проверьте последствия ещё раз",
     );
-    expect(dialogButton("Сменить кейс")).toBeUndefined();
+    expect(dialogButton("Сменить кейс").disabled).toBe(true);
 
-    dialogButton("Проверить последствия").click();
+    dialogButton("Проверить повторно").click();
     harness.detectChanges();
     preview("fresh-preview");
     dialogButton("Сменить кейс").click();
@@ -988,7 +1061,7 @@ describe("Список проектов программы", () => {
   }
 
   async function openSubmitDialog() {
-    rowAction("Детали проекта");
+    openProgramFields();
     harness.detectChanges();
     http.expectOne(fieldsUrl(901)).flush(snapshot);
     harness.detectChanges();
@@ -1028,9 +1101,9 @@ describe("Список проектов программы", () => {
     expect(submitDialog()?.querySelector('[role="alert"]')?.textContent).toContain(
       "Проверьте готовность проекта ещё раз",
     );
-    expect(submitDialogButton("Сдать решения")).toBeUndefined();
+    expect(submitDialogButton("Сдать решения").disabled).toBe(true);
 
-    submitDialogButton("Проверить ещё раз").click();
+    submitDialogButton("Проверить повторно").click();
     harness.detectChanges();
     http.expectOne({ method: "GET", url: submitUrl + "preview/" }).flush({
       ...submitPreview,
@@ -1090,7 +1163,7 @@ describe("Список проектов программы", () => {
     expectFilters().flush([]);
     expectProjects().flush({ ...unsubmitted, submission_applicable: false });
     harness.detectChanges();
-    rowAction("Детали проекта");
+    openProgramFields();
     harness.detectChanges();
     http.expectOne(fieldsUrl(901)).flush(snapshot);
     harness.detectChanges();
@@ -1120,7 +1193,7 @@ describe("Список проектов программы", () => {
   }
 
   async function openDetachDialog() {
-    rowAction("Детали проекта");
+    openProgramFields();
     harness.detectChanges();
     http.expectOne(fieldsUrl(901)).flush(snapshot);
     harness.detectChanges();
@@ -1140,8 +1213,8 @@ describe("Список проектов программы", () => {
     expect(button("Открепить от программы")).toBeUndefined();
 
     const preview = await openDetachDialog();
-    expect(detachDialog()?.querySelector('[role="status"]')?.textContent).toContain(
-      "Проверяем последствия открепления",
+    expect(detachDialog()?.querySelector('[role="status"]:not([appAlert])')?.textContent).toContain(
+      "Проверяем проекты",
     );
     expect(detachDialogButton("Открепить проект").disabled).toBe(true);
     preview.flush(detachPreview);
@@ -1162,7 +1235,7 @@ describe("Список проектов программы", () => {
     confirm.click();
     harness.detectChanges();
     expect(detachDialogButton("Отмена").disabled).toBe(true);
-    expect(detachDialog()?.querySelector('[role="status"]')?.textContent).toContain(
+    expect(detachDialog()?.querySelector('[role="status"]:not([appAlert])')?.textContent).toContain(
       "Открепляем проект",
     );
     const stale = http.expectOne({ method: "POST", url: detachUrl + "apply/" });
@@ -1172,9 +1245,9 @@ describe("Список проектов программы", () => {
     expect(detachDialog()?.querySelector('[role="alert"]')?.textContent).toContain(
       "Проверьте последствия ещё раз",
     );
-    expect(detachDialogButton("Открепить проект")).toBeUndefined();
+    expect(detachDialogButton("Открепить проект").disabled).toBe(true);
 
-    detachDialogButton("Проверить ещё раз").click();
+    detachDialogButton("Проверить повторно").click();
     harness.detectChanges();
     http.expectOne({ method: "GET", url: detachUrl + "preview/" }).flush({
       ...detachPreview,
@@ -1213,9 +1286,9 @@ describe("Список проектов программы", () => {
     expect(detachDialog()?.querySelector('[role="alert"]')?.textContent).toContain(
       "У вас нет доступа к откреплению проекта",
     );
-    expect(detachDialogButton("Открепить проект")).toBeUndefined();
+    expect(detachDialogButton("Открепить проект").disabled).toBe(true);
 
-    detachDialogButton("Проверить ещё раз").click();
+    detachDialogButton("Проверить повторно").click();
     harness.detectChanges();
     http.expectOne({ method: "GET", url: detachUrl + "preview/" }).flush({
       ...detachPreview,
@@ -1243,7 +1316,7 @@ describe("Список проектов программы", () => {
       expectFilters().flush(filters);
       expectProjects().flush(allProjects);
       harness.detectChanges();
-      rowAction("Детали проекта");
+      openProgramFields();
       harness.detectChanges();
       http.expectOne(fieldsUrl(901)).flush({ ...snapshot, [key]: 999 });
       harness.detectChanges();
@@ -1267,7 +1340,7 @@ describe("Список проектов программы", () => {
     await search("город");
     expectProjects({ search: "город" }).flush(allProjects);
     harness.detectChanges();
-    rowAction("Детали проекта");
+    openProgramFields();
     harness.detectChanges();
     const oldDetail = http.expectOne(fieldsUrl(901));
 
@@ -1291,7 +1364,7 @@ describe("Список проектов программы", () => {
       "Не применяется",
     );
     expect(host().querySelector("#program-project-901")).toBeNull();
-    rowAction("Детали проекта");
+    openProgramFields();
     harness.detectChanges();
     http.expectOne(fieldsUrl(902)).flush({
       ...snapshot,
@@ -1315,7 +1388,7 @@ describe("Список проектов программы", () => {
     expectFilters().flush(filters);
     expectProjects().flush(allProjects);
     harness.detectChanges();
-    rowAction("Детали проекта");
+    openProgramFields();
     harness.detectChanges();
     const detail = http.expectOne(fieldsUrl(901));
 

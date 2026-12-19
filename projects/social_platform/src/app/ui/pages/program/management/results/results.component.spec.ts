@@ -2,6 +2,7 @@
 import { TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { of, Subject, throwError } from "rxjs";
+import { GetSolutionResultsUseCase } from "@api/solution/use-cases/solution-evaluation.use-cases";
 import { EvaluationUseCase } from "@api/program/use-cases/evaluation.use-case";
 import { ProgramResults, ResultProject } from "@domain/program/program-results.model";
 import { ManagementResultsComponent } from "./results.component";
@@ -54,7 +55,16 @@ function setup() {
   };
   TestBed.configureTestingModule({
     imports: [ManagementResultsComponent],
-    providers: [provideRouter([]), { provide: EvaluationUseCase, useValue: api }],
+    providers: [
+      provideRouter([]),
+      { provide: EvaluationUseCase, useValue: api },
+      {
+        provide: GetSolutionResultsUseCase,
+        useValue: {
+          execute: () => of({ ok: true, value: { ...snapshot, groups: [] } }),
+        },
+      },
+    ],
   });
   const fixture = TestBed.createComponent(ManagementResultsComponent);
   fixture.componentRef.setInput("programId", 42);
@@ -62,6 +72,22 @@ function setup() {
   return { fixture, component: fixture.componentInstance, api };
 }
 describe("Результаты программы", () => {
+  it("различает пустой рейтинг проектов, решений и программу без сдачи", () => {
+    const { fixture, component } = setup();
+    component.snapshot.set({ ...snapshot, groups: [] });
+    fixture.detectChanges();
+    const text = () => fixture.nativeElement.textContent;
+    expect(text()).toContain("Сданных проектов пока нет");
+    fixture.componentRef.setInput("solutionMode", true);
+    fixture.detectChanges();
+    expect(text()).toContain("Сданных решений пока нет");
+    expect(text()).not.toContain("Сданных проектов");
+    fixture.componentRef.setInput("submissionApplicable", false);
+    fixture.detectChanges();
+    expect(text()).toContain("Оценивание не требуется");
+    expect(text()).toContain("В этой программе материалы сохраняются без сдачи решения.");
+    expect(text()).not.toContain("Оценено 0 из 0");
+  });
   it("показывает уведомление только после скачивания и скрывает при закрытии", () => {
     const { fixture, component } = setup();
     const notice = () => fixture.nativeElement.querySelector("app-transient-notice");

@@ -23,6 +23,7 @@ import { ActivatedRoute, ParamMap, Params, Router, RouterLink } from "@angular/r
 import { AppRoutes } from "@api/paths/app-routes";
 import { ApiService } from "@corelib";
 import { ProgramManagementHeaderComponent } from "@ui/pages/program/management/management-header.component";
+import { ProgramProjectAssignmentSelection } from "@api/program/facades/detail/program-project-assignment-selection.service";
 import { ProgramDetailMainUIInfoService } from "@api/program/facades/detail/ui/program-detail-main-ui-info.service";
 import { ExportProgramCaseProjectsUseCase } from "@api/program/use-cases/export-program-case-projects.use-case";
 import { GetProgramCaseProjectsUseCase } from "@api/program/use-cases/get-program-case-projects.use-case";
@@ -43,6 +44,7 @@ import { ProgramLinkField } from "@domain/project/program-link-fields.model";
 import { AsyncState, failure, initial, loading, success } from "@domain/shared/async-state";
 import { SnackbarService } from "@domain/shared/snackbar.service";
 import {
+  AlertDirective,
   AvatarComponent,
   ButtonDirective,
   ChoiceDirective,
@@ -128,6 +130,7 @@ interface ProjectsExportRequest {
   selector: "app-program-management-projects",
   imports: [
     A11yModule,
+    AlertDirective,
     AvatarComponent,
     ButtonDirective,
     ChoiceDirective,
@@ -164,6 +167,7 @@ export class ProgramManagementProjectsComponent {
   private readonly program = inject(ProgramDetailMainUIInfoService).program;
   private readonly exportProjects = inject(ExportProgramCaseProjectsUseCase);
   private readonly getProjects = inject(GetProgramCaseProjectsUseCase);
+  private readonly assignmentSelection = inject(ProgramProjectAssignmentSelection);
   private readonly bulkProjects = inject(ProgramManagementProjectBulkService);
   private readonly getFilters = inject(GetProgramFiltersUseCase);
   private readonly getLinkFields = inject(GetProgramLinkFieldsUseCase);
@@ -273,12 +277,13 @@ export class ProgramManagementProjectsComponent {
     );
   });
   protected readonly bulkAssignmentReason = computed(() => {
-    if (!this.submissionApplicable()) return "В программе нет конкурсного оценивания.";
+    if (!this.submissionApplicable()) return "В программе нет оценивания.";
     const rows = [...this.bulkSelection().values()];
-    if (rows.some(row => row.draft)) return "В выборе есть черновики проектов.";
     if (rows.some(row => !row.submitted)) return "В выборе есть проекты без сданного решения.";
+    if (rows.some(row => row.draft))
+      return "В выборе есть черновики заявок. Команде нужно завершить оформление заявки.";
     if (new Set(rows.map(row => row.caseName)).size > 1)
-      return "Для массового назначения выберите проекты одного кейса.";
+      return "Для ручного назначения выберите проекты одного кейса.";
     return "";
   });
   private readonly returnSelection = computed(() => this.routeQueryParams().get("selected"));
@@ -684,29 +689,45 @@ export class ProgramManagementProjectsComponent {
       : !project.submitted
         ? "Решение ещё не сдано"
         : undefined;
+    const programId = this.managerProgramId();
+    const query = this.query();
     const actions: RowAction[] = [
       { id: "team", label: "Посмотреть команду" },
-      { id: "evaluation", label: "Перейти к оценке", disabled: !!reason, reason },
+      {
+        id: "evaluation",
+        label: "Перейти к оценке",
+        routerLink:
+          programId === null
+            ? undefined
+            : `${AppRoutes.program.analyticsProjects(programId)}/${project.programProjectId}/evaluation`,
+        queryParams: {
+          ...this.filterParams(query),
+          search: query.search || null,
+          offset: query.offset,
+          selected: project.programProjectId,
+        },
+        disabled: programId === null || !!reason,
+        reason,
+      },
     ];
-    if (presentationHref(project.project.presentationAddress)) {
-      actions.push({ id: "presentation", label: "Открыть презентацию" });
-    }
-    if (casesConfigured) actions.push({ id: "case", label: "Сменить кейс" });
-    if (this.submissionApplicable()) {
-      actions.push({
-        id: "submit",
-        label: "Сдать решение",
-        disabled: project.submitted,
-        reason: project.submitted ? "Решение уже сдано" : undefined,
-      });
-    }
+    const href = presentationHref(project.project.presentationAddress);
+    if (href) actions.push({ id: "presentation", label: "Открыть презентацию", href });
     actions.push(
       {
-        id: "details",
-        label:
-          this.selectedProject()?.programProjectId === project.programProjectId
-            ? "Свернуть детали"
-            : "Детали проекта",
+        id: "case",
+        label: "Сменить кейс",
+        disabled: !casesConfigured,
+        reason: !casesConfigured ? "В программе не настроены кейсы" : undefined,
+      },
+      {
+        id: "submit",
+        label: "Сдать решение",
+        disabled: !this.submissionApplicable() || project.submitted,
+        reason: project.submitted
+          ? "Решение уже сдано"
+          : !this.submissionApplicable()
+            ? "В программе нет сдачи решений"
+            : undefined,
       },
       { id: "detach", label: "Открепить от программы", destructive: true },
     );
@@ -722,14 +743,6 @@ export class ProgramManagementProjectsComponent {
           injector: this.injector,
         });
         return;
-      case "evaluation":
-        this.openEvaluation(project);
-        return;
-      case "presentation": {
-        const url = presentationHref(project.project.presentationAddress);
-        if (url) window.open(url, "_blank", "noopener,noreferrer");
-        return;
-      }
       case "case":
         this.openCaseChange(project);
         return;
@@ -739,26 +752,7 @@ export class ProgramManagementProjectsComponent {
       case "detach":
         this.openDetach(project);
         return;
-      case "details":
-        this.toggleDetails(project);
     }
-  }
-
-  private openEvaluation(project: ProgramCaseProject): void {
-    const programId = this.managerProgramId();
-    if (programId === null || !this.submissionApplicable() || !project.submitted) return;
-    const query = this.query();
-    void this.router.navigate(
-      [AppRoutes.program.analyticsProjects(programId), project.programProjectId, "evaluation"],
-      {
-        queryParams: {
-          ...this.filterParams(query),
-          search: query.search || null,
-          offset: query.offset,
-          selected: project.programProjectId,
-        },
-      },
-    );
   }
 
   protected dismissTeamOnEscape(event: KeyboardEvent): void {
@@ -826,6 +820,7 @@ export class ProgramManagementProjectsComponent {
       if (checked) {
         result.set(row.programProjectId, {
           id: row.programProjectId,
+          projectId: row.project.id,
           caseName: row.case.name,
           submitted: row.submitted,
           draft: row.draft === true,
@@ -867,14 +862,23 @@ export class ProgramManagementProjectsComponent {
       (action === "assign" && this.bulkAssignmentReason())
     )
       return;
-    if (action === "assign" && ids.length === 1) {
-      void this.router.navigate([AppRoutes.program.management(programId, "projects")], {
-        queryParams: { tab: "allocation", project: ids[0] },
-      });
+    if (action === "assign") {
+      const transfer = { programId, projects: [...this.bulkSelection().values()] };
+      this.assignmentSelection.set(transfer);
+      void this.router
+        .navigate([AppRoutes.program.management(programId, "projects")], {
+          queryParams: { tab: "allocation" },
+        })
+        .then(
+          navigated => {
+            if (!navigated) this.assignmentSelection.clear(transfer);
+          },
+          () => this.assignmentSelection.clear(transfer),
+        );
       return;
     }
     this.bulkTrigger = event.currentTarget as HTMLElement;
-    this.bulkAction.set({ programId, action, ids });
+    this.bulkAction.set({ programId, ids });
   }
 
   protected closeBulkAction(): void {
@@ -896,15 +900,10 @@ export class ProgramManagementProjectsComponent {
     if (!action || action.programId !== this.managerProgramId()) return;
     this.closeBulkAction();
     this.clearBulkSelection();
-    const submitted = action.action === "submit";
-    this.snackbar.success(
-      submitted
-        ? `Сдано проектов: ${result.changedCount}.`
-        : `Новых назначений: ${result.changedCount}.`,
-    );
+    this.snackbar.success(`Сдано проектов: ${result.changedCount}.`);
     const page = this.pageState();
     const query = this.query();
-    if (submitted && query.submission === "not_submitted" && page.status === "success") {
+    if (query.submission === "not_submitted" && page.status === "success") {
       const remaining = Math.max(0, page.data.count - result.changedCount);
       const lastOffset = Math.max(0, Math.ceil(remaining / this.pageSize) - 1) * this.pageSize;
       if (query.offset > lastOffset) {

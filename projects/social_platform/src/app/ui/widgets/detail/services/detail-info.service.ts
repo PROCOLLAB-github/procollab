@@ -89,6 +89,7 @@ export class DetailInfoService {
   });
 
   readonly isUserExpert = computed(() => {
+    if (this.listType() === "program") return this.info()?.isUserExpert === true;
     const type = this.userType();
     return type !== undefined && type === 3;
   });
@@ -168,6 +169,10 @@ export class DetailInfoService {
     );
 
     this.detailProgramInfoService.applyUpdateStage("analytics", currentUrl.includes("/analytics"));
+    this.detailProgramInfoService.applyUpdateStage(
+      "published-solutions",
+      currentUrl.includes("/published-solutions"),
+    );
 
     this.detailProjectInfoService.applyUpdateStage("team", currentUrl.includes("/team"));
     this.detailProjectInfoService.applyUpdateStage("vacancies", currentUrl.includes("/vacancies"));

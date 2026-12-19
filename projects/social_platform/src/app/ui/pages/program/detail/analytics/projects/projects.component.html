@@ -105,14 +105,14 @@
               Проекты программы
             </caption>
             <colgroup>
+              <col class="program-projects__col-select" />
               <col class="program-projects__col-number" />
-              <col class="program-projects__col-number" />
-              <col style="width: 19%" />
+              <col style="width: 20%" />
               <col style="width: 15%" />
               <col style="width: 11%" />
               <col style="width: 12%" />
-              <col style="width: 15%" />
-              <col style="width: 12%" />
+              <col style="width: 18%" />
+              <col style="width: 14%" />
               <col class="program-projects__col-actions" />
             </colgroup>
             <thead>
@@ -146,6 +146,7 @@
                 <tr
                   [id]="'project-row-' + row.programProjectId"
                   [class.program-projects__selected]="
+                    bulkSelection().has(row.programProjectId) ||
                     teamProject()?.programProjectId === row.programProjectId
                   "
                 >
@@ -170,6 +171,18 @@
                     @if (row.draft) {
                       <small class="program-projects__draft">Черновик заявки</small>
                     }
+                    <button
+                      type="button"
+                      appButton="text"
+                      [attr.aria-expanded]="expanded"
+                      [attr.aria-controls]="
+                        expanded ? 'program-project-' + row.programProjectId : null
+                      "
+                      [attr.aria-label]="'Поля проекта в программе: ' + name"
+                      (click)="toggleDetails(row)"
+                    >
+                      Поля в программе
+                    </button>
                   </td>
                   <td data-label="Руководитель">{{ row.leader?.fullName || "Лидер не указан" }}</td>
                   <td class="program-projects__submission" data-label="Сдача решения">
@@ -498,17 +511,20 @@
       @for (member of team.data.members; track member.id) {
         <div class="program-projects__team-member">
           <app-avatar [url]="presentationHref(member.avatar) ?? undefined" [size]="44" />
-          <div>
-            <a [routerLink]="profilePath(member.id)">{{ member.name }}</a>
+          <div class="program-projects__team-person">
+            <p>
+              <a [routerLink]="profilePath(member.id)">{{ member.name }}</a>
+            </p>
             <p class="program-projects__muted">{{ member.role }}</p>
-            <p>{{ member.email || "Почта не указана" }}</p>
+            <p class="program-projects__team-email">{{ member.email || "Почта не указана" }}</p>
           </div>
         </div>
       }
     } @else if (team.status === "failure") {
-      <app-state kind="error" [compact]="true" [title]="team.error">
+      <div appAlert="error">
+        <p>{{ team.error }}</p>
         <button type="button" appButton="secondary" (click)="retryTeam()">Повторить</button>
-      </app-state>
+      </div>
     } @else {
       <p role="status" aria-busy="true">Загружаем состав команды…</p>
     }

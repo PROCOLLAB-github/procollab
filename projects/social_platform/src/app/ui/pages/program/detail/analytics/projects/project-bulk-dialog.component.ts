@@ -14,24 +14,17 @@ import {
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import {
   ProgramManagementProjectBulkService,
-  ProjectBulkExpert,
   ProjectBulkPreview,
   ProjectBulkRequest,
   ProjectBulkResult,
 } from "@api/program/program-management-project-bulk.service";
 import { ModalComponent } from "@ui/primitives/modal/modal.component";
-import { AlertDirective, ButtonDirective, ChoiceDirective, DialogHeaderComponent } from "@uilib";
+import { AlertDirective, ButtonDirective, DialogHeaderComponent } from "@uilib";
 import { finalize, Observable } from "rxjs";
 
 @Component({
   selector: "app-project-bulk-dialog",
-  imports: [
-    AlertDirective,
-    ButtonDirective,
-    ChoiceDirective,
-    DialogHeaderComponent,
-    ModalComponent,
-  ],
+  imports: [AlertDirective, ButtonDirective, DialogHeaderComponent, ModalComponent],
   templateUrl: "./project-bulk-dialog.component.html",
   styleUrl: "./project-submit-dialog.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -43,10 +36,8 @@ export class ProjectBulkDialogComponent {
 
   private readonly api = inject(ProgramManagementProjectBulkService);
   private readonly destroyRef = inject(DestroyRef);
-  protected readonly experts = signal<ProjectBulkExpert[] | null>(null);
-  protected readonly selected = signal<number[]>([]);
   protected readonly preview = signal<ProjectBulkPreview | null>(null);
-  protected readonly pending = signal<"experts" | "preview" | "apply" | null>(null);
+  protected readonly pending = signal<"preview" | "apply" | null>(null);
   protected readonly error = signal("");
   protected readonly issues = computed(
     () => this.preview()?.items.filter(item => item.errors.length) ?? [],
@@ -56,33 +47,17 @@ export class ProjectBulkDialogComponent {
     this.check();
   }
 
-  protected choose(id: number, checked: boolean): void {
-    this.selected.update(ids => (checked ? [...ids, id] : ids.filter(value => value !== id)));
-    this.preview.set(null);
-    this.error.set("");
-  }
-
   protected check(): void {
     if (this.pending()) return;
     this.preview.set(null);
-    const request = this.request();
-    if (request.action === "assign") {
-      if (!this.experts()) {
-        this.run("experts", this.api.experts(request), value => this.experts.set(value.experts));
-        return;
-      }
-      if (!this.selected().length) return;
-    }
-    this.run("preview", this.api.preview(request, this.selected()), value =>
-      this.preview.set(value),
-    );
+    this.run("preview", this.api.preview(this.request()), value => this.preview.set(value));
   }
 
   protected confirm(): void {
     const preview = this.preview();
     const token = preview?.previewToken;
     if (!preview?.canApply || !token || this.pending()) return;
-    this.run("apply", this.api.apply(this.request(), this.selected(), token), value => {
+    this.run("apply", this.api.apply(this.request(), token), value => {
       this.completed.emit(value);
     });
   }
@@ -92,7 +67,7 @@ export class ProjectBulkDialogComponent {
   }
 
   private run<T>(
-    step: "experts" | "preview" | "apply",
+    step: "preview" | "apply",
     operation: Observable<T>,
     receive: (result: T) => void,
   ): void {

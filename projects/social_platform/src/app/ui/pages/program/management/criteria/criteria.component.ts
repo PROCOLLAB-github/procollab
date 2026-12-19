@@ -21,6 +21,8 @@ import {
   Validators,
 } from "@angular/forms";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { SnackbarService } from "@domain/shared/snackbar.service";
+import { userErrorMessage } from "@core/lib/models/error/user-error-message";
 import { EvaluationUseCase } from "@api/program/use-cases/evaluation.use-case";
 import {
   CriterionType,
@@ -73,7 +75,7 @@ export class ManagementCriteriaComponent {
   readonly error = signal<string | null>(null);
   readonly conflict = signal<"criteria_locked" | "stale_criteria" | null>(null);
   readonly conflictOpen = signal(false);
-  readonly saved = signal(false);
+  private readonly snackbar = inject(SnackbarService);
   readonly editing = signal<ManagementCriterion | "new" | null>(null);
   readonly editorDirty = signal(false);
   readonly editorError = signal<string | null>(null);
@@ -164,7 +166,6 @@ export class ManagementCriteriaComponent {
     this.error.set(null);
     this.conflict.set(null);
     this.conflictOpen.set(false);
-    this.saved.set(false);
   }
   async cancel(): Promise<void> {
     if (!this.dirty() || (await this.confirmDiscard()())) this.discard();
@@ -182,7 +183,6 @@ export class ManagementCriteriaComponent {
     this.editorType.set(this.editor.controls.type.value);
     this.editorDirty.set(false);
     this.editorError.set(null);
-    this.saved.set(false);
   }
   async closeEditor(): Promise<void> {
     if (this.editorDirty() && !(await this.confirmDiscard()())) return;
@@ -229,13 +229,11 @@ export class ManagementCriteriaComponent {
     if (!criterion || this.locked() || this.saving()) return;
     this.criteria.update(rows => rows.filter(c => c.id !== criterion.id));
     this.deleting.set(null);
-    this.saved.set(false);
   }
   save(): void {
     if (!this.snapshot() || this.locked() || this.saving() || !this.dirty()) return;
     this.saving.set(true);
     this.error.set(null);
-    this.saved.set(false);
     this.api
       .saveCriteria(this.programId(), this.body())
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -243,7 +241,7 @@ export class ManagementCriteriaComponent {
         next: data => {
           this.snapshot.set(data);
           this.discard();
-          this.saved.set(true);
+          this.snackbar.success("Критерии сохранены.");
           this.saving.set(false);
           this.savedAt.emit(data.updatedAt);
         },
@@ -286,7 +284,8 @@ export class ManagementCriteriaComponent {
   private errorText(e: HttpErrorResponse): string {
     if (e.status === 403 || e.status === 401)
       return "Нет доступа к управлению критериями этой программы.";
-    if (e.status === 409) return e.error?.detail ?? "Критерии изменились. Обновите данные.";
+    if (e.status === 409)
+      return userErrorMessage(e.error?.detail, "Критерии изменились. Обновите данные.");
     return e.status === 400
       ? "Проверьте названия, типы и шкалы критериев. Изменения не сохранены."
       : "Не удалось загрузить или сохранить критерии. Попробуйте ещё раз.";
