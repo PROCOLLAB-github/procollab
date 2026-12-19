@@ -1,4 +1,5 @@
 /** @format */
+
 @use "styles/responsive";
 
 .back {
@@ -6,6 +7,12 @@
   align-items: center;
   margin-block: var(--ui-back-margin-block, 20px 45px);
   cursor: pointer;
+
+  @media screen and (max-width: 999px) {
+    min-width: 44px;
+    min-height: 44px;
+    font: inherit;
+  }
 
   &__icon {
     flex-shrink: 0;
@@ -21,21 +28,16 @@
       display: unset;
     }
   }
-}
 
-// Адаптив из dev применяется только ниже desktop breakpoint.
-@media screen and (max-width: 999px) {
-  .back {
-    min-width: 44px;
-    min-height: 44px;
-    font: inherit;
-
+  @media screen and (max-width: 999px) {
     &:focus-visible {
       outline: 2px solid var(--accent-dark);
       outline-offset: 3px;
     }
   }
+}
 
+@media screen and (max-width: 999px) {
   .back--compact {
     margin: 0;
   }

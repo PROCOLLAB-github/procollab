@@ -298,6 +298,19 @@ describe("Program release settings", () => {
     }
   });
 
+  it("предупреждает об обновлении страницы только после изменения кадра", () => {
+    const { component } = setup("basic");
+    component.basic.controls.coverImageAddress.setValue("https://event.example/cover.png");
+    component.openCrop(component.brandAssets[0]);
+    const unload = () => window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+
+    expect(unload()).toBe(true);
+    component.cropFrame.set({ x: 70, y: 30, zoom: 2 });
+    expect(unload()).toBe(false);
+    component.closeCrop();
+    expect(unload()).toBe(true);
+  });
+
   it("rejects other registration protocols and keeps the editor contents after a conflicted save", () => {
     const { component, api } = setup("registration");
     const link = component.registration.controls.registrationLink;
@@ -324,7 +337,7 @@ describe("Program release settings", () => {
     const host = fixture.nativeElement as HTMLElement;
     expect(host.textContent).toContain("Способ регистрации");
     expect(host.textContent).toContain("Сохранить ссылку");
-    expect(host.textContent).toContain("Сохранить анкету");
+    expect(host.textContent).toContain("Сохранить способ регистрации");
     expect(host.textContent).not.toContain("Опубликована версия");
     expect(host.querySelector("app-management-registration details")?.hasAttribute("open")).toBe(
       false,

@@ -416,7 +416,15 @@
             @let hint = id + "-hint";
             @let invalid = previewError(field.name, control);
             <div class="project-form__preview-field">
-              <label [for]="id">{{ field.label }}{{ field.isRequired ? " *" : "" }}</label>
+              @if (field.fieldType === "radio") {
+                <span class="project-form__preview-label" [id]="id + '-label'">
+                  {{ field.label }}{{ field.isRequired ? " *" : "" }}
+                </span>
+              } @else {
+                <label class="project-form__preview-label" [for]="id">
+                  {{ field.label }}{{ field.isRequired ? " *" : "" }}
+                </label>
+              }
               @switch (field.fieldType) {
                 @case ("text") {
                   <input
@@ -424,6 +432,7 @@
                     [id]="id"
                     [formControl]="control"
                     maxlength="500"
+                    [attr.aria-required]="field.isRequired || null"
                     [attr.aria-invalid]="invalid ? 'true' : null"
                     [attr.aria-describedby]="hint"
                   />
@@ -435,6 +444,7 @@
                     [formControl]="control"
                     maxlength="300"
                     rows="3"
+                    [attr.aria-required]="field.isRequired || null"
                     [attr.aria-invalid]="invalid ? 'true' : null"
                     [attr.aria-describedby]="hint"
                   ></textarea>
@@ -444,6 +454,7 @@
                     appField
                     [id]="id"
                     [formControl]="control"
+                    [attr.aria-required]="field.isRequired || null"
                     [attr.aria-invalid]="invalid ? 'true' : null"
                     [attr.aria-describedby]="hint"
                   >
@@ -462,6 +473,7 @@
                     placeholder="https://"
                     [id]="id"
                     [formControl]="control"
+                    [attr.aria-required]="field.isRequired || null"
                     [attr.aria-invalid]="invalid ? 'true' : null"
                     [attr.aria-describedby]="hint"
                   />
@@ -496,7 +508,8 @@
                   <div
                     role="radiogroup"
                     [id]="id"
-                    [attr.aria-label]="field.label"
+                    [attr.aria-labelledby]="id + '-label'"
+                    [attr.aria-required]="field.isRequired || null"
                     [attr.aria-invalid]="invalid ? 'true' : null"
                     [attr.aria-describedby]="hint"
                   >
@@ -520,6 +533,7 @@
                     type="checkbox"
                     [id]="id"
                     [formControl]="control"
+                    [attr.aria-required]="field.isRequired || null"
                     [attr.aria-invalid]="invalid ? 'true' : null"
                     [attr.aria-describedby]="hint"
                   />

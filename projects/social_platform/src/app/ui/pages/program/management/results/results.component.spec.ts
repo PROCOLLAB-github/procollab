@@ -72,6 +72,22 @@ function setup() {
   return { fixture, component: fixture.componentInstance, api };
 }
 describe("Результаты программы", () => {
+  it.each([
+    [1, "1 полной оценки"],
+    [2, "2 полных оценок"],
+    [5, "5 полных оценок"],
+    [11, "11 полных оценок"],
+    [21, "21 полной оценки"],
+  ] as const)("склоняет квоту %i в объяснении рейтинга", async (requiredEvaluators, label) => {
+    const { fixture, component } = setup();
+    component.snapshot.set({ ...snapshot, requiredEvaluators });
+    component.openModal("formula");
+    fixture.detectChanges();
+    await vi.waitFor(() =>
+      expect(document.body.textContent?.replace(/\s+/g, " ")).toContain("после получения " + label),
+    );
+  });
+
   it("различает пустой рейтинг проектов, решений и программу без сдачи", () => {
     const { fixture, component } = setup();
     component.snapshot.set({ ...snapshot, groups: [] });

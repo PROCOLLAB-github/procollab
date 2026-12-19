@@ -125,27 +125,29 @@
               @let source = basic.controls[asset.key].value;
               <div class="settings__asset">
                 <strong>{{ asset.label }}</strong>
-                <div>
+                <div class="settings__asset-copy">
                   <p>{{ asset.dimensions }}</p>
                   <p class="settings__muted">{{ asset.hint }}</p>
                 </div>
                 @if (source) {
                   <div class="settings__actions">
-                    <img
-                      [src]="source"
+                    <span
+                      class="settings__asset-preview"
                       [class.settings__asset-avatar]="asset.frame === 'logo'"
-                      [appImageFraming]="
-                        asset.frame ? basic.controls.imageFraming.value[asset.frame] : undefined
-                      "
-                      [alt]="asset.label"
-                    />
+                    >
+                      <img
+                        [src]="source"
+                        [appImageFraming]="
+                          asset.frame ? basic.controls.imageFraming.value[asset.frame] : undefined
+                        "
+                        [alt]="asset.label"
+                      />
+                    </span>
                     <button
                       appButton="icon"
                       type="button"
-                      [attr.aria-label]="
-                        'Изменить изображение: ' + (asset.deviceLabel ?? asset.label)
-                      "
-                      [attr.title]="'Изменить изображение: ' + (asset.deviceLabel ?? asset.label)"
+                      [attr.aria-label]="'Изменить изображение: ' + asset.label"
+                      [attr.title]="'Изменить изображение: ' + asset.label"
                       [disabled]="saving() || !!uploading()"
                       (click)="openCrop(asset)"
                     >
@@ -162,7 +164,7 @@
                   >
                     <div>
                       <p class="settings__dropzone-title">Перетащите изображение сюда</p>
-                      <p class="settings__muted">{{ imageFormats }}</p>
+                      <p class="settings__muted settings__asset-formats">{{ imageFormats }}</p>
                     </div>
                     <input
                       #file
@@ -230,7 +232,7 @@
                 }
               </div>
             </section>
-            <fieldset class="settings__links" [disabled]="saving() || !!uploading()">
+            <fieldset [disabled]="saving() || !!uploading()">
               <label>
                 Презентация или положение
                 <input appField type="url" formControlName="presentationAddress" />
@@ -253,7 +255,7 @@
               data-program-guide="settings-dates"
             >
               <app-section-header title="Календарь программы" [alignTitleBaseline]="true">
-                <span sectionHeaderTitleAction class="settings__muted">UTC+3</span>
+                <span sectionHeaderTitleAction class="settings__timezone">UTC+3</span>
               </app-section-header>
               @for (field of dateFields; track field.key) {
                 @let error = dateError(field.key);

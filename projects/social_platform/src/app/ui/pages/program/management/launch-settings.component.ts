@@ -71,7 +71,6 @@ const BRAND_ASSETS = [
     key: "coverImageAddress",
     frame: "cover",
     label: "Обложка программы",
-    deviceLabel: "Компьютер",
     dimensions: "Рекомендуемый размер: 1800 × 320 px (примерно 5,6:1).",
     hint: "Показывается в шапке программы на компьютере.",
   },
@@ -79,7 +78,6 @@ const BRAND_ASSETS = [
     key: "mobileCoverImageAddress",
     frame: "mobileCover",
     label: "Обложка для телефона",
-    deviceLabel: "Телефон",
     dimensions: "Рекомендуемый размер: 960 × 400 px (примерно 2,4:1).",
     hint: "Если отдельной обложки нет, используется основная.",
   },
@@ -87,7 +85,6 @@ const BRAND_ASSETS = [
     key: "imageAddress",
     frame: "logo",
     label: "Аватар программы",
-    deviceLabel: null,
     dimensions: "Рекомендуемый размер: 512 × 512 px (1:1).",
     hint: "В карточке программы и в шапке ее страницы.",
   },
@@ -95,7 +92,6 @@ const BRAND_ASSETS = [
     key: "advertisementImageAddress",
     frame: null,
     label: "Баннер регистрации",
-    deviceLabel: null,
     dimensions: "Рекомендуемая ширина: 1800 px.",
     hint: "Высоту можно выбрать любую — баннер показывается целиком и не обрезается. Его видят будущие участники программы.",
   },
@@ -311,7 +307,7 @@ export class ProgramLaunchSettingsComponent {
 
   protected dirty(): boolean {
     return (
-      !!this.crop()?.file ||
+      this.hasUnsavedCrop() ||
       this.basic.dirty ||
       this.dates.dirty ||
       this.registration.dirty ||
@@ -321,6 +317,17 @@ export class ProgramLaunchSettingsComponent {
       !!this.projectFormEditor()?.dirty() ||
       (this.tab() === "project-form" && this.solutionFormStatus().dirty)
     );
+  }
+
+  private hasUnsavedCrop(): boolean {
+    const crop = this.crop();
+    if (!crop) return false;
+    if (crop.file) return true;
+    const kind = crop.asset.frame;
+    if (!kind) return false;
+    const original = { ...DEFAULT_IMAGE_FRAME, ...this.basic.controls.imageFraming.value[kind] };
+    const frame = this.cropFrame();
+    return frame.x !== original.x || frame.y !== original.y || frame.zoom !== original.zoom;
   }
 
   private isBusy(): boolean {
@@ -366,7 +373,10 @@ export class ProgramLaunchSettingsComponent {
   }
   @HostListener("window:beforeunload", ["$event"])
   beforeUnload(event: BeforeUnloadEvent): void {
-    if (this.dirty() || this.isBusy()) event.preventDefault();
+    if (this.dirty() || this.isBusy()) {
+      event.preventDefault();
+      event.returnValue = "";
+    }
   }
 
   readonly confirmDiscardInvitation = async () =>

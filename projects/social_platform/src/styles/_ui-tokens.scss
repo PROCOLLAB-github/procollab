@@ -186,6 +186,12 @@ app-program-preview-toolbar
   --ui-header-shadow: 5px 5px 50px rgb(196 196 196 / 15%);
   --ui-composer-shadow: 4px -4px 4px rgb(51 51 51 / 20%);
 
+  &[data-theme="dark"] {
+    --ui-accent: var(--accent-text);
+    --ui-on-accent: #110a20;
+    --ui-on-primary: var(--ui-on-accent);
+  }
+
   &:not([data-theme="dark"]) {
     --accent-text: #744bc6;
     --ui-primary: var(--accent-text);

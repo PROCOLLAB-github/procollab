@@ -369,7 +369,6 @@
               Email эксперта *
               <input
                 id="evaluation-expert-email"
-                cdkFocusInitial
                 appField
                 type="email"
                 [formControl]="email"
@@ -591,7 +590,7 @@
                     }
                   </label>
                 } @empty {
-                  <p>Назначить можно экспертов, принявших приглашение.</p>
+                  <p>Эксперты не найдены. Измените поиск или пригласите эксперта.</p>
                 }
                 @for (expert of historicalExperts(); track expert.expertId) {
                   <label>
@@ -609,6 +608,11 @@
                   </label>
                 }
               </fieldset>
+              <p aria-live="polite">
+                Выбрано {{ expertIds().size }}
+                {{ expertIds().size | pluralize: ["эксперт", "эксперта", "экспертов"] }} · Лимит на
+                проект: {{ workspace()?.requiredEvaluators }}
+              </p>
               <footer class="experts__actions experts__dialog-actions">
                 <button
                   appButton="secondary"

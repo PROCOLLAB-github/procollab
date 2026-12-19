@@ -98,6 +98,7 @@ app-program-management-participants {
     color: var(--grey-for-text);
     overflow-wrap: anywhere;
 
+    &:empty { display: none; }
     &:not(:empty) { margin-top: 12px; }
   }
 

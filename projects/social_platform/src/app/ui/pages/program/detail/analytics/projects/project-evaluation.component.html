@@ -1,20 +1,28 @@
 <!-- @format -->
 
-<main class="program-projects">
+<main class="evaluation-management" aria-label="Оценивание">
   @if (managerProgram(); as program) {
     <app-program-management-header
       [programId]="program.id"
       [name]="program.name"
       [draft]="program.draft === true"
       [status]="programStatus()"
-      active="projects"
+      active="evaluation"
     />
+    <nav class="evaluation-management__sections" aria-label="Разделы оценивания">
+      @for (item of sections; track item.key) {
+        <a
+          [routerLink]="paths.program.management(program.id, item.path)"
+          [queryParams]="item.query"
+          [attr.aria-current]="item.key === 'results' ? 'page' : null"
+        >
+          {{ item.label }}
+        </a>
+      }
+    </nav>
   }
 
-  <section
-    class="program-projects__list program-projects__result"
-    aria-labelledby="project-evaluation-title"
-  >
+  <section class="project-evaluation" aria-labelledby="project-evaluation-title">
     <a [routerLink]="listPath()" [queryParams]="listParams()">К выбранному проекту</a>
     <h2 id="project-evaluation-title">Оценка проекта</h2>
     @if (missingProgram()) {

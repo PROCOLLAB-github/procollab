@@ -1,4 +1,5 @@
 /** @format */
+import { PluralizePipe } from "@corelib";
 import { NgTemplateOutlet } from "@angular/common";
 import { HttpErrorResponse } from "@angular/common/http";
 import {
@@ -64,6 +65,7 @@ type ExpertStatusFilter = ExpertRow["status"] | "all";
   selector: "app-management-experts",
   imports: [
     NgTemplateOutlet,
+    PluralizePipe,
     ReactiveFormsModule,
     AlertDirective,
     AvatarComponent,

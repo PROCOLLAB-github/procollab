@@ -171,18 +171,6 @@
                     @if (row.draft) {
                       <small class="program-projects__draft">Черновик заявки</small>
                     }
-                    <button
-                      type="button"
-                      appButton="text"
-                      [attr.aria-expanded]="expanded"
-                      [attr.aria-controls]="
-                        expanded ? 'program-project-' + row.programProjectId : null
-                      "
-                      [attr.aria-label]="'Поля проекта в программе: ' + name"
-                      (click)="toggleDetails(row)"
-                    >
-                      Поля в программе
-                    </button>
                   </td>
                   <td data-label="Руководитель">{{ row.leader?.fullName || "Лидер не указан" }}</td>
                   <td class="program-projects__submission" data-label="Сдача решения">
@@ -213,7 +201,7 @@
                     <app-row-actions
                       data-program-guide="projects-actions"
                       [label]="'Действия проекта: ' + name"
-                      [actions]="rowActions(row, page.data.casesConfigured)"
+                      [actions]="rowActions(row, page.data.casesConfigured, expanded)"
                       (action)="rowAction(row, $event)"
                     />
                   </td>
@@ -348,7 +336,12 @@
               <strong aria-live="polite">Выбрано проектов: {{ bulkSelection().size }}</strong>
               @if (bulkAssignmentReason(); as reason) {
                 <p id="project-bulk-assignment-reason" class="program-projects__meta">
-                  {{ reason }}
+                  Назначение экспертов: {{ reason }}
+                </p>
+              }
+              @if (!submissionApplicable()) {
+                <p id="project-bulk-submission-reason" class="program-projects__meta">
+                  Сдача решений в этой программе недоступна.
                 </p>
               }
             </div>
@@ -357,6 +350,9 @@
                 type="button"
                 appButton="secondary"
                 [disabled]="bulkSelecting() || !submissionApplicable()"
+                [attr.aria-describedby]="
+                  submissionApplicable() ? null : 'project-bulk-submission-reason'
+                "
                 (click)="openBulkAction('submit', $event)"
               >
                 Сдать проекты

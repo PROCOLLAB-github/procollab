@@ -44,7 +44,7 @@
 
       <div class="participants__export">
         <p role="status" class="participants__export-status">
-          {{ exportStatusError() || exportActionError() || exportMessage() }}
+          {{ exportStatusError() || exportActionError() || exportMessage() || "" }}
         </p>
         @if (exportStatusError()) {
           <button type="button" appButton="secondary" (click)="refreshExport()">

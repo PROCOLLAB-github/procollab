@@ -210,4 +210,21 @@ describe("Материалы программы", () => {
     expect(host.textContent).toContain("Материал удалён");
     expect(host.querySelectorAll("h3 a")).toHaveLength(1);
   });
+
+  it("предупреждает об удалении ссылки и ставит фокус на отмену", async () => {
+    const { api, fixture, findButton, dialog, chooseMaterialAction } = setup();
+    vi.spyOn(TestBed.inject(InteractivityChecker), "isFocusable").mockReturnValue(true);
+    chooseMaterialAction("Расписание", "Удалить");
+    const confirmation = await dialog();
+    const cancel = findButton(confirmation, "Отмена");
+    const warning = confirmation.querySelector("#program-material-delete-description");
+    expect(confirmation.getAttribute("aria-describedby")).toBe(warning?.id);
+    expect(warning?.textContent).toContain("«Расписание» исчезнет со страницы программы.");
+    expect(warning?.textContent).not.toContain("Исходный файл");
+    await vi.waitFor(() => expect(document.activeElement).toBe(cancel));
+    cancel.click();
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
+    expect(api.delete).not.toHaveBeenCalled();
+  });
 });

@@ -210,7 +210,7 @@
         [closeDisabled]="saving()"
         (closed)="closeDelete()"
       />
-      <p id="program-material-delete-description">
+      <p id="program-material-delete-description" appAlert="warning">
         «{{ material.title }}» исчезнет со страницы программы.
         @if (material.file) {
           Исходный файл сохранится.
@@ -219,9 +219,9 @@
       <ng-container [ngTemplateOutlet]="feedback" />
       <div class="materials__actions">
         <button
-          #stayButton
           appButton="secondary"
           type="button"
+          cdkFocusInitial
           [disabled]="saving()"
           (click)="closeDelete()"
         >

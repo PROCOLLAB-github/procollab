@@ -1,6 +1,7 @@
 /** @format */
 
 import { TestBed } from "@angular/core/testing";
+import { Router } from "@angular/router";
 import { AppComponent } from "./app.component";
 import { AuthRepositoryPort } from "@domain/auth/ports/auth.repository.port";
 import { BehaviorSubject, of } from "rxjs";
@@ -41,6 +42,24 @@ describe("AppComponent", () => {
         },
       ],
     }).compileComponents();
+  });
+
+  it("не фиксирует высоту свёрнутого окна при быстром изменении размера", () => {
+    vi.spyOn(TestBed.inject(Router), "navigateByUrl").mockResolvedValue(true);
+    const fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
+    const root = document.documentElement;
+    const height = vi.spyOn(window, "innerHeight", "get");
+    try {
+      for (const value of [1, 800]) {
+        height.mockReturnValue(value);
+        window.dispatchEvent(new Event("resize"));
+      }
+      expect(root.style.getPropertyValue("--app-height")).toBe("");
+      expect(root.style.getPropertyValue("--visual-viewport-height")).toBe("800px");
+    } finally {
+      height.mockRestore();
+    }
   });
 
   it("should create the app", () => {

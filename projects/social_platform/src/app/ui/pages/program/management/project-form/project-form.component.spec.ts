@@ -105,11 +105,18 @@ describe("Organizer cases and common fields", () => {
     );
     preview.click();
     expect(component.previewOpen()).toBe(true);
+    const dialog = '[aria-labelledby="project-form-preview-title"]';
+    await fixture.whenStable();
+    await vi.waitFor(() =>
+      expect(document.querySelector(`${dialog} select[aria-required="true"]`)).toBeTruthy(),
+    );
     component.previewSubmit();
     expect(component.previewInvalid()).toBe(true);
     const caseControl = component.previewForm.controls["case"];
     expect(caseControl.hasError("required")).toBe(true);
     expect(component.previewError("case", caseControl)).toBe("Выберите кейс.");
+    await fixture.whenStable();
+    expect(document.querySelector(`${dialog} select`)?.getAttribute("aria-invalid")).toBe("true");
     component.previewDraft();
     expect(component.previewInvalid()).toBe(false);
     expect(component.previewMessage()).toContain("Черновик сохранен");

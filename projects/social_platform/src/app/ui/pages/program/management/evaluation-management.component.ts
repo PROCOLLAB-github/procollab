@@ -4,6 +4,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  HostListener,
   inject,
   signal,
   viewChild,
@@ -21,13 +22,7 @@ import { ManagementResultsComponent } from "./results/results.component";
 import { SolutionExpertsComponent } from "./experts/solution-experts.component";
 import { ManagementExpertsComponent } from "./experts/experts.component";
 import { ProgramManagementHeaderComponent } from "./management-header.component";
-
-const SECTIONS = [
-  { key: "criteria", path: "settings", query: { tab: "criteria" }, label: "Критерии" },
-  { key: "experts", path: "experts", query: null, label: "Эксперты" },
-  { key: "allocation", path: "projects", query: { tab: "allocation" }, label: "Распределение" },
-  { key: "results", path: "results", query: null, label: "Результаты" },
-] as const;
+import { EVALUATION_SECTIONS } from "./evaluation-sections";
 
 @Component({
   selector: "app-evaluation-management",
@@ -86,9 +81,10 @@ export class EvaluationManagementComponent {
       ? ""
       : programManagementStatus(program.datetimeRegistrationEnds, program.datetimeFinished);
   });
-  protected readonly sections = SECTIONS;
+  protected readonly sections = EVALUATION_SECTIONS;
   protected readonly section = computed(
-    () => SECTIONS.find(section => section.key === this.routeSection())?.key ?? "criteria",
+    () =>
+      EVALUATION_SECTIONS.find(section => section.key === this.routeSection())?.key ?? "criteria",
   );
   protected readonly expertsBusy = signal(false);
   protected readonly projectExpertsDirty = signal(false);
@@ -131,17 +127,24 @@ export class EvaluationManagementComponent {
     this.discardPending = null;
   }
 
-  canLeave(): boolean | Promise<boolean> {
+  private editState(): "busy" | "dirty" | "clean" {
     const criteria = this.criteria();
     const isExpertSection = this.section() === "experts" || this.section() === "allocation";
     const solutionMode = this.program()?.solutionStorageMode === "solution";
     const solutionExperts = isExpertSection && solutionMode ? this.solutionExpertStatus() : null;
     const projectDirty = isExpertSection && !solutionMode && this.projectExpertsDirty();
-    if (this.expertsBusy() || solutionExperts?.busy || criteria?.loading() || criteria?.saving()) {
-      return false;
-    }
-    return (
-      (!criteria?.dirty() && !solutionExperts?.dirty && !projectDirty) || this.confirmDiscard()
-    );
+    if (this.expertsBusy() || solutionExperts?.busy || criteria?.saving()) return "busy";
+    return criteria?.dirty() || solutionExperts?.dirty || projectDirty ? "dirty" : "clean";
+  }
+
+  @HostListener("window:beforeunload", ["$event"])
+  beforeUnload(event: BeforeUnloadEvent): void {
+    if (this.editState() !== "clean") event.preventDefault();
+  }
+
+  canLeave(): boolean | Promise<boolean> {
+    const state = this.editState();
+    if (state === "busy" || this.criteria()?.loading()) return false;
+    return state === "clean" || this.confirmDiscard();
   }
 }

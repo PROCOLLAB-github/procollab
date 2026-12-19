@@ -116,7 +116,14 @@
 .experts__toolbar {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px;
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
+
+  @media (max-width: 599px) {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
 }
 
 .experts__people-actions {

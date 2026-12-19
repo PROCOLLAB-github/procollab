@@ -1,8 +1,5 @@
 /** @format */
 
-import { inject as injectReleaseLayout } from "@angular/core";
-import { DesktopLayoutService as ReleaseDesktopLayoutService } from "../../../services/desktop-layout.service";
-
 import {
   ChangeDetectionStrategy,
   Component,
@@ -41,8 +38,6 @@ import { LoggerService } from "@corelib";
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BackComponent implements OnInit {
-  protected readonly releaseDesktop = injectReleaseLayout(ReleaseDesktopLayoutService).desktop;
-
   private readonly router = inject(Router);
   private readonly location = inject(Location);
   private readonly loggerService = inject(LoggerService);

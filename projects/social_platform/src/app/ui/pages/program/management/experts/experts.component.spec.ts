@@ -479,6 +479,26 @@ describe("Ручное назначение эксперта", () => {
     expect(api.saveProjectExperts).not.toHaveBeenCalled();
   });
 
+  it("отличает пустой поиск от отсутствия экспертов и сохраняет состав", async () => {
+    const { dialog, fixture, api } = await setup();
+    const search = dialog.querySelector<HTMLInputElement>('input[type="search"]')!;
+    search.value = "нет-совпадений";
+    search.dispatchEvent(new Event("input"));
+    fixture.detectChanges();
+    expect(dialog.textContent).toContain(
+      "Эксперты не найдены. Измените поиск или пригласите эксперта.",
+    );
+    expect(dialog.textContent?.replace(/\s+/g, " ")).toContain(
+      "Выбрано 2 эксперта · Лимит на проект: 2",
+    );
+    expect(dialog.querySelectorAll("fieldset input")).toHaveLength(0);
+    search.value = "";
+    search.dispatchEvent(new Event("input"));
+    fixture.detectChanges();
+    expect(dialog.querySelectorAll("fieldset input:checked")).toHaveLength(2);
+    expect(api.saveProjectExperts).not.toHaveBeenCalled();
+  });
+
   it("добавляет только новые Expert.id к выбранному Project.id", async () => {
     const { api, options, click } = await setup();
     options[2].click();

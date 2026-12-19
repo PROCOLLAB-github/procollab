@@ -128,6 +128,7 @@
       <button
         type="button"
         class="results__attention"
+        title="Работы, для которых ещё не получено нужное число полных оценок"
         [class.results__attention--active]="statusFilter.value === 'pending'"
         [attr.aria-pressed]="statusFilter.value === 'pending'"
         (click)="togglePending()"
@@ -352,7 +353,9 @@
         двух знаков.
       </p>
       <p>
-        Место появляется после получения {{ snapshot()?.requiredEvaluators }} полных оценок. Места
+        @let required = snapshot()?.requiredEvaluators ?? 1;
+        Место появляется после получения {{ required }}
+        {{ required | pluralize: ["полной оценки", "полных оценок", "полных оценок"] }}. Места
         рассчитываются внутри кейса, равные баллы дают одинаковое место.
       </p>
     } @else {

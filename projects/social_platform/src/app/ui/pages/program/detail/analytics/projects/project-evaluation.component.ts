@@ -17,6 +17,7 @@ import { ApiService } from "@corelib";
 import { ManagementCriterion } from "@domain/program/program-criteria.model";
 import { ResultProject } from "@domain/program/program-results.model";
 import { AsyncState, failure, initial, success } from "@domain/shared/async-state";
+import { EVALUATION_SECTIONS } from "@ui/pages/program/management/evaluation-sections";
 import { ProgramManagementHeaderComponent } from "@ui/pages/program/management/management-header.component";
 import { ResultProjectScoresComponent } from "@ui/pages/program/management/results/result-project-scores.component";
 import { programManagementStatus } from "@utils/program-deadlines";
@@ -43,7 +44,10 @@ interface ProjectEvaluation {
     StateComponent,
   ],
   templateUrl: "./project-evaluation.component.html",
-  styleUrls: ["./projects.component.scss", "./projects-interactions.scss"],
+  styleUrls: [
+    "../../../management/evaluation-management.component.scss",
+    "./project-evaluation.component.scss",
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProgramManagementProjectEvaluationComponent {
@@ -53,6 +57,8 @@ export class ProgramManagementProjectEvaluationComponent {
   private readonly params = toSignal(this.route.paramMap, { requireSync: true });
   private readonly returnParams = toSignal(this.route.queryParams, { requireSync: true });
   private readonly revision = signal(0);
+  protected readonly paths = AppRoutes;
+  protected readonly sections = EVALUATION_SECTIONS;
   protected readonly programId = computed(() => Number(this.params().get("programId")));
   protected readonly linkId = computed(() => Number(this.params().get("linkId")));
   protected readonly managerProgram = computed(() => {

@@ -115,6 +115,28 @@ describe("Навигация по оцениванию", () => {
     expect(redirected.fragment).toBe("project");
   });
 
+  it("защищает незавершённое редактирование критерия при перезагрузке", async () => {
+    const { harness } = await setup();
+    await harness.navigateByUrl(criteriaPath, EvaluationManagementComponent);
+    const criteria = harness.routeDebugElement!.query(By.directive(ManagementCriteriaComponent))
+      .componentInstance as ManagementCriteriaComponent;
+    const canReload = () => window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+    expect(canReload()).toBe(true);
+    criteria.edit();
+    harness.detectChanges();
+    await vi.waitFor(() =>
+      expect(document.querySelector('input[formControlName="name"]')).toBeTruthy(),
+    );
+    const name = document.querySelector<HTMLInputElement>('input[formControlName="name"]')!;
+    name.value = "Качество решения";
+    name.dispatchEvent(new Event("input", { bubbles: true }));
+    harness.detectChanges();
+    expect(criteria.editorDirty()).toBe(true);
+    expect(canReload()).toBe(false);
+    criteria.apply();
+    expect(canReload()).toBe(false);
+  });
+
   it("оставляет правки критериев после Escape и меняет вкладку после подтверждения", async () => {
     const { api, harness, router } = await setup();
     vi.spyOn(TestBed.inject(InteractivityChecker), "isFocusable").mockReturnValue(true);
@@ -183,6 +205,10 @@ describe("Навигация по оцениванию", () => {
     const email = dialog.querySelector<HTMLInputElement>("input[type=email]")!;
     email.value = "expert@example.test";
     email.dispatchEvent(new Event("input"));
+    harness.detectChanges();
+    await vi.waitFor(() =>
+      expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(false),
+    );
     dialog.querySelector<HTMLButtonElement>('[aria-label="Закрыть окно"]')!.click();
     harness.detectChanges();
     const confirm = '[aria-labelledby="evaluation-discard-title"]';

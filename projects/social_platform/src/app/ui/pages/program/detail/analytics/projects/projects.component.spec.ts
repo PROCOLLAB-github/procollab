@@ -181,10 +181,7 @@ describe("Список проектов программы", () => {
   }
 
   function openProgramFields(): void {
-    host()
-      .querySelector<HTMLButtonElement>('button[aria-label^="Поля проекта в программе:"]')!
-      .click();
-    harness.detectChanges();
+    rowAction("Поля в программе");
   }
 
   function rowAction(label: string): void {
@@ -277,6 +274,9 @@ describe("Список проектов программы", () => {
     host().querySelector<HTMLInputElement>('tbody input[type="checkbox"]')!.click();
     harness.detectChanges();
     expect(button("Назначить экспертов").disabled).toBe(true);
+    expect(host().querySelector("#project-bulk-assignment-reason")?.textContent?.trim()).toBe(
+      "Назначение экспертов: В выборе есть проекты без сданного решения.",
+    );
     button("Сдать проекты").click();
     harness.detectChanges();
     const root = "/api/programs/12/management/projects/bulk/";
@@ -373,6 +373,7 @@ describe("Список проектов программы", () => {
     http.expectNone(root + "apply/");
     action("Отмена").click();
     harness.detectChanges();
+    expect(host().textContent).toContain("Выбрано проектов: 101");
   });
 
   it("передаёт в распределение ID одного проекта и сохраняет ID связи для совместимости", async () => {
@@ -424,6 +425,44 @@ describe("Список проектов программы", () => {
       expect.objectContaining({ id: 901, projectId: 73 }),
       expect.objectContaining({ id: 902, projectId: 74 }),
     ]);
+    http.expectNone(req => req.url.includes("/bulk/"));
+  });
+
+  it.each([
+    {
+      choice: "черновика заявки",
+      secondProject: { case_name: caseName, draft: true },
+      reason: "В выборе есть черновики заявок. Команде нужно завершить оформление заявки.",
+    },
+    {
+      choice: "проектов разных кейсов",
+      secondProject: { case_name: "Другой кейс", draft: false },
+      reason: "Для ручного назначения выберите проекты одного кейса.",
+    },
+  ])("объясняет недоступность назначения при выборе $choice", async ({ secondProject, reason }) => {
+    setProgram(12);
+    await open();
+    expectFilters().flush(filters);
+    expectProjects().flush({ ...allProjects, count: 2 });
+    harness.detectChanges();
+    host().querySelector<HTMLInputElement>('thead input[type="checkbox"]')!.click();
+    harness.detectChanges();
+    http
+      .expectOne(req => req.url === "/api/programs/12/management/projects/selection/")
+      .flush({
+        ids: [901, 902],
+        total_count: 2,
+        projects: [
+          { id: 901, project_id: 73, case_name: caseName, submitted: true, draft: false },
+          { id: 902, project_id: 74, submitted: true, ...secondProject },
+        ],
+      });
+    harness.detectChanges();
+
+    const assign = button("Назначить экспертов");
+    expect(assign.disabled).toBe(true);
+    const hint = host().querySelector(`#${assign.getAttribute("aria-describedby")}`);
+    expect(hint?.textContent?.trim()).toBe(`Назначение экспертов: ${reason}`);
     http.expectNone(req => req.url.includes("/bulk/"));
   });
 
@@ -768,7 +807,25 @@ describe("Список проектов программы", () => {
     expect(host().textContent).toContain("Оценка проекта");
     expect(host().textContent).toContain("Умный город");
     expect(host().textContent).toContain("Оценок пока нет.");
-    const back = host().querySelector<HTMLAnchorElement>('a[href*="selected=901"]')!;
+    expect(
+      host().querySelector('app-program-management-header [aria-current="page"]')?.textContent,
+    ).toContain("Оценивание");
+    const navigation = host().querySelector('[aria-label="Разделы оценивания"]')!;
+    expect(
+      Array.from(navigation.querySelectorAll("a"), link => [
+        link.textContent?.trim(),
+        link.getAttribute("href"),
+        link.getAttribute("aria-current"),
+      ]),
+    ).toEqual([
+      ["Критерии", "/office/program/12/management/settings?tab=criteria", null],
+      ["Эксперты", "/office/program/12/management/experts", null],
+      ["Распределение", "/office/program/12/management/projects?tab=allocation", null],
+      ["Результаты", "/office/program/12/management/results", "page"],
+    ]);
+    const back = host().querySelector<HTMLAnchorElement>(
+      '.project-evaluation a[href*="selected=901"]',
+    )!;
     expect(back.getAttribute("href")).toContain("search=");
     back.click();
     await harness.fixture.whenStable();
@@ -778,6 +835,30 @@ describe("Список проектов программы", () => {
     harness.detectChanges();
     expect(host().querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe("город");
     expect(document.activeElement).toBe(host().querySelector("#project-row-901 a"));
+  });
+
+  it("ограничивает прямую ссылку на оценку организаторами выбранной программы", async () => {
+    setProgram(13);
+    await harness.navigateByUrl(
+      "/office/program/12/management/projects/901/evaluation",
+      ProgramManagementProjectEvaluationComponent,
+    );
+    const evaluationUrl = "/api/programs/12/management/projects/901/evaluation/";
+    const navigation = '[aria-label="Разделы оценивания"]';
+    expect(host().querySelector(navigation)).toBeNull();
+    http.expectNone(evaluationUrl);
+
+    setProgram(12);
+    harness.detectChanges();
+    const request = http.expectOne(evaluationUrl);
+    expect(host().querySelector(navigation)).toBeTruthy();
+
+    setProgram(12, false);
+    harness.detectChanges();
+    expect(request.cancelled).toBe(true);
+    expect(host().querySelector(navigation)).toBeNull();
+    expect(host().textContent).toContain("Детали оценки доступны только организаторам программы.");
+    http.expectNone(evaluationUrl);
   });
 
   it("загружает команду по связи, проверяет ответ и повторяет запрос", async () => {
@@ -897,9 +978,8 @@ describe("Список проектов программы", () => {
       expect(action?.getAttribute("aria-disabled")).toBe("true");
       expect(action?.textContent).toContain(reason);
     }
-    expect(menu.textContent).not.toContain("Детали проекта");
-    expect(menu.textContent).not.toContain("Свернуть детали");
-    expect(host().querySelector('button[aria-label^="Поля проекта в программе:"]')).toBeTruthy();
+    expect(menu.querySelector('[aria-label="Поля в программе"]')).toBeTruthy();
+    expect(button("Поля в программе")).toBeUndefined();
   });
 
   it("раскрывает метаданные связи и сохраняет формат текста полей", async () => {
@@ -924,6 +1004,8 @@ describe("Список проектов программы", () => {
     expect(host().textContent).toContain("Не заполнено");
     expect(host().querySelector("#program-project-901 dd b")).toBeNull();
     expect(host().querySelector(".program-projects__submission")?.textContent).toContain("Сдано");
+    rowAction("Свернуть поля в программе");
+    expect(host().querySelector("#program-project-901")).toBeNull();
   });
 
   it("проверяет смену кейса по идентификатору связи и обновляет список и раскрытые детали", async () => {
@@ -1084,7 +1166,7 @@ describe("Список проектов программы", () => {
     preview.flush(submitPreview);
     harness.detectChanges();
     expect(submitDialog()?.querySelector('[aria-label="Закрыть действие"]')).toBeTruthy();
-    expect(submitDialog()?.textContent).toContain("Готовы к сдаче: 1. Уже сданы: 0.");
+    expect(submitDialog()?.textContent).toContain("Проект готов к сдаче.");
     expect(submitDialog()?.textContent).toContain("Срок сдачи прошёл");
     expect(submitDialog()?.textContent).toContain("делаете исключение для этого проекта");
     expect(submitDialog()?.textContent).toContain("Участников в команде — 3");
@@ -1146,7 +1228,7 @@ describe("Список проектов программы", () => {
     });
     harness.detectChanges();
     expect(submitDialog()?.textContent).not.toContain("Срок сдачи прошёл");
-    expect(submitDialog()?.textContent).toContain("Готовы к сдаче: 0. Уже сданы: 0.");
+    expect(submitDialog()?.textContent).toContain("Проект пока не готов к сдаче.");
     expect(submitDialog()?.textContent).toContain("Команда не соответствует требованиям");
     expect(submitDialog()?.textContent).toContain("Презентация — не заполнено");
     expect(submitDialog()?.textContent).toContain("Зарегистрируйте команду.");

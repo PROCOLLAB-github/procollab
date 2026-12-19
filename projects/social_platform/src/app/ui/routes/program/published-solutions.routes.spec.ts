@@ -73,10 +73,10 @@ describe("Доступ внешнего посетителя к опублико
     "/office/program/14/solutions/501",
     "/office/program/14/solutions/501/edit",
     "/office/program/14/management/projects",
-  ])("сохраняет прежний auth guard для %s", async path => {
+  ])("требует входа и сохраняет адрес возврата для %s", async path => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl(path);
-    expect(TestBed.inject(Router).url).toBe("/auth/login");
+    expect(TestBed.inject(Router).url).toBe(`/auth/login?returnUrl=${encodeURIComponent(path)}`);
     expect(harness.routeNativeElement!.textContent).toBe("login");
   });
 });
