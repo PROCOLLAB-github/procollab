@@ -72,11 +72,14 @@ type ExpertStatusFilter = ExpertRow["status"] | "all";
     StateComponent,
   ],
   templateUrl: "./experts.component.html",
-  styleUrl: "./experts.component.scss",
+  styleUrls: ["./expert-table.scss", "./experts.component.scss"],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ManagementExpertsComponent {
   readonly programId = input.required<number>();
+  readonly floatingPosition = input<{ center: number; width: number; rosterWidth: number } | null>(
+    null,
+  );
   readonly tab = input<"experts" | "distribution">("experts");
   readonly allocationExpertId = input<number | null>(null);
   readonly allocationProjectLinkId = input<number | null>(null);
@@ -277,9 +280,15 @@ export class ManagementExpertsComponent {
   );
   protected readonly assignmentCandidates = computed(() => {
     const query = this.assignmentQuery().trim().toLocaleLowerCase("ru");
-    return this.eligibleExperts().filter(expert =>
-      `${expert.name ?? ""} ${expert.email}`.toLocaleLowerCase("ru").includes(query),
-    );
+    return (this.workspace()?.experts ?? [])
+      .filter(expert =>
+        `${expert.name ?? ""} ${expert.email}`.toLocaleLowerCase("ru").includes(query),
+      )
+      .map(expert => ({
+        expert,
+        id: expert.status === "joined" && typeof expert.id === "number" ? expert.id : null,
+        reason: this.assignmentReason(expert),
+      }));
   });
   protected readonly batchAdditions = computed(() =>
     this.projectSelection().some(project =>
@@ -561,8 +570,28 @@ export class ManagementExpertsComponent {
     this.openModal("assign-many");
   }
 
-  protected batchExpertReason(expert: ExpertRow & { id: number }): string | null {
-    if (this.expertIds().has(expert.id)) return null;
+  private assignmentReason(expert: ExpertRow): string | null {
+    const id = expert.id;
+    if (expert.status !== "joined" || typeof id !== "number") return "Приглашение еще не принято";
+    const project = this.selectedProject();
+    if (!project) return this.batchExpertReason(expert, id);
+    if (this.isProtected(id)) return "Оценка сохранена — снять назначение нельзя";
+    if (this.expertIds().has(id)) return null;
+    if (!this.isAssigned(id)) {
+      if (expert.allCases === false && !expert.caseNames?.includes(project.caseName))
+        return "Эксперт другого кейса";
+      if (
+        expert.userId &&
+        (project.teamUserIds.includes(expert.userId) || project.leaderId === expert.userId)
+      )
+        return "Проект собственной команды";
+    }
+    if (this.exceedsProjectLimit(id)) return "Достигнут лимит экспертов";
+    return null;
+  }
+
+  private batchExpertReason(expert: ExpertRow, id: number): string | null {
+    if (this.expertIds().has(id)) return null;
     const targets = this.projectSelection().filter(
       project => !project.experts.some(row => row.expertId === expert.id),
     );
@@ -586,7 +615,7 @@ export class ManagementExpertsComponent {
         return project.experts.length + additions.length >= limit;
       })
     )
-      return "Нет свободного места для эксперта в одном из проектов";
+      return "У одного из проектов нет свободных мест";
     return null;
   }
 
@@ -881,8 +910,17 @@ export class ManagementExpertsComponent {
     );
   }
 
+  private exceedsProjectLimit(id: number): boolean {
+    return (
+      !!this.selectedProject() &&
+      !this.expertIds().has(id) &&
+      this.expertIds().size >= (this.workspace()?.requiredEvaluators ?? 1) &&
+      (!this.isAssigned(id) || this.addIds().length > 0)
+    );
+  }
+
   protected toggleExpert(id: number): void {
-    if (this.busy() || this.isProtected(id)) return;
+    if (this.busy() || this.stale() || this.isProtected(id) || this.exceedsProjectLimit(id)) return;
     this.expertIds.update(ids => {
       const next = new Set(ids);
       if (next.has(id)) next.delete(id);

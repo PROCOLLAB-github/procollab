@@ -1,5 +1,5 @@
 <!-- @format -->
-<main class="evaluation-management" aria-label="Оценивание">
+<main #layout class="evaluation-management" aria-label="Оценивание">
   @if (program(); as program) {
     <app-program-management-header
       [programId]="program.id"
@@ -30,6 +30,7 @@
     } @else if (program.solutionStorageMode === "solution") {
       <app-solution-experts
         [programId]="program.id"
+        [floatingPosition]="floatingPosition()"
         [tab]="section() === 'allocation' ? 'distribution' : 'experts'"
         [allocationExpertId]="section() === 'allocation' ? allocationExpertId() : null"
         [confirmDiscard]="confirmDiscard"
@@ -40,6 +41,7 @@
     } @else {
       <app-management-experts
         [programId]="program.id"
+        [floatingPosition]="floatingPosition()"
         [tab]="section() === 'allocation' ? 'distribution' : 'experts'"
         [allocationProjectLinkId]="section() === 'allocation' ? allocationProjectLinkId() : null"
         [allocationExpertId]="section() === 'allocation' ? allocationExpertId() : null"

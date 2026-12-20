@@ -1,5 +1,7 @@
 /** @format */
 import {
+  afterNextRender,
+  ElementRef,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -91,8 +93,37 @@ export class EvaluationManagementComponent {
   protected readonly solutionExpertStatus = signal({ dirty: false, busy: false });
   protected readonly discardOpen = signal(false);
 
+  private readonly layout = viewChild.required<ElementRef<HTMLElement>>("layout");
+  protected readonly floatingPosition = signal<{
+    center: number;
+    width: number;
+    rosterWidth: number;
+  } | null>(null);
+
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.resolveDiscard(false));
+    const destroyRef = inject(DestroyRef);
+    destroyRef.onDestroy(() => this.resolveDiscard(false));
+    afterNextRender(() => {
+      const layout = this.layout().nativeElement;
+      const update = () => {
+        const { left, width } = layout.getBoundingClientRect();
+        if (width > 0) {
+          this.floatingPosition.set({
+            center: left + width / 2,
+            width: Math.min(704, width, window.innerWidth - 32),
+            rosterWidth: Math.min(848, width, window.innerWidth - 32),
+          });
+        }
+      };
+      const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+      observer?.observe(layout);
+      window.addEventListener("resize", update);
+      update();
+      destroyRef.onDestroy(() => {
+        observer?.disconnect();
+        window.removeEventListener("resize", update);
+      });
+    });
   }
 
   protected readonly confirmDiscard = (): Promise<boolean> => {

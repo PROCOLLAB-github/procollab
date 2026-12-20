@@ -396,7 +396,8 @@ export class SolutionExpertsComponent {
       this.open("scope");
       if (this.modal() !== "scope") return;
       this.bulkScope.set(true);
-      this.scopeAll.set(false);
+      // Для смешанного выбора не расширяем доступ ко всем кейсам по умолчанию.
+      this.scopeAll.set(rows.every(row => row.allCases !== false));
       this.initialScope.set(this.scopeKey());
       return;
     }

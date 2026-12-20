@@ -113,8 +113,8 @@ async function setupRoster(
   return { api, click, confirmDiscard, element, fixture };
 }
 
-async function setup(tab: "experts" | "distribution" = "distribution") {
-  const { api, click, confirmDiscard, element, fixture } = await setupRoster(tab);
+async function setup(tab: "experts" | "distribution" = "distribution", data = workspace) {
+  const { api, click, confirmDiscard, element, fixture } = await setupRoster(tab, data);
   if (tab === "experts") {
     element.querySelector<HTMLButtonElement>('[aria-label="Пригласить эксперта"]')!.click();
     fixture.detectChanges();
@@ -550,6 +550,26 @@ it("задаёт доступ к проектам без кейса при пр�
 });
 
 describe("Ручное назначение эксперта", () => {
+  it("выравнивает панель по рабочей области и убирает её при снятии выбора", async () => {
+    const { element, fixture } = await setupRoster("distribution");
+    fixture.componentRef.setInput("floatingPosition", {
+      center: 420,
+      width: 335,
+      rosterWidth: 335,
+    });
+    fixture.detectChanges();
+    const table = element.querySelector(".experts__table--allocation.experts__table--projects")!;
+    table.querySelector<HTMLInputElement>("tbody input")!.click();
+    fixture.detectChanges();
+    const panel = element.querySelector<HTMLElement>(".experts__floating--projects")!;
+    expect(panel.style.left).toBe("420px");
+    expect(panel.style.width).toBe("335px");
+    expect(panel.textContent).toContain("Выбрано проектов: 1");
+    panel.querySelector<HTMLButtonElement>('[aria-label="Снять выбор проектов"]')!.click();
+    fixture.detectChanges();
+    expect(element.querySelector(".experts__floating--projects")).toBeNull();
+  });
+
   it("показывает имя, инициалы, почту, кейсы и нагрузку эксперта при одиночном назначении", async () => {
     const { dialog, options } = await setup();
     const row = options[0].closest("label")!;
@@ -561,9 +581,40 @@ describe("Ручное назначение эксперта", () => {
     expect(row.querySelector("app-avatar")?.textContent?.trim()).toBe("З");
     expect(details.querySelector("strong")?.textContent?.trim()).toBe("Защищённый");
     expect(details.textContent).toContain("saved@example.com");
-    expect(details.textContent).toContain("Все кейсы · Осталось оценить: 0");
-    expect(details.textContent).toContain("Оценка сохранена");
+    expect(options[1].closest("label")?.textContent).toContain("Все кейсы · Осталось оценить: 1");
+    expect(details.textContent).toContain("Оценка сохранена — снять назначение нельзя");
     expect(options[0].disabled).toBe(true);
+  });
+
+  it("показывает непринятое приглашение и блокирует добавление сверх лимита до освобождения места", async () => {
+    const { api, options, fixture } = await setup("distribution", {
+      ...workspace,
+      experts: [...workspace.experts, invitation],
+    });
+    expect(options[3].disabled).toBe(true);
+    expect(options[3].closest("label")?.textContent).toContain("Приглашение еще не принято");
+    expect(options[2].disabled).toBe(true);
+    expect(options[2].closest("label")?.textContent).toContain("Достигнут лимит экспертов");
+    options[1].click();
+    fixture.detectChanges();
+    expect(options[2].disabled).toBe(false);
+    expect(options[3].disabled).toBe(true);
+    expect(api.saveProjectExperts).not.toHaveBeenCalled();
+  });
+
+  it("показывает причины блокировки для своей команды и другого кейса", async () => {
+    const { options } = await setup("distribution", {
+      ...workspace,
+      experts: [
+        ...workspace.experts,
+        { ...workspace.experts[2], id: 11, userId: 33 },
+        { ...workspace.experts[2], id: 12, allCases: false, caseNames: ["Город"] },
+      ],
+    });
+    expect(options[3].disabled).toBe(true);
+    expect(options[3].closest("label")?.textContent).toContain("Проект собственной команды");
+    expect(options[4].disabled).toBe(true);
+    expect(options[4].closest("label")?.textContent).toContain("Эксперт другого кейса");
   });
 
   it("предупреждает о назначениях сверх квоты и оставляет оценившего эксперта закреплённым", async () => {
@@ -598,7 +649,10 @@ describe("Ручное назначение эксперта", () => {
     expect(dialog.querySelector<HTMLInputElement>("fieldset input")?.disabled).toBe(true);
   });
   it("просит подтвердить закрытие ручного назначения с изменениями", async () => {
-    const { api, confirmDiscard, dialog, fixture, options } = await setup();
+    const { api, confirmDiscard, dialog, fixture, options } = await setup("distribution", {
+      ...workspace,
+      requiredEvaluators: 3,
+    });
     options[2].click();
     fixture.detectChanges();
     confirmDiscard.mockResolvedValueOnce(false);
@@ -631,7 +685,10 @@ describe("Ручное назначение эксперта", () => {
   });
 
   it("добавляет только новые Expert.id к выбранному Project.id", async () => {
-    const { api, options, click } = await setup();
+    const { api, options, click } = await setup("distribution", {
+      ...workspace,
+      requiredEvaluators: 3,
+    });
     options[2].click();
     click("Сохранить состав");
     expect(api.saveProjectExperts).toHaveBeenCalledExactlyOnceWith(12, {
@@ -643,9 +700,10 @@ describe("Ручное назначение эксперта", () => {
   });
 
   it("сохраняет защищённое назначение при подтверждённой замене", async () => {
-    const { api, options, click } = await setup();
+    const { api, options, click, fixture } = await setup();
     expect(options[0].disabled).toBe(true);
     options[1].click();
+    fixture.detectChanges();
     options[2].click();
     click("Сохранить состав");
     expect(api.saveProjectExperts).not.toHaveBeenCalled();
@@ -684,6 +742,7 @@ describe("Массовое распределение экспертов", () =>
         experts: [
           { ...workspace.experts[0], allCases: false, caseNames: ["Городская среда"] },
           { ...workspace.experts[1], allCases: false, caseNames: ["Другой кейс"] },
+          invitation,
         ],
       },
       {
@@ -707,6 +766,8 @@ describe("Массовое распределение экспертов", () =>
     expect(row.textContent).toContain("Городская среда · Осталось оценить: 0");
     expect(choices[1].disabled).toBe(true);
     expect(choices[1].closest("label")?.textContent).toContain("Эксперт другого кейса");
+    expect(choices[2].disabled).toBe(true);
+    expect(choices[2].closest("label")?.textContent).toContain("Приглашение еще не принято");
     choices[0].click();
     fixture.detectChanges();
     expect(dialog.textContent?.replace(/\s+/g, " ")).toContain(
