@@ -10,7 +10,11 @@ import {
   signal,
 } from "@angular/core";
 import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
+import { NgTemplateOutlet } from "@angular/common";
+import { presentationHref } from "@utils/program-case-analytics";
+import { expertInitials, expertScopeLabel } from "./expert-presentation";
 import { FormControl, ReactiveFormsModule, Validators } from "@angular/forms";
+import { PluralizePipe } from "@corelib";
 import { finalize, Observable } from "rxjs";
 import { EvaluationUseCase } from "@api/program/use-cases/evaluation.use-case";
 import {
@@ -24,6 +28,7 @@ import { ModalComponent } from "@ui/primitives/modal/modal.component";
 import { evaluationError } from "@utils/evaluation-workspace";
 import {
   AlertDirective,
+  AvatarComponent,
   ButtonDirective,
   ChoiceDirective,
   DialogHeaderComponent,
@@ -37,12 +42,15 @@ type AllocationStep = "options" | "plan" | "pools" | "pool" | "project";
   selector: "app-expert-allocation",
   imports: [
     AlertDirective,
+    AvatarComponent,
+    NgTemplateOutlet,
     ButtonDirective,
     ChoiceDirective,
     DialogHeaderComponent,
     ExpertQuotaComponent,
     FieldDirective,
     ModalComponent,
+    PluralizePipe,
     ReactiveFormsModule,
   ],
   templateUrl: "./expert-allocation.component.html",
@@ -50,6 +58,9 @@ type AllocationStep = "options" | "plan" | "pools" | "pool" | "project";
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ExpertAllocationComponent {
+  protected readonly href = presentationHref;
+  protected readonly initials = expertInitials;
+  protected readonly scopeLabel = expertScopeLabel;
   readonly programId = input.required<number>();
   readonly workspace = input.required<ExpertWorkspace>();
   readonly updated = output<ExpertWorkspace>();
@@ -119,12 +130,45 @@ export class ExpertAllocationComponent {
   protected readonly activeProject = computed(() =>
     this.projects().find(row => row.projectId === this.projectId()),
   );
+  protected readonly previousExperts = computed(() => {
+    const active = new Set(
+      this.workspace()
+        .experts.filter(row => row.status === "joined")
+        .map(row => row.id),
+    );
+    const query = this.query().trim().toLocaleLowerCase("ru");
+    return (this.activeProject()?.existing ?? []).filter(
+      row =>
+        !active.has(row.expertId) &&
+        `${row.name ?? ""} ${row.email}`.toLocaleLowerCase("ru").includes(query),
+    );
+  });
   protected readonly projectRoster = computed(() => {
     const project = this.activeProject();
     if (!project) return [];
     const pool = this.pools().find(item => item.caseName === project.caseName)?.expertIds ?? [];
     const existing = new Set(project.existing.map(expert => expert.expertId));
-    return this.matchingRoster(expert => pool.includes(expert.id) && !existing.has(expert.id));
+    const query = this.query().trim().toLocaleLowerCase("ru");
+    return this.workspace()
+      .experts.filter(expert =>
+        `${expert.name ?? ""} ${expert.email}`.toLocaleLowerCase("ru").includes(query),
+      )
+      .map(expert => {
+        const id = typeof expert.id === "number" && expert.status === "joined" ? expert.id : null;
+        const assigned = id !== null && existing.has(id);
+        let reason: string | null;
+        if (id === null) reason = "Приглашение еще не принято";
+        else if (assigned) reason = "Уже назначен — останется в составе";
+        else if (expert.isOrganizer) reason = "Организатора можно назначить вручную";
+        else if (!pool.includes(id)) reason = "Не выбран для этого кейса";
+        else reason = this.projectCandidateReason(expert, id);
+        return {
+          expert,
+          id,
+          reason,
+          checked: assigned || (id !== null && this.selected().includes(id)),
+        };
+      });
   });
   protected readonly poolCandidates = computed(() =>
     this.roster().filter(expert => this.scopeIncludes(expert, this.poolCase())),
@@ -144,6 +188,11 @@ export class ExpertAllocationComponent {
   protected readonly poolHasExperts = computed(() =>
     [...this.poolMissing().keys()].every(name =>
       this.pools().some(pool => pool.caseName === name && pool.expertIds.length),
+    ),
+  );
+  protected readonly canStartAllocation = computed(() =>
+    this.defaultPools().some(
+      pool => this.poolMissing().has(pool.caseName) && pool.expertIds.length > 0,
     ),
   );
   protected readonly hasOverrides = signal(false);
@@ -207,13 +256,18 @@ export class ExpertAllocationComponent {
   }
 
   protected preview(custom = false): void {
-    const pools = custom
-      ? this.pools().map(pool => ({ ...pool, expertIds: [...pool.expertIds] }))
-      : undefined;
+    if (this.busy() || this.quotaChanged()) return;
     if (!this.poolMissing().size) {
       this.show("plan");
       return;
     }
+    if (!custom && !this.canStartAllocation()) {
+      this.setupPools();
+      return;
+    }
+    const pools = custom
+      ? this.pools().map(pool => ({ ...pool, expertIds: [...pool.expertIds] }))
+      : undefined;
     this.calculate(pools, 0);
   }
 
@@ -303,7 +357,7 @@ export class ExpertAllocationComponent {
     );
   }
 
-  protected projectCandidateReason(expert: ExpertRow & { id: number }): string | null {
+  private projectCandidateReason(expert: ExpertRow, id: number): string | null {
     const currentProject = this.workspace().projects?.find(row => row.id === this.projectId());
     if (
       expert.userId &&
@@ -313,7 +367,7 @@ export class ExpertAllocationComponent {
       return "Проект собственной команды";
     }
     if (
-      !this.selected().includes(expert.id) &&
+      !this.selected().includes(id) &&
       this.selected().length + (currentProject?.experts.length ?? 0) >=
         this.workspace().requiredEvaluators
     ) {

@@ -685,11 +685,7 @@ export class ProgramManagementProjectsComponent {
     }
   }
 
-  protected rowActions(
-    project: ProgramCaseProject,
-    casesConfigured: boolean,
-    expanded: boolean,
-  ): RowAction[] {
+  protected rowActions(project: ProgramCaseProject, casesConfigured: boolean): RowAction[] {
     const reason = !this.submissionApplicable()
       ? "В программе нет оценивания"
       : !project.submitted
@@ -699,7 +695,6 @@ export class ProgramManagementProjectsComponent {
     const query = this.query();
     const actions: RowAction[] = [
       { id: "team", label: "Посмотреть команду" },
-      { id: "fields", label: expanded ? "Свернуть поля в программе" : "Поля в программе" },
       {
         id: "evaluation",
         label: "Перейти к оценке",
@@ -709,8 +704,10 @@ export class ProgramManagementProjectsComponent {
             : `${AppRoutes.program.analyticsProjects(programId)}/${project.programProjectId}/evaluation`,
         queryParams: {
           ...this.filterParams(query),
+          submission: query.submission === "all" ? null : query.submission,
+          evaluation: query.evaluation === "all" ? null : query.evaluation,
           search: query.search || null,
-          offset: query.offset,
+          offset: query.offset || null,
           selected: project.programProjectId,
         },
         disabled: programId === null || !!reason,
@@ -749,9 +746,6 @@ export class ProgramManagementProjectsComponent {
         afterNextRender(() => this.teamHeading()?.nativeElement.focus(), {
           injector: this.injector,
         });
-        return;
-      case "fields":
-        this.toggleDetails(project);
         return;
       case "case":
         this.openCaseChange(project);
@@ -928,7 +922,7 @@ export class ProgramManagementProjectsComponent {
     void this.changeQuery({ offset: Math.max(0, this.query().offset + step * this.pageSize) });
   }
 
-  private toggleDetails(project: ProgramCaseProject): void {
+  protected toggleDetails(project: ProgramCaseProject): void {
     this.selectedProject.update(selected =>
       selected?.programProjectId === project.programProjectId ? null : project,
     );

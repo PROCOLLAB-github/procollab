@@ -67,7 +67,13 @@ export interface ProgramParticipantRemovalPreview {
   participantCount: number;
   participants: { id: number; name: string }[];
   projects: { name: string; inRanking: boolean; fieldValueCount: number }[];
-  teamChanges: { name: string; membersCount: number; invitationsCount: number }[];
+  teamChanges: {
+    name: string;
+    membersCount: number;
+    invitationsCount: number;
+    members?: { id: number; name: string }[];
+    submitted?: boolean;
+  }[];
   removedAssignmentsCount: number;
   scoreCount: number;
 }

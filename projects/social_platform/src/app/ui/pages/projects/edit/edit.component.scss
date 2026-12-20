@@ -2,6 +2,10 @@
 @use "styles/responsive";
 @use "styles/typography";
 
+:host(.program-application-editor) .project__save {
+  --accent: var(--ui-primary, var(--ui-accent));
+}
+
 .project {
   position: relative;
   padding: 30px 0;

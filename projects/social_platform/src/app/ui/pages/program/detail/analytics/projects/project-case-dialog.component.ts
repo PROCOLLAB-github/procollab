@@ -13,6 +13,7 @@ import {
   signal,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { FormsModule } from "@angular/forms";
 import {
   ProgramManagementProjectCaseService,
   ProgramProjectCaseOptions,
@@ -20,7 +21,7 @@ import {
   ProgramProjectCaseTarget,
 } from "@api/program/program-management-project-case.service";
 import { ModalComponent } from "@ui/primitives/modal/modal.component";
-import { AlertDirective, ButtonDirective, DialogHeaderComponent } from "@uilib";
+import { AlertDirective, ButtonDirective, DialogHeaderComponent, FieldDirective } from "@uilib";
 import { finalize } from "rxjs";
 
 export interface ProjectCaseDialogRequest extends ProgramProjectCaseTarget {
@@ -29,7 +30,14 @@ export interface ProjectCaseDialogRequest extends ProgramProjectCaseTarget {
 
 @Component({
   selector: "app-project-case-dialog",
-  imports: [AlertDirective, ButtonDirective, DialogHeaderComponent, ModalComponent],
+  imports: [
+    AlertDirective,
+    ButtonDirective,
+    DialogHeaderComponent,
+    FieldDirective,
+    FormsModule,
+    ModalComponent,
+  ],
   templateUrl: "./project-case-dialog.component.html",
   styleUrl: "./project-case-dialog.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -46,9 +54,17 @@ export class ProjectCaseDialogComponent implements OnInit {
   protected readonly preview = signal<ProgramProjectCasePreview | null>(null);
   protected readonly pending = signal<"options" | "preview" | "apply" | null>(null);
   protected readonly error = signal("");
-  protected readonly caseChoices = computed(() => {
+  protected readonly caseOptions = computed(() => {
     const options = this.options();
-    return options?.caseOptions.filter(name => name !== options.currentCase) ?? [];
+    if (!options) return [];
+    const { currentCase, caseOptions } = options;
+    return currentCase && !caseOptions.includes(currentCase)
+      ? [currentCase, ...caseOptions]
+      : caseOptions;
+  });
+  protected readonly caseChoices = computed(() => {
+    const currentCase = this.options()?.currentCase;
+    return this.caseOptions().filter(name => name !== currentCase);
   });
 
   ngOnInit(): void {
@@ -73,7 +89,7 @@ export class ProjectCaseDialogComponent implements OnInit {
   }
 
   protected selectCase(caseName: string): void {
-    if (this.pending()) return;
+    if (this.pending() || !this.caseChoices().includes(caseName)) return;
     this.caseName.set(caseName);
     this.preview.set(null);
     this.error.set("");

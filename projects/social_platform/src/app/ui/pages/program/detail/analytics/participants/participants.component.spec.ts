@@ -56,7 +56,14 @@ describe("Список участников программы", () => {
         ]),
       ],
     }).overrideComponent(ProgramManagementHeaderComponent, {
-      add: { providers: [{ provide: ApiService, useValue: { get: () => of({ seen: [] }) } }] },
+      add: {
+        providers: [
+          {
+            provide: ApiService,
+            useValue: { get: () => of({ seen: [] }), post: () => of({ seen: [] }) },
+          },
+        ],
+      },
     });
     http = TestBed.inject(HttpTestingController);
     program = TestBed.inject(ProgramDetailMainUIInfoService).program;
@@ -255,6 +262,7 @@ describe("Список участников программы", () => {
     expect(dialogButton("Удалить из программы").disabled).toBe(true);
     preview.flush(impact);
     harness.detectChanges();
+    expect(removalDialog()?.querySelector("details")?.open).toBe(true);
     const text = removalDialog()!.textContent!;
     for (const effect of [
       "ответы из их регистрационных анкет",
@@ -268,7 +276,7 @@ describe("Список участников программы", () => {
       "в этой программе — 4",
       "Общая команда",
       "Участников к удалению — 1",
-      "Приглашений к удалению — 2",
+      "Приглашений к удалению: 2",
       "экспертов к удалению в этой программе — 3",
       "оценок в затронутых проектах — 6",
     ]) {
@@ -450,6 +458,28 @@ describe("Список участников программы", () => {
     expectPage(0).flush({ count: 0, next: null, previous: null, results: [] });
     harness.detectChanges();
     expect(harness.routeNativeElement!.textContent).toContain("В программе пока нет участников");
+  });
+
+  it("показывает имена только в затронутой команде и состояние сдачи заявки", async () => {
+    program.set({ ...Program.default(), id: 12, isUserManager: true });
+    await open();
+    expectLatestExport().flush({ job: null });
+    expectPage(0).flush({ ...emptyPage, count: 1, results: [participant] });
+    harness.detectChanges();
+    selectRegistration();
+    const preview = await openRemovalDialog();
+    preview.flush({
+      ...impact,
+      team_changes: [
+        { ...impact.team_changes[0], submitted: true, members: [{ id: 51, name: "Мария Котова" }] },
+      ],
+    });
+    harness.detectChanges();
+    const text = removalDialog()!.textContent!.replace(/\s+/g, " ");
+    expect(text).toContain("Удаляем из команды: Мария Котова");
+    expect(text).toContain("Заявка уже сдана. Сохраненные оценки не изменятся.");
+    expect(text).not.toContain("Участников к удалению — 1");
+    dialogButton("Отмена").click();
   });
 
   it("загружает анкету по ID регистрации при раскрытии и показывает ответы как текст", async () => {

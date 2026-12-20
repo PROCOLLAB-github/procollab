@@ -35,6 +35,7 @@
             <app-upload-file
               formControlName="presentationAddress"
               accept=".pdf,.pptx"
+              [detachIfUsedInApplication]="true"
               [error]="showError(presentationAddress)"
             >
               <ng-container emptyPlaceholder>
@@ -531,6 +532,7 @@
             <app-upload-file
               formControlName="presentationAddress"
               accept=".pdf,.pptx"
+              [detachIfUsedInApplication]="true"
               [error]="showError(presentationAddress)"
             >
               <ng-container emptyPlaceholder>

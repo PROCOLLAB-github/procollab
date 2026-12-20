@@ -337,7 +337,7 @@ describe("Program release settings", () => {
     const host = fixture.nativeElement as HTMLElement;
     expect(host.textContent).toContain("Способ регистрации");
     expect(host.textContent).toContain("Сохранить ссылку");
-    expect(host.textContent).toContain("Сохранить способ регистрации");
+    expect(host.textContent).toContain("Сохранить анкету");
     expect(host.textContent).not.toContain("Опубликована версия");
     expect(host.querySelector("app-management-registration details")?.hasAttribute("open")).toBe(
       false,

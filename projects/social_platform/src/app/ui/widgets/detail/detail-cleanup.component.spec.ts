@@ -93,6 +93,7 @@ describe("Detail cleanup actions", () => {
                 applicationLabel: label,
                 applicationPending: pending,
                 applicationClosed: signal(false),
+                legacyEntryProgramId: signal<number | null>(null),
                 getOpenRegistrationLink: (program: Program) => program.registrationLink,
                 addNewProject: create,
               },
@@ -213,6 +214,7 @@ describe("Detail cleanup actions", () => {
       ["Зарегистрироваться", "https://example.test/registration"],
       ["Подробнее", "https://example.test/program"],
     ]);
+    expect(host.querySelector(".info__actions--program a")?.getAttribute("target")).toBeNull();
     expect(host.querySelector(".info__program-invitation a")?.getAttribute("href")).toBe(
       "/office/evaluation?invitation=7",
     );

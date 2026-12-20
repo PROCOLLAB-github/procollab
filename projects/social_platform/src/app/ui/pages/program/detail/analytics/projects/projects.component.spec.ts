@@ -110,7 +110,14 @@ describe("Список проектов программы", () => {
         ]),
       ],
     }).overrideComponent(ProgramManagementHeaderComponent, {
-      add: { providers: [{ provide: ApiService, useValue: { get: () => of({ seen: [] }) } }] },
+      add: {
+        providers: [
+          {
+            provide: ApiService,
+            useValue: { get: () => of({ seen: [] }), post: () => of({ seen: [] }) },
+          },
+        ],
+      },
     });
     http = TestBed.inject(HttpTestingController);
     program = TestBed.inject(ProgramDetailMainUIInfoService).program;
@@ -181,7 +188,8 @@ describe("Список проектов программы", () => {
   }
 
   function openProgramFields(): void {
-    rowAction("Поля в программе");
+    host().querySelector<HTMLButtonElement>(".program-projects__fields")!.click();
+    harness.detectChanges();
   }
 
   function rowAction(label: string): void {
@@ -978,8 +986,21 @@ describe("Список проектов программы", () => {
       expect(action?.getAttribute("aria-disabled")).toBe("true");
       expect(action?.textContent).toContain(reason);
     }
-    expect(menu.querySelector('[aria-label="Поля в программе"]')).toBeTruthy();
-    expect(button("Поля в программе")).toBeUndefined();
+    expect(
+      Array.from(menu.querySelectorAll('[role="menuitem"]'), item =>
+        item.getAttribute("aria-label"),
+      ),
+    ).toEqual([
+      "Посмотреть команду",
+      "Перейти к оценке",
+      "Открыть презентацию",
+      "Сменить кейс",
+      "Сдать решение",
+      "Открепить от программы",
+    ]);
+    expect(button("Поля в программе: " + row.project.name).getAttribute("aria-expanded")).toBe(
+      "false",
+    );
   });
 
   it("раскрывает метаданные связи и сохраняет формат текста полей", async () => {
@@ -1004,7 +1025,11 @@ describe("Список проектов программы", () => {
     expect(host().textContent).toContain("Не заполнено");
     expect(host().querySelector("#program-project-901 dd b")).toBeNull();
     expect(host().querySelector(".program-projects__submission")?.textContent).toContain("Сдано");
-    rowAction("Свернуть поля в программе");
+    const collapse = button("Свернуть поля в программе: " + row.project.name);
+    expect(collapse.getAttribute("aria-expanded")).toBe("true");
+    expect(collapse.getAttribute("aria-controls")).toBe("program-project-901");
+    collapse.click();
+    harness.detectChanges();
     expect(host().querySelector("#program-project-901")).toBeNull();
   });
 
@@ -1047,7 +1072,11 @@ describe("Список проектов программы", () => {
       harness.detectChanges();
       expect(dialog().textContent).toContain(caseName);
       const select = dialog().querySelector("select")!;
-      expect(Array.from(select.options, option => option.value)).toEqual(["", newCase]);
+      expect(Array.from(select.options, option => option.value)).toEqual(["", caseName, newCase]);
+      expect(select.options[1].disabled).toBe(true);
+      expect(select.options[1].textContent).toContain("(текущий)");
+      expect(select.value).toBe(caseName);
+      http.expectNone({ method: "POST", url: caseUrl + "preview/" });
       select.value = newCase;
       select.dispatchEvent(new Event("change"));
       harness.detectChanges();

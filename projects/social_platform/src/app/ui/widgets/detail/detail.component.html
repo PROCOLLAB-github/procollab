@@ -1,5 +1,10 @@
 <!-- @format -->
 @let programPreview = listType() === "program" && info()?.preview;
+@if (legacyEntryProgramId(); as programId) {
+  @if (listType() === "program" && info()?.id === programId) {
+    <app-project-entry [programId]="programId" (close)="legacyEntryProgramId.set(null)" />
+  }
+}
 @if (listType() === "program") {
   <div class="detail">
     @if (programPreview) {
@@ -24,18 +29,13 @@
               "
               [attr.aria-label]="!programPreview && program.id ? 'На страницу программы' : null"
             >
-              @if (program.imageAddress && program.imageFraming?.logo; as framing) {
-                <div class="info__program-logo-frame">
-                  <img [src]="program.imageAddress" [appImageFraming]="framing" alt="" />
-                </div>
-              } @else {
-                <app-avatar
-                  [url]="program.imageAddress"
-                  [hasBorder]="true"
-                  borderColor="dark-grey"
-                  [size]="programAvatarSize"
-                />
-              }
+              <app-avatar
+                [url]="program.imageAddress"
+                [imageFraming]="program.imageFraming?.logo ?? null"
+                [hasBorder]="true"
+                borderColor="dark-grey"
+                [size]="programAvatarSize"
+              />
             </a>
           </div>
           <div class="info__body info__body--program">
@@ -79,8 +79,7 @@
                         class="info__program-action"
                         appButton="primary"
                         [href]="link"
-                        target="_blank"
-                        rel="noopener noreferrer"
+                        rel="noreferrer"
                         (click)="checkPrograRegistrationEnded($event, program)"
                         >Зарегистрироваться</a
                       >

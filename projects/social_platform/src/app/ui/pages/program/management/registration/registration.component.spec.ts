@@ -312,9 +312,18 @@ describe("Редактор анкеты регистрации", () => {
       draft: { ...snapshot.draft, mode: "external" },
     });
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.textContent).toContain("Сохраните внешний способ регистрации.");
-    expect(element.textContent).toContain("Сохранить способ регистрации");
+    expect(element.textContent).toContain("Сохраните анкету.");
+    expect(element.textContent).toContain("Сохранить анкету");
     expect(element.textContent).not.toContain("Предпросмотр");
+  });
+  it("сохраняет общее название действия публикации для внешней формы", () => {
+    const { fixture } = setup(false, {
+      ...snapshot,
+      programDraft: false,
+      draft: { ...snapshot.draft, mode: "external" },
+    });
+    expect(fixture.nativeElement.textContent).toContain("Опубликовать форму");
+    expect(fixture.nativeElement.textContent).not.toContain("Опубликовать способ регистрации");
   });
   it("переходит к материалам после подтверждённого сохранения черновика", () => {
     const { component, api } = setup();

@@ -173,7 +173,7 @@ describe("ProjectEditComponent", () => {
     expect(
       fixture.nativeElement.querySelector(".project__save .button--inline:not(.button--red)")
         .textContent,
-    ).toContain("отправить заявку");
+    ).toContain("сдать проект");
     (facade.submitted as ReturnType<typeof signal<boolean>>).set(true);
     fixture.detectChanges();
     expect(

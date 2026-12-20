@@ -33,8 +33,14 @@
           </button>
         </div>
       } @else {
-        <ul class="evaluation-progress__list" tabindex="0" aria-label="Прогресс всех экспертов">
-          @for (expert of experts(); track expert.id) {
+        <ul
+          class="evaluation-progress__list"
+          [class.evaluation-progress__list--expanded]="expertsExpanded()"
+          [id]="'evaluation-progress-experts-' + programId()"
+          [attr.tabindex]="expertsExpanded() ? 0 : null"
+          [attr.aria-label]="expertsExpanded() ? 'Прогресс всех экспертов' : null"
+        >
+          @for (expert of visibleExperts(); track expert.id) {
             <li [attr.data-expert-id]="expert.id">
               <span>{{ expert.name }}</span
               ><strong>{{ expert.completed }} из {{ expert.total }}</strong>
@@ -47,6 +53,17 @@
             </li>
           }
         </ul>
+        @if (experts().length > previewSize) {
+          <button
+            type="button"
+            appButton="text"
+            [attr.aria-expanded]="expertsExpanded()"
+            [attr.aria-controls]="'evaluation-progress-experts-' + programId()"
+            (click)="expertsExpanded.set(!expertsExpanded())"
+          >
+            {{ expertsExpanded() ? "Свернуть список" : "Показать всех экспертов" }}
+          </button>
+        }
       }
     </section>
   </div>

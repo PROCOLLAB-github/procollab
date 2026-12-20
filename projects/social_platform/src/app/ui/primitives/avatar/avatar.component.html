@@ -1,6 +1,21 @@
 <!-- @format -->
 <!-- Desktop сохраняет production-разметку; адаптив ниже 1000px. -->
-@if (releaseDesktop()) {
+@if (imageFraming() !== undefined) {
+  <div
+    class="avatar avatar--framed"
+    [style.width.px]="size()"
+    [style.height.px]="size()"
+    [style.border]="hasBorder() ? '1px solid var(--' + borderColor() + ')' : null"
+  >
+    <img
+      class="avatar__framed-image"
+      [src]="imageFailed() ? '/assets/images/shared/avatar-placeholder.svg' : url()"
+      [appImageFraming]="imageFailed() ? null : imageFraming()"
+      (error)="failedImage.set(url())"
+      alt="Аватар"
+    />
+  </div>
+} @else if (releaseDesktop()) {
   <div class="avatar">
     <div [class.avatar--border]="hasBorder()">
       @if (progress()) {

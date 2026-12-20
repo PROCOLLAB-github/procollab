@@ -21,20 +21,22 @@
         · {{ config.currentCase ?? "Без кейса" }}
       }
     </p>
-    @if (options()) {
+    @if (options(); as config) {
       @if (caseChoices().length) {
         <label>
           Новый кейс
           <select
-            #caseSelect
+            appField
             aria-label="Новый кейс"
-            [value]="caseName()"
+            [ngModel]="caseName() || config.currentCase || ''"
             [disabled]="!!pending()"
-            (change)="selectCase(caseSelect.value)"
+            (ngModelChange)="selectCase($event)"
           >
             <option value="" disabled>Выберите кейс</option>
-            @for (name of caseChoices(); track name) {
-              <option [value]="name">{{ name }}</option>
+            @for (name of caseOptions(); track name) {
+              <option [value]="name" [disabled]="name === config.currentCase">
+                {{ name }}{{ name === config.currentCase ? " (текущий)" : "" }}
+              </option>
             }
           </select>
         </label>

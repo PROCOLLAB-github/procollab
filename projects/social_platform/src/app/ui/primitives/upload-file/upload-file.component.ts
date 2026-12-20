@@ -75,6 +75,8 @@ export class UploadFileComponent implements ControlValueAccessor {
 
   /** Родитель может запретить физическое удаление, сохранив обычную загрузку. */
   removable = input(true);
+  /** Позволяет убрать привязку, когда тот же файл нужен конкурсной копии. */
+  detachIfUsedInApplication = input(false);
   /** Позволяет заменить заполненный файл без предварительного удаления прежнего. */
   replaceable = input(false);
   /** Предзаданный файл не считается пользовательской загрузкой; подпись не меняет URL control. */
@@ -183,7 +185,12 @@ export class UploadFileComponent implements ControlValueAccessor {
           this.completeRemoval(removedUrl, removedRevision);
         },
         error: (error: HttpErrorResponse) => {
-          if (error.status === 404) {
+          if (
+            error.status === 404 ||
+            (this.detachIfUsedInApplication() &&
+              error.status === 409 &&
+              error.error?.code === "project_application_file_in_use")
+          ) {
             this.completeRemoval(removedUrl, removedRevision);
             return;
           }

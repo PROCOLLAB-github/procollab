@@ -468,7 +468,9 @@ export class ProjectsEditInfoService {
       this.fromProgram.set(params["fromProgram"]);
 
       const seen = this.projectsEditUIInfoService.hasSeenFromProgramModal();
-      if (this.fromProgram() && !seen) {
+      // Заявка с явной связью уже открывает данные нужного конкурса.
+      // fromProgram по-прежнему нужен для возврата к программе.
+      if (this.fromProgram() && !params["programLinkId"] && !seen) {
         this.fromProgramOpen.set(true);
         this.projectsEditUIInfoService.markSeenFromProgramModal();
       } else {

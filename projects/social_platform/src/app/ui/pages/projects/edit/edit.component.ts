@@ -51,6 +51,7 @@ import { ProjectCoverResetService } from "@api/project/facades/edit/project-cove
 /** Многошаговое редактирование проекта. */
 @Component({
   selector: "app-edit",
+  host: { "[class.program-application-editor]": "!!projectLinkQuery().programLinkId" },
   templateUrl: "./edit.component.html",
   styleUrl: "./edit.component.scss",
   imports: [

@@ -137,6 +137,17 @@
     font-weight: 600;
   }
 
+  &__fields.ui-button {
+    width: 28px;
+    min-height: 28px;
+    padding: 4px;
+    vertical-align: middle;
+  }
+
+  &__fields[aria-expanded="true"] i {
+    transform: rotate(180deg);
+  }
+
   &__meta,
   &__muted {
     margin: 0;

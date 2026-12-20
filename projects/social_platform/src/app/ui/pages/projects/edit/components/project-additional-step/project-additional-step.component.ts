@@ -4,7 +4,8 @@ import { inject as injectReleaseLayout } from "@angular/core";
 import { DesktopLayoutService as ReleaseDesktopLayoutService } from "../../../../../../../../../ui/src/lib/services/desktop-layout.service";
 
 import { CommonModule } from "@angular/common";
-import { Component, computed, inject, ChangeDetectionStrategy } from "@angular/core";
+import { Component, computed, inject, input, ChangeDetectionStrategy } from "@angular/core";
+import { ProgramFieldsComponent } from "@ui/widgets/program-fields/program-fields.component";
 import { isFailure, isLoading } from "@domain/shared/async-state";
 import { FormControl, ReactiveFormsModule } from "@angular/forms";
 import {
@@ -32,6 +33,7 @@ import { PROGRAM_CASE_FIELD_NAME } from "@domain/program/program-case-field.cons
   templateUrl: "./project-additional-step.component.html",
   styleUrl: "./project-additional-step.component.scss",
   imports: [
+    ProgramFieldsComponent,
     StateComponent,
     CommonModule,
     ReactiveFormsModule,
@@ -49,6 +51,8 @@ import { PROGRAM_CASE_FIELD_NAME } from "@domain/program/program-case-field.cons
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProjectAdditionalStepComponent {
+  readonly linkedApplication = input(false);
+  readonly submissionAttempt = input(false);
   protected readonly releaseDesktop = injectReleaseLayout(ReleaseDesktopLayoutService).desktop;
 
   private readonly projectAdditionalService = inject(ProjectAdditionalService);

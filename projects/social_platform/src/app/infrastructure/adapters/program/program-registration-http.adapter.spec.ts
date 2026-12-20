@@ -113,14 +113,17 @@ describe("Контракт регистрации программы", () => {
     expect(request.request.body).toEqual({ version: 7, answers });
     request.flush({ enrolled: true });
   });
-  it("запрашивает обычное восстановление пароля", () => {
-    adapter.resetPassword("organizer@example.test").subscribe();
+  it("передает идентификатор программы при восстановлении пароля", () => {
+    adapter.resetPassword(4, "participant@example.test").subscribe();
     const request = http.expectOne({
       method: "POST",
       url: "https://local.test/auth/reset_password/",
     });
-    expect(request.request.body).toEqual({ email: "organizer@example.test" });
-    request.flush(null);
+    expect(request.request.body).toEqual({
+      email: "participant@example.test",
+      registration_program_id: 4,
+    });
+    request.flush({ status: "OK" });
   });
   it("импорт передает бинарный файл без JSON преобразования", () => {
     const file = new File(["Вуз"], "universities.csv");

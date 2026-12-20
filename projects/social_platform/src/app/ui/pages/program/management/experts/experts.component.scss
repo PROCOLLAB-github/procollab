@@ -124,6 +124,16 @@
   align-items: center;
 }
 
+.experts__distribute {
+  flex-shrink: 0;
+  margin-inline-start: auto;
+}
+
+.experts__distribute[hidden],
+.experts__people-actions[hidden] {
+  display: none;
+}
+
 .experts__invite-short {
   display: none;
 }

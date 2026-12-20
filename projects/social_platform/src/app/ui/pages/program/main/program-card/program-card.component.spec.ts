@@ -97,6 +97,20 @@ describe("ProgramCardComponent", () => {
       "Срок регистрации не задан",
     );
   });
+  it("сбрасывает кадрирование при ошибке логотипа и показывает следующий логотип", () => {
+    setProgram({
+      imageAddress: "/broken.svg",
+      imageFraming: { logo: { x: 0.3, y: 0.5, zoom: 2 } },
+    });
+    const logo = () => element().querySelector<HTMLImageElement>(".card__photo img")!;
+    expect(logo().style.transform).toBe("scale(2)");
+    logo().dispatchEvent(new Event("error"));
+    fixture.detectChanges();
+    expect(logo().getAttribute("src")).toBe("/assets/images/shared/avatar-placeholder.svg");
+    expect(logo().style.transform).not.toBe("scale(2)");
+    setProgram({ imageAddress: "/new.svg" });
+    expect(logo().getAttribute("src")).toBe("/new.svg");
+  });
   it("keeps the year and its abbreviation together at both ends of a date range", () => {
     desktop.set(false);
     setProgram({ datetimeFinished: "2100-01-15T12:00:00Z" });

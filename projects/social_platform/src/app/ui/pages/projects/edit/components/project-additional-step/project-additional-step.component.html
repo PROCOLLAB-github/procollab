@@ -1,6 +1,23 @@
 <!-- @format -->
 <!-- Desktop сохраняет production-разметку; адаптив ниже 1000px. -->
-@if (releaseDesktop()) {
+@if (linkedApplication() && !pending() && !loadFailed() && partnerProgramFields().length) {
+  <div class="project__inner">
+    <div class="project__team">
+      <div class="project__additional-wrapper">
+        @if (saveError(); as message) {
+          <p class="text-body-12 error" role="alert">{{ message }}</p>
+        }
+        @if (submitted()) {
+          <p class="text-body-12" role="status">
+            Проект уже сдан. Дополнительные сведения изменить нельзя.
+          </p>
+        }
+        <h3 class="text-bold-body-14">Дополнительные сведения</h3>
+        <app-program-fields [submissionAttempt]="submissionAttempt()" />
+      </div>
+    </div>
+  </div>
+} @else if (releaseDesktop()) {
   <div class="project__inner">
     <div [formGroup]="additionalForm" class="project__team">
       <div class="project__additional-wrapper">

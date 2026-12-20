@@ -87,7 +87,10 @@
           (click)="toggleMissingProjects()"
         >
           <span>
-            <strong>Требуют внимания: {{ attentionCount() }}</strong>
+            <strong>
+              Требуют внимания: {{ attentionCount() }}
+              {{ attentionCount() | pluralize: ["проект", "проекта", "проектов"] }}
+            </strong>
             <span>Не все эксперты назначены</span>
           </span>
           <span>{{ missingOnly() ? "Все проекты" : "Показать" }}</span>
@@ -99,9 +102,7 @@
           type="search"
           [formControl]="search"
           maxlength="200"
-          [attr.aria-label]="
-            tab() === 'experts' ? 'Поиск по имени или почте' : 'Поиск по названию проекта'
-          "
+          [attr.aria-label]="tab() === 'experts' ? 'Поиск по имени или почте' : 'Поиск по названию'"
           [placeholder]="tab() === 'experts' ? 'Имя или почта' : 'Название проекта'"
         />
         <button

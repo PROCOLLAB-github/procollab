@@ -89,8 +89,8 @@ describe("Материалы программы", () => {
     expect(api.list).toHaveBeenCalledWith(42);
     expect([...host.querySelectorAll("h3 a")].map(anchor => anchor.getAttribute("href"))).toEqual([
       link.url,
-      doc.file.link,
     ]);
+    expect(host.querySelector(".materials__info p a")?.getAttribute("href")).toBe(doc.file.link);
     findButton(host, "Добавить материал").click();
     const editor = await dialog();
     findButton(editor, "Сохранить материал").click();
@@ -200,6 +200,7 @@ describe("Материалы программы", () => {
     const { api, host, fixture, findButton, dialog, chooseMaterialAction } = setup();
     chooseMaterialAction("Положение", "Удалить");
     const confirmation = await dialog();
+    expect(confirmation.textContent).toContain("«Положение» исчезнет из программы.");
     expect(confirmation.textContent).toContain("Исходный файл сохранится");
     expect(api.delete).not.toHaveBeenCalled();
     api.list.mockReturnValue(of([link]));
@@ -219,7 +220,7 @@ describe("Материалы программы", () => {
     const cancel = findButton(confirmation, "Отмена");
     const warning = confirmation.querySelector("#program-material-delete-description");
     expect(confirmation.getAttribute("aria-describedby")).toBe(warning?.id);
-    expect(warning?.textContent).toContain("«Расписание» исчезнет со страницы программы.");
+    expect(warning?.textContent).toContain("«Расписание» исчезнет из программы.");
     expect(warning?.textContent).not.toContain("Исходный файл");
     await vi.waitFor(() => expect(document.activeElement).toBe(cancel));
     cancel.click();

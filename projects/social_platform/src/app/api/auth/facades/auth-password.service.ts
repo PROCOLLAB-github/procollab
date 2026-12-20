@@ -1,6 +1,6 @@
 /** @format */
 
-import { DestroyRef, inject, Injectable } from "@angular/core";
+import { computed, DestroyRef, inject, Injectable } from "@angular/core";
 import { ActivatedRoute, Router } from "@angular/router";
 import { ValidationService } from "@corelib";
 import { map, tap } from "rxjs";
@@ -11,6 +11,7 @@ import { SetPasswordUseCase } from "../use-cases/set-password.use-case";
 import { toAsyncState } from "@domain/shared/to-async-state";
 import { PasswordError } from "@domain/auth/results/password.result";
 import { AppRoutes } from "@api/paths/app-routes";
+import { failure, isFailure } from "@domain/shared/async-state";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 
 /** Управляет сбросом и установкой пароля, а также состоянием форм пароля. */
@@ -37,10 +38,23 @@ export class AuthPasswordService {
 
   readonly credsSubmitInitiated = this.authUIInfoService.credsSubmitInitiated;
 
+  readonly invalidProgramResetLink = computed(() => {
+    const state = this.password$();
+    return this.isProgramPasswordReset && isFailure(state) && state.error.kind === "invalid_token";
+  });
+
+  private get isProgramPasswordReset(): boolean {
+    return this.route.parent?.snapshot.routeConfig?.path === "program-password-reset";
+  }
+
   init(): void {
     const token = this.route.snapshot.queryParamMap.get("token");
     if (!token) {
-      this.logger.error("Token is missing");
+      if (this.isProgramPasswordReset) {
+        this.password$.set(failure<PasswordError>({ kind: "invalid_token" }));
+      } else {
+        this.logger.error("Token is missing");
+      }
     }
   }
 
@@ -87,6 +101,19 @@ export class AuthPasswordService {
       .pipe(
         tap(result => {
           if (result.ok) {
+            if (this.isProgramPasswordReset) {
+              const registrationProgram =
+                this.route.snapshot.queryParamMap.get("registration_program");
+              if (registrationProgram && /^[1-9][0-9]{0,9}$/.test(registrationProgram)) {
+                void this.router.navigate(["/program-registration", registrationProgram], {
+                  queryParams: { mode: "login" },
+                  replaceUrl: true,
+                });
+              } else {
+                void this.router.navigateByUrl(AppRoutes.auth.login(), { replaceUrl: true });
+              }
+              return;
+            }
             const invitation = this.route.snapshot.queryParamMap.get("organizer_invitation");
             if (
               this.route.parent?.snapshot.routeConfig?.path === "organizer-password-reset" &&
@@ -103,7 +130,7 @@ export class AuthPasswordService {
               .navigateByUrl(AppRoutes.auth.login())
               .then(() => this.logger.debug("SetPasswordComponent"));
           } else {
-            this.logger.error("Error setting password:", result.error);
+            this.logger.error("Не удалось установить новый пароль.", { kind: result.error.kind });
           }
         }),
         toAsyncState<void, PasswordError>(),

@@ -38,7 +38,7 @@
           [disabled]="onEditClicked() || coverReset.pending() || !!additionalUploading()"
           [style.opacity]="onEditClicked() ? '0.5' : '1'"
         >
-          {{ isCompetitive() && !submitted() ? "отправить заявку" : "сохранить" }}
+          {{ isCompetitive() && !submitted() ? "сдать проект" : "сохранить" }}
         </app-button>
       </div>
     </div>
@@ -63,7 +63,11 @@
               ></app-project-main-step>
             }
             @if (programFieldsInMain()) {
-              <app-project-additional-step style="width: 100%" />
+              <app-project-additional-step
+                [linkedApplication]="!!projectLinkQuery().programLinkId"
+                [submissionAttempt]="projSubmitInitiated()"
+                style="width: 100%"
+              />
             }
           } @else if (editingStep() === "contacts") {
             @defer {
@@ -89,6 +93,8 @@
           } @else if (editingStep() === "additional") {
             @defer {
               <app-project-additional-step
+                [linkedApplication]="!!projectLinkQuery().programLinkId"
+                [submissionAttempt]="projSubmitInitiated()"
                 #additionalStepComponent
                 style="width: 100%"
               ></app-project-additional-step>
@@ -100,6 +106,7 @@
         [open]="
           (projectForm.invalid || additionalForm.invalid) &&
           projSubmitInitiated() &&
+          !projectLinkQuery().programLinkId &&
           !warningModalSeen()
         "
       >
@@ -296,7 +303,7 @@
           [disabled]="onEditClicked() || coverReset.pending() || !!additionalUploading()"
           [style.opacity]="onEditClicked() ? '0.5' : '1'"
         >
-          {{ isCompetitive() && !submitted() ? "отправить заявку" : "сохранить" }}
+          {{ isCompetitive() && !submitted() ? "сдать проект" : "сохранить" }}
         </app-button>
         <app-button
           size="medium"
@@ -329,7 +336,11 @@
               ></app-project-main-step>
             }
             @if (programFieldsInMain()) {
-              <app-project-additional-step style="width: 100%" />
+              <app-project-additional-step
+                [linkedApplication]="!!projectLinkQuery().programLinkId"
+                [submissionAttempt]="projSubmitInitiated()"
+                style="width: 100%"
+              />
             }
           } @else if (editingStep() === "contacts") {
             @defer {
@@ -355,6 +366,8 @@
           } @else if (editingStep() === "additional") {
             @defer {
               <app-project-additional-step
+                [linkedApplication]="!!projectLinkQuery().programLinkId"
+                [submissionAttempt]="projSubmitInitiated()"
                 #additionalStepComponent
                 style="width: 100%"
               ></app-project-additional-step>
@@ -366,6 +379,7 @@
         [open]="
           (projectForm.invalid || additionalForm.invalid) &&
           projSubmitInitiated() &&
+          !projectLinkQuery().programLinkId &&
           !warningModalSeen()
         "
       >

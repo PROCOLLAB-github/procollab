@@ -30,5 +30,5 @@ export abstract class ProgramRegistrationRepositoryPort {
     token: string,
     openedLink?: { linkOpened: true; browserProof?: string },
   ): Observable<RegistrationResult>;
-  abstract resetPassword(email: string): Observable<void>;
+  abstract resetPassword(id: number, email: string): Observable<void>;
 }

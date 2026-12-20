@@ -129,6 +129,20 @@ async function setup(tab: "experts" | "distribution" = "distribution") {
   return { api, options, click: clickInDialog, confirmDiscard, dialog, fixture };
 }
 
+it("показывает в распределении число проектов, которым нужны эксперты", async () => {
+  const { element } = await setupRoster("distribution", {
+    ...workspace,
+    requiredEvaluators: 3,
+    projects: [
+      ...workspace.projects!,
+      { ...workspace.projects![0], id: 78, programLinkId: 89, name: "Второй проект" },
+    ],
+  });
+  expect(element.querySelector(".experts__attention strong")?.textContent?.trim()).toBe(
+    "Требуют внимания: 2 проекта",
+  );
+});
+
 it("отправляет приглашение из формы без перезагрузки", async () => {
   const { api, dialog, fixture, options } = await setup("experts");
   const email = dialog.querySelector<HTMLInputElement>("#evaluation-expert-email")!;

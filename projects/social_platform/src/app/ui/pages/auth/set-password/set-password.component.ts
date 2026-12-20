@@ -39,6 +39,7 @@ export class SetPasswordComponent implements OnInit {
 
   protected readonly isSubmitting = this.authUIInfoService.isSubmitting;
   protected readonly errorRequest = this.authUIInfoService.errorRequest;
+  protected readonly invalidProgramResetLink = this.authPasswordService.invalidProgramResetLink;
   protected readonly credsSubmitInitiated = this.authUIInfoService.credsSubmitInitiated;
 
   protected readonly errorMessage = ErrorMessage;

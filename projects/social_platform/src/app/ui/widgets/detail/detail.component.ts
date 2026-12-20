@@ -42,6 +42,7 @@ import { ChatStateService } from "@domain/shared/chat-state.service";
 import { ProgramLinksComponent } from "@ui/widgets/program-links/program-links.component";
 import { AppRoutes } from "@api/paths/app-routes";
 import { ProfileProjectInviteModalComponent } from "@ui/widgets/project-invite/profile-project-invite-modal.component";
+import { ProjectEntryComponent } from "@ui/widgets/project-entry/project-entry.component";
 
 /** Виджет детального просмотра сущности. */
 @Component({
@@ -63,6 +64,7 @@ import { ProfileProjectInviteModalComponent } from "@ui/widgets/project-invite/p
     ApproveSkillComponent,
     ProgramLinksComponent,
     ProfileProjectInviteModalComponent,
+    ProjectEntryComponent,
   ],
   providers: [
     ProfileDetailUIInfoService,
@@ -171,6 +173,7 @@ export class DeatilComponent implements OnInit, OnDestroy {
   protected readonly isUserMember = this.detailInfoService.isUserMember;
   protected readonly isUserExpert = this.detailInfoService.isUserExpert;
   protected readonly isProjectAssigned = this.detailInfoService.isProjectAssigned;
+  protected readonly legacyEntryProgramId = this.detailProgramInfoService.legacyEntryProgramId;
   protected readonly programApplicationClosed = this.detailProgramInfoService.applicationClosed;
   protected readonly applicationPending = this.detailProgramInfoService.applicationPending;
   protected readonly applicationLabel = this.detailProgramInfoService.applicationLabel;

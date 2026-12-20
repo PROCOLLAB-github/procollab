@@ -172,6 +172,22 @@
                       [routerLink]="projectPath(row.project.id)"
                       >{{ name }}</a
                     >
+                    <button
+                      type="button"
+                      appButton="icon"
+                      class="program-projects__fields"
+                      [attr.aria-label]="
+                        (expanded ? 'Свернуть поля в программе: ' : 'Поля в программе: ') + name
+                      "
+                      [attr.title]="expanded ? 'Свернуть поля в программе' : 'Поля в программе'"
+                      [attr.aria-expanded]="expanded"
+                      [attr.aria-controls]="
+                        expanded ? 'program-project-' + row.programProjectId : null
+                      "
+                      (click)="toggleDetails(row)"
+                    >
+                      <i appIcon icon="chevron-down" appSquare="16" aria-hidden="true"></i>
+                    </button>
                     @if (row.draft) {
                       <small class="program-projects__draft">Черновик заявки</small>
                     }
@@ -205,7 +221,7 @@
                     <app-row-actions
                       data-program-guide="projects-actions"
                       [label]="'Действия проекта: ' + name"
-                      [actions]="rowActions(row, page.data.casesConfigured, expanded)"
+                      [actions]="rowActions(row, page.data.casesConfigured)"
                       (action)="rowAction(row, $event)"
                     />
                   </td>

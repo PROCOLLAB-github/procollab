@@ -111,15 +111,6 @@ export class ProgramDetailMainComponent implements OnInit, OnDestroy {
       ? solutionCreationBlockedMessage(program.solutionActionBlockedReason ?? null)
       : null;
   });
-  protected readonly publicPage = computed(() => {
-    const program = this.program();
-    return (
-      program?.draft === false &&
-      !program.isUserMember &&
-      !this.canOpenManagement() &&
-      !program.isUserExpert
-    );
-  });
   protected readonly news = this.newsInfoService.news;
 
   protected readonly newsPending = signal(false);

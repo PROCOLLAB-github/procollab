@@ -3,13 +3,11 @@
 <div class="program">
   <div class="program__top">
     <div class="program__info">
-      @if (program().imageAddress && program().imageFraming?.logo; as framing) {
-        <span class="program__logo" aria-hidden="true">
-          <img [src]="program().imageAddress" [appImageFraming]="framing" alt="" />
-        </span>
-      } @else {
-        <app-avatar [size]="30" [url]="program().imageAddress" />
-      }
+      <app-avatar
+        [size]="30"
+        [url]="program().imageAddress"
+        [imageFraming]="program().imageFraming?.logo ?? null"
+      ></app-avatar>
       <p class="text-body-10">до {{ program().datetimeRegistrationEnds | date: "dd.MM.yy" }}</p>
     </div>
 

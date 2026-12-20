@@ -143,11 +143,17 @@
                         [alt]="asset.label"
                       />
                     </span>
+                    @let editLabel =
+                      asset.frame === "cover"
+                        ? "Компьютер"
+                        : asset.frame === "mobileCover"
+                          ? "Телефон"
+                          : asset.label;
                     <button
                       appButton="icon"
                       type="button"
-                      [attr.aria-label]="'Изменить изображение: ' + asset.label"
-                      [attr.title]="'Изменить изображение: ' + asset.label"
+                      [attr.aria-label]="'Изменить изображение: ' + editLabel"
+                      [attr.title]="'Изменить изображение: ' + editLabel"
                       [disabled]="saving() || !!uploading()"
                       (click)="openCrop(asset)"
                     >

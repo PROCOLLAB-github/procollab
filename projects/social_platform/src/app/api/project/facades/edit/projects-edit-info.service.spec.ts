@@ -51,6 +51,8 @@ describe("ProjectsEditInfoService canonical relation integration", () => {
     isProjectAssignToProgram: signal(false),
     fromProgram: signal(""),
     fromProgramOpen: signal(false),
+    hasSeenFromProgramModal: vi.fn(() => false),
+    markSeenFromProgramModal: vi.fn(),
     applySendDescision: vi.fn(),
     applyCloseSendDescisionModal: vi.fn(),
     applyOpenSendDescisionLateModal: vi.fn(),
@@ -238,6 +240,17 @@ describe("ProjectsEditInfoService canonical relation integration", () => {
       id: 55,
       data: { name: "Project", draft: true },
     });
+  });
+
+  it("открывает заявку без общей подсказки, сохраняя возврат и подсказку для старого входа", () => {
+    ui.markSeenFromProgramModal.mockClear();
+    service.initializationEditInfo();
+    expect(ui.fromProgram()).toBeTruthy();
+    expect(ui.fromProgramOpen()).toBe(false);
+    expect(ui.markSeenFromProgramModal).not.toHaveBeenCalled();
+    query.next({ fromProgram: true, editingStep: "additional" });
+    expect(ui.fromProgramOpen()).toBe(true);
+    expect(ui.markSeenFromProgramModal).toHaveBeenCalledTimes(1);
   });
 
   it("initializes from GET A, not embedded B, and fromProgram reload never chooses a case", () => {

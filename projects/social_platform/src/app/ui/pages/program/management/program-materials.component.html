@@ -37,7 +37,7 @@
           <li class="materials__row">
             <div class="materials__info">
               <h3>
-                @if (material.file?.link || material.url; as link) {
+                @if (material.url; as link) {
                   <a [href]="link" target="_blank" rel="noopener noreferrer">{{
                     material.title
                   }}</a>
@@ -45,7 +45,16 @@
                   {{ material.title }}
                 }
               </h3>
-              <p>{{ material.file ? "Файл · " : "" }}{{ sourceLabel(material) }}</p>
+              <p>
+                @if (material.file?.link; as fileUrl) {
+                  Файл ·
+                  <a [href]="fileUrl" target="_blank" rel="noopener noreferrer">{{
+                    sourceLabel(material)
+                  }}</a>
+                } @else {
+                  {{ sourceLabel(material) }}
+                }
+              </p>
             </div>
             <app-row-actions
               [label]="'Действия материала: ' + material.title"
@@ -211,7 +220,7 @@
         (closed)="closeDelete()"
       />
       <p id="program-material-delete-description" appAlert="warning">
-        «{{ material.title }}» исчезнет со страницы программы.
+        «{{ material.title }}» исчезнет из программы.
         @if (material.file) {
           Исходный файл сохранится.
         }
