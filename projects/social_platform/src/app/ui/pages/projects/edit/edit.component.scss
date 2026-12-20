@@ -42,7 +42,14 @@
     display: flex;
     gap: 10px;
     align-items: center;
+    color: inherit;
+    text-decoration: none;
     cursor: pointer;
+
+    &:focus-visible {
+      outline: 2px solid var(--accent-dark);
+      outline-offset: 3px;
+    }
   }
 
   &__form {
@@ -152,6 +159,12 @@
 }
 
 .cancel {
+  @media screen and (min-width: 1000px) {
+    &.cancel--fixed-width {
+      width: 605px;
+    }
+  }
+
   display: flex;
   flex-direction: column;
   align-items: center;

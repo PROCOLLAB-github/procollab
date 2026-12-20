@@ -3,7 +3,7 @@
 import { inject as injectReleaseLayout } from "@angular/core";
 import { DesktopLayoutService as ReleaseDesktopLayoutService } from "../../../../../../../ui/src/lib/services/desktop-layout.service";
 
-import { FormLayoutDirective } from "@uilib";
+import { DialogHeaderComponent, FormLayoutDirective } from "@uilib";
 
 import {
   AfterViewInit,
@@ -62,6 +62,7 @@ import { ProjectCoverResetService } from "@api/project/facades/edit/project-cove
     IconComponent,
     ButtonComponent,
     ModalComponent,
+    DialogHeaderComponent,
     ProjectNavigationComponent,
     ProjectMainStepComponent,
     ProjectAchievementStepComponent,

@@ -362,8 +362,79 @@ describe("ProjectsEditInfoService canonical relation integration", () => {
     expect(service.isCompetitive()).toBe(true);
     expect(update.execute).toHaveBeenCalledWith({
       id: 55,
-      data: { name: "Project", draft: false },
+      data: { name: "Project", draft: true },
     });
+  });
+
+  it("дожидается сохранения проекта и не отправляет заявку при ошибке, повтор возможен", () => {
+    const pending = new Subject<ReturnType<typeof ok<Project>> | ReturnType<typeof fail>>();
+    update.execute.mockReturnValueOnce(pending);
+    service.loadProgramTagsAndProject();
+    service.additionalForm.get("case")!.setValue("B");
+    service.saveProjectAsPublished();
+    service.closeSendingDescisionModal();
+    expect(update.execute).toHaveBeenCalledOnce();
+    expect(programRepo.submitCompettetiveProject).not.toHaveBeenCalled();
+    expect(repo.updateProgramLinkFields).not.toHaveBeenCalled();
+    pending.next(fail({ kind: "unknown", cause: new Error("Сохранение недоступно") }));
+    pending.complete();
+    expect(programRepo.submitCompettetiveProject).not.toHaveBeenCalled();
+    expect(additional.submitted()).toBe(false);
+    expect(service.projFormIsSubmittingAsPublished()).toBe(false);
+    expect(TestBed.inject(SnackbarService).success).not.toHaveBeenCalled();
+    service.saveProjectAsPublished();
+    service.closeSendingDescisionModal();
+    expect(update.execute).toHaveBeenCalledTimes(2);
+    expect(programRepo.submitCompettetiveProject).toHaveBeenCalledExactlyOnceWith(700);
+    expect(additional.submitted()).toBe(true);
+  });
+
+  it("смена ссылки во время записи проекта отменяет сдачу старой заявки", () => {
+    const pending = new Subject<ReturnType<typeof ok<Project>>>();
+    update.execute.mockReturnValueOnce(pending);
+    service.loadProgramTagsAndProject();
+    service.additionalForm.get("case")!.setValue("B");
+    service.saveProjectAsPublished();
+    service.closeSendingDescisionModal();
+    expect(update.execute).toHaveBeenCalledOnce();
+    query.next({ programLinkId: "900" });
+    pending.next(ok(project()));
+    pending.complete();
+    expect(repo.updateProgramLinkFields).not.toHaveBeenCalled();
+    expect(programRepo.submitCompettetiveProject).not.toHaveBeenCalled();
+    expect(TestBed.inject(SnackbarService).success).not.toHaveBeenCalled();
+  });
+
+  it("не перезаписывает описание и презентацию из анкеты скрытыми общими полями", () => {
+    service.loadProgramTagsAndProject();
+    service.projectForm.addControl("description", new FormControl("Старое описание"));
+    service.projectForm.addControl("presentationAddress", new FormControl("old.pdf"));
+    service.additionalForm.addControl("project_description", new FormControl("Новый ответ"));
+    service.additionalForm.addControl("project_presentation", new FormControl("new.pdf"));
+    service.additionalForm.get("case")!.setValue("B");
+    service.saveProjectAsPublished();
+    service.closeSendingDescisionModal();
+    expect(update.execute).toHaveBeenCalledExactlyOnceWith({
+      id: 55,
+      data: { name: "Project", draft: true },
+    });
+    expect(programRepo.submitCompettetiveProject).toHaveBeenCalledExactlyOnceWith(700);
+  });
+
+  it("обязательность общих полей меняется только для конкурсной заявки", () => {
+    const region = new FormControl("", Validators.required);
+    service.projectForm.addControl("region", region);
+    service.loadProgramTagsAndProject();
+    service.additionalForm.get("case")!.setValue("B");
+    service.saveProjectAsPublished();
+    expect(region.valid).toBe(true);
+    expect(ui.applySendDescision).toHaveBeenCalledOnce();
+    repo.getProgramLinkFields.mockReturnValue(
+      of(programLinkFields({ programLinkId: 900, isCompetitive: false })),
+    );
+    query.next({ programLinkId: "900" });
+    service.saveProjectAsPublished();
+    expect(region.hasError("required")).toBe(true);
   });
 
   it("mismatched GET project blocks draft PUT and main save", () => {
@@ -375,7 +446,7 @@ describe("ProjectsEditInfoService canonical relation integration", () => {
     expect(update.execute).not.toHaveBeenCalled();
   });
 
-  it("submitted additional form does not block main save or trigger another fields PUT", () => {
+  it("после конкурсной сдачи не пишет в зафиксированный проект или его поля", () => {
     const snapshot = programLinkFields({ submitted: true });
     snapshot.fields[0].value = "B";
     repo.getProgramLinkFields.mockReturnValue(of(snapshot));
@@ -384,7 +455,8 @@ describe("ProjectsEditInfoService canonical relation integration", () => {
     expect(service.additionalForm.disabled).toBe(true);
     expect(repo.updateProgramLinkFields).not.toHaveBeenCalled();
     expect(programRepo.submitCompettetiveProject).not.toHaveBeenCalled();
-    expect(update.execute).toHaveBeenCalledOnce();
+    service.saveProjectAsDraft();
+    expect(update.execute).not.toHaveBeenCalled();
   });
 
   it("query-only relation change cancels old GET and uses exact new link", () => {
@@ -488,16 +560,21 @@ describe("ProjectsEditInfoService canonical relation integration", () => {
     expect(repo.updateProgramLinkFields).toHaveBeenCalledTimes(1);
     expect(repo.updateProgramLinkFields.mock.calls[0][0]).toBe(700);
     expect(programRepo.submitCompettetiveProject).not.toHaveBeenCalled();
-    expect(update.execute).not.toHaveBeenCalled();
+    expect(update.execute).toHaveBeenCalledOnce();
+    expect(update.execute.mock.invocationCallOrder[0]).toBeLessThan(
+      repo.updateProgramLinkFields.mock.invocationCallOrder[0],
+    );
     put.next();
     put.complete();
     expect(programRepo.submitCompettetiveProject).toHaveBeenCalledExactlyOnceWith(700);
-    expect(update.execute).not.toHaveBeenCalled();
+    expect(update.execute.mock.invocationCallOrder[0]).toBeLessThan(
+      programRepo.submitCompettetiveProject.mock.invocationCallOrder[0],
+    );
     submission.next({});
     submission.complete();
     expect(update.execute).toHaveBeenCalledExactlyOnceWith({
       id: 55,
-      data: { name: "Project", draft: false },
+      data: { name: "Project", draft: true },
     });
     expect(service.projectForm.get("partnerProgramId")?.value).toBe(12);
     expect(additional.submitted()).toBe(true);
@@ -677,7 +754,10 @@ describe("ProjectsEditInfoService canonical relation integration", () => {
     expect(repo.updateProgramLinkFields).toHaveBeenCalledOnce();
     expect(programRepo.submitCompettetiveProject).toHaveBeenCalledExactlyOnceWith(700);
     expect(ui.applyOpenSendDescisionLateModal).toHaveBeenCalledOnce();
-    expect(update.execute).not.toHaveBeenCalled();
+    expect(update.execute).toHaveBeenCalledExactlyOnceWith({
+      id: 55,
+      data: { name: "Project", draft: true },
+    });
     expect(TestBed.inject(SnackbarService).success).not.toHaveBeenCalled();
     expect(service.projFormIsSubmitting$().status).toBe("failure");
     expect(repo.getProgramLinkFields.mock.calls).toEqual([[700], [700]]);
@@ -694,7 +774,7 @@ describe("ProjectsEditInfoService canonical relation integration", () => {
     expect(ui.applySendDescision).toHaveBeenCalledOnce();
     expect(repo.updateProgramLinkFields).toHaveBeenCalledOnce();
     expect(programRepo.submitCompettetiveProject).toHaveBeenCalledExactlyOnceWith(700);
-    expect(update.execute).not.toHaveBeenCalled();
+    expect(update.execute).toHaveBeenCalledOnce();
     expect(TestBed.inject(SnackbarService).success).not.toHaveBeenCalled();
   });
 
@@ -726,7 +806,10 @@ describe("ProjectsEditInfoService canonical relation integration", () => {
       expect(repo.getProgramLinkFields.mock.calls).toEqual([[700], [700]]);
       expect(service.additionalForm.disabled).toBe(true);
       expect(additional.submitted()).toBe(true);
-      expect(update.execute).not.toHaveBeenCalled();
+      expect(update.execute).toHaveBeenCalledExactlyOnceWith({
+        id: 55,
+        data: { name: "Project", draft: true },
+      });
       expect(TestBed.inject(SnackbarService).success).not.toHaveBeenCalled();
       expect(service.projFormIsSubmitting$().status).toBe("failure");
       expect(repo.updateProgramLinkFields).toHaveBeenCalledOnce();

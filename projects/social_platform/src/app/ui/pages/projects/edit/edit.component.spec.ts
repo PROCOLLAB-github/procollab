@@ -2,6 +2,8 @@
 
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { ProjectEditComponent } from "./edit.component";
+import { ProjectNavigationComponent } from "./components/project-navigation/project-navigation.component";
+import { DesktopLayoutService } from "@uilib";
 import { provideRouter } from "@angular/router";
 import { ReactiveFormsModule, FormBuilder } from "@angular/forms";
 import { provideNgxMask } from "ngx-mask";
@@ -153,6 +155,7 @@ describe("ProjectEditComponent", () => {
 
   it("should create", () => {
     expect(component).toBeTruthy();
+    expect(fixture.nativeElement.querySelector("a.project__back[href]")).toBeTruthy();
   });
 
   it("на любом шаге блокирует сохранение старой обложки во время reset", () => {
@@ -181,5 +184,33 @@ describe("ProjectEditComponent", () => {
         .querySelector(".project__save .button--inline:not(.button--red)")
         .textContent.trim(),
     ).toBe("сохранить");
+  });
+});
+
+describe("Шаги редактирования проекта", () => {
+  it("выводит доступные с клавиатуры кнопки без отправки формы и отмечает текущий шаг", () => {
+    const currentStep = signal("main");
+    TestBed.configureTestingModule({
+      imports: [ProjectNavigationComponent],
+      providers: [
+        { provide: DesktopLayoutService, useValue: { desktop: signal(true) } },
+        { provide: ProjectStepService, useValue: { currentStep } },
+      ],
+    });
+    const fixture = TestBed.createComponent(ProjectNavigationComponent);
+    fixture.componentRef.setInput("navItems", [
+      { step: "main", label: "основные данные", src: "settings" },
+      { step: "team", label: "команда", src: "users" },
+    ]);
+    fixture.componentInstance.stepChange.subscribe(step => currentStep.set(step));
+    fixture.detectChanges();
+    const buttons = fixture.nativeElement.querySelectorAll("nav button[type=button]");
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0].getAttribute("aria-current")).toBe("step");
+    buttons[1].click();
+    fixture.detectChanges();
+    expect(currentStep()).toBe("team");
+    expect(buttons[0].hasAttribute("aria-current")).toBe(false);
+    expect(buttons[1].getAttribute("aria-current")).toBe("step");
   });
 });
