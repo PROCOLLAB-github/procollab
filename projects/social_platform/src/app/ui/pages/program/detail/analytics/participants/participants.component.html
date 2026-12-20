@@ -47,9 +47,11 @@
       </header>
 
       <div class="participants__export">
-        <p role="status" class="participants__export-status">
-          {{ exportStatusError() || exportActionError() || exportMessage() || "" }}
-        </p>
+        <p
+          role="status"
+          class="participants__export-status"
+          [textContent]="exportStatusError() || exportActionError() || exportMessage() || ''"
+        ></p>
         @if (exportStatusError()) {
           <button type="button" appButton="secondary" (click)="refreshExport()">
             Обновить статус

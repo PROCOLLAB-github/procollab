@@ -812,6 +812,9 @@ describe("Список участников программы", () => {
     expectLatestExport(13).flush({ job: null });
     expectPage(0, null, 13).flush(emptyPage);
     harness.detectChanges();
+    const status = harness.routeNativeElement!.querySelector(".participants__export-status")!;
+    expect(status.getAttribute("role")).toBe("status");
+    expect(status.matches(":empty")).toBe(true);
     expect(button("Выгрузить участников в Excel").disabled).toBe(true);
     expect(button("Скачать Excel")).toBeUndefined();
   });
