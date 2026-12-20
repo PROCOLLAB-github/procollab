@@ -17,6 +17,14 @@
   margin: 24px auto 0;
   color: var(--black);
 
+  &--selected {
+    padding-bottom: 144px;
+
+    @media (max-width: 999px) {
+      padding-bottom: 248px;
+    }
+  }
+
   a {
     color: var(--accent-text);
     text-decoration: none;

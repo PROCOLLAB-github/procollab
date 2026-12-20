@@ -266,6 +266,32 @@ describe("DetailProgramInfoService", () => {
     expect(service.getRegistrationLink(program({ registrationLink: null }))).toBeNull();
   });
 
+  it.each([null, "  "])(
+    "не возвращает старую форму MIR при управляемой регистрации без ссылки (%s)",
+    registrationLink => {
+      const managed = program({
+        name: "Кейс-чемпионат MIR",
+        registrationManaged: true,
+        registrationLink,
+      });
+      expect(service.getRegistrationLink(managed)).toBeNull();
+      expect(service.getOpenRegistrationLink(managed)).toBeNull();
+    },
+  );
+
+  it("сохраняет опубликованную ссылку управляемой регистрации MIR", () => {
+    const registrationLink = "https://example.test/program-registration/29";
+    expect(
+      service.getRegistrationLink(
+        program({
+          name: "Кейс-чемпионат MIR",
+          registrationManaged: true,
+          registrationLink,
+        }),
+      ),
+    ).toBe(registrationLink);
+  });
+
   it("сохраняет специальную ссылку регистрации программы MIR", () => {
     const target = service.getRegistrationLink(
       program({ name: "Кейс-чемпионат MIR", registrationLink: null }),

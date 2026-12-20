@@ -196,7 +196,7 @@ export class DetailProgramInfoService {
    */
   getRegistrationLink(program: Program): string | null {
     const link = program.registrationLink?.trim();
-    if (link) return link;
+    if (link || program.registrationManaged) return link || null;
     const normalizedName = program.name.replace(/\s+/g, " ").trim();
     if (normalizedName.includes(DetailProgramInfoService.MIR_PROGRAM_NAME)) {
       return DetailProgramInfoService.MIR_REGISTRATION_LINK;

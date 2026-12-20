@@ -6,6 +6,7 @@ import { GetSolutionResultsUseCase } from "@api/solution/use-cases/solution-eval
 import { EvaluationUseCase } from "@api/program/use-cases/evaluation.use-case";
 import { ProgramResults, ResultProject } from "@domain/program/program-results.model";
 import { ManagementResultsComponent } from "./results.component";
+import { ResultProjectScoresComponent } from "./result-project-scores.component";
 
 const project = (
   id: number,
@@ -72,6 +73,27 @@ function setup() {
   return { fixture, component: fixture.componentInstance, api };
 }
 describe("Результаты программы", () => {
+  it("открывает решение в текущей программе, а проект по его собственному адресу", () => {
+    TestBed.configureTestingModule({
+      imports: [ResultProjectScoresComponent],
+      providers: [provideRouter([])],
+    });
+    const fixture = TestBed.createComponent(ResultProjectScoresComponent);
+    fixture.componentRef.setInput("criteria", []);
+    fixture.componentRef.setInput("solutionProgramId", 29);
+    const row = snapshot.groups[0].projects[0];
+    fixture.componentRef.setInput("project", { ...row, projectId: undefined, solutionId: 301 });
+    fixture.detectChanges();
+    const link = () =>
+      fixture.nativeElement.querySelector(".results__detail-heading a") as HTMLAnchorElement;
+    expect(link().textContent?.trim()).toBe("Открыть решение");
+    expect(link().getAttribute("href")).toBe("/office/program/29/solutions/301");
+    fixture.componentRef.setInput("project", row);
+    fixture.detectChanges();
+    expect(link().textContent?.trim()).toBe("Открыть проект");
+    expect(link().getAttribute("href")).not.toContain("/solutions/");
+  });
+
   it.each([
     [1, "1 полной оценки"],
     [2, "2 полных оценок"],

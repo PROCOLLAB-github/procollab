@@ -61,6 +61,19 @@
         </button>
       }
     </app-section-header>
+    @if (tab() === "experts" && deliveryRefreshPaused()) {
+      <p appAlert="warning" role="status">
+        Отправка занимает больше времени.
+        <button
+          appButton="text"
+          type="button"
+          [disabled]="!canRefreshDelivery()"
+          (click)="refreshDeliveryStatus()"
+        >
+          Обновить статус
+        </button>
+      </p>
+    }
     @if (loading()) {
       <p role="status">
         {{ tab() === "experts" ? "Загружаем экспертов…" : "Загружаем распределение…" }}
@@ -339,7 +352,11 @@
   (openChange)="!$event && closeModal()"
 >
   @if (modal(); as dialog) {
-    <div class="experts__dialog" [attr.aria-busy]="busy()">
+    <div
+      class="experts__dialog"
+      [class.experts__dialog--compact-header]="dialog === 'invite' || dialog === 'scope'"
+      [attr.aria-busy]="busy()"
+    >
       <app-dialog-header
         titleId="expert-action-title"
         closeLabel="Закрыть окно"
@@ -373,6 +390,9 @@
                 type="email"
                 [formControl]="email"
                 [attr.aria-invalid]="inviteAttempted() && email.invalid"
+                [attr.aria-describedby]="
+                  inviteAttempted() && email.invalid ? 'evaluation-expert-email-error' : null
+                "
                 [readOnly]="busy()"
                 maxlength="254"
                 autocomplete="email"
@@ -380,7 +400,9 @@
               />
             </label>
             @if (inviteAttempted() && email.invalid) {
-              <p role="alert">Укажите корректный адрес электронной почты.</p>
+              <p id="evaluation-expert-email-error" appAlert="error" role="alert">
+                Введите корректный email эксперта.
+              </p>
             }
             <p>Если аккаунта еще нет, эксперт сможет зарегистрироваться по ссылке из письма.</p>
             <ng-container
@@ -446,7 +468,7 @@
           }
         }
         @case ("assign-many") {
-          <strong>Проектов выбрано: {{ projectSelection().length }}</strong>
+          <strong>{{ selectedProjectNames() }}</strong>
           <p>
             {{ selectedCase() ?? "Без выбранного кейса" }} · Количество экспертов на каждый проект:
             {{ workspace()?.requiredEvaluators }}
@@ -455,41 +477,7 @@
             Существующие эксперты сохранятся. Если мест не хватает, измените состав проекта
             отдельно.
           </p>
-          <label>
-            Поиск по имени или почте
-            <input
-              appField
-              type="search"
-              [formControl]="assignmentSearch"
-              placeholder="Найти эксперта"
-              maxlength="200"
-            />
-          </label>
-          <fieldset
-            class="experts__choices experts__project-choices"
-            [disabled]="busy() || stale()"
-          >
-            <legend>Эксперты выбранных проектов</legend>
-            @for (expert of assignmentCandidates(); track expert.id) {
-              @let reason = batchExpertReason(expert);
-              <label>
-                <input
-                  appChoice
-                  type="checkbox"
-                  [checked]="expertIds().has(expert.id)"
-                  [disabled]="!!reason"
-                  (change)="toggleExpert(expert.id)"
-                />
-                {{ expert.name || expert.email }}
-                @if (reason) {
-                  <small>{{ reason }}</small>
-                }
-              </label>
-            } @empty {
-              <p>Эксперты не найдены. Измените поиск или пригласите эксперта.</p>
-            }
-          </fieldset>
-          <p aria-live="polite">Выбрано экспертов: {{ expertIds().size }}</p>
+          <ng-container [ngTemplateOutlet]="assignmentChooser" />
           <footer class="experts__actions experts__dialog-actions">
             <button appButton="secondary" type="button" [disabled]="busy()" (click)="closeModal()">
               Отмена
@@ -539,80 +527,23 @@
               </div>
             } @else {
               <p>
-                {{ project.caseName ?? "Без выбранного кейса" }} · Количество экспертов на проект:
-                {{ workspace()?.requiredEvaluators }}
+                {{ project.caseName ?? "Без выбранного кейса" }} · Количество экспертов на каждый
+                проект: {{ workspace()?.requiredEvaluators }}
               </p>
               @if (project.experts.length) {
                 <p appAlert="warning">
                   Для замены сначала снимите эксперта без оценки. Оценившие эксперты закреплены.
                 </p>
               }
-              <label>
-                Поиск по имени или почте
-                <input
-                  appField
-                  type="search"
-                  [formControl]="assignmentSearch"
-                  placeholder="Найти эксперта"
-                  maxlength="200"
-                />
-              </label>
-              <fieldset
-                class="experts__choices experts__project-choices"
-                [disabled]="busy() || stale()"
-              >
-                <legend>Эксперты проекта</legend>
-                @for (expert of assignmentCandidates(); track expert.id) {
-                  @let ownTeam =
-                    project.teamUserIds.includes(expert.userId ?? 0) ||
-                    project.leaderId === expert.userId;
-                  @let outsideCase =
-                    expert.allCases === false && !expert.caseNames?.includes(project.caseName);
-                  @let assigned = isAssigned(expert.id);
-                  @let protectedAssignment = isProtected(expert.id);
-                  <label>
-                    <input
-                      appChoice
-                      type="checkbox"
-                      [checked]="expertIds().has(expert.id)"
-                      [disabled]="protectedAssignment || (!assigned && (ownTeam || outsideCase))"
-                      (change)="toggleExpert(expert.id)"
-                    />
-                    {{ expert.name || expert.email }}
-                    @if (ownTeam) {
-                      <span>· В команде проекта</span>
-                    }
-                    @if (outsideCase) {
-                      <span>· Другой кейс</span>
-                    }
-                    @if (protectedAssignment) {
-                      <span>· Оценка сохранена</span>
-                    }
-                  </label>
-                } @empty {
-                  <p>Эксперты не найдены. Измените поиск или пригласите эксперта.</p>
-                }
-                @for (expert of historicalExperts(); track expert.expertId) {
-                  <label>
-                    <input
-                      appChoice
-                      type="checkbox"
-                      [checked]="expertIds().has(expert.expertId)"
-                      [disabled]="expert.protected"
-                      (change)="toggleExpert(expert.expertId)"
-                    />
-                    {{ expert.name || expert.email }} · Недоступен для новых назначений
-                    @if (expert.protected) {
-                      <span>· Оценка сохранена</span>
-                    }
-                  </label>
-                }
-              </fieldset>
-              <p aria-live="polite">
-                Выбрано {{ expertIds().size }}
-                {{ expertIds().size | pluralize: ["эксперт", "эксперта", "экспертов"] }} · Лимит на
-                проект: {{ workspace()?.requiredEvaluators }}
-              </p>
+              @if (project.experts.length > (workspace()?.requiredEvaluators ?? 1)) {
+                <p appAlert="warning">
+                  Лишние назначения сохранены. Можно снять только экспертов без оценки.
+                </p>
+              }
+              <ng-container
+                [ngTemplateOutlet]="assignmentChooser"
+                [ngTemplateOutletContext]="{ project }"
+              />
               <footer class="experts__actions experts__dialog-actions">
                 <button
                   appButton="secondary"
@@ -673,9 +604,114 @@
   }
 </app-modal>
 
+<ng-template #assignmentChooser let-project="project">
+  <label>
+    Поиск по имени или почте
+    <input
+      appField
+      type="search"
+      [formControl]="assignmentSearch"
+      placeholder="Найти эксперта"
+      maxlength="200"
+    />
+  </label>
+  <fieldset class="experts__project-choices" [disabled]="busy() || stale()">
+    <legend class="experts__quiet-legend">
+      <span class="experts__sr">
+        {{ project ? "Эксперты проекта" : "Эксперты выбранных проектов" }}
+      </span>
+    </legend>
+    <div class="experts__assignment-options">
+      @for (expert of assignmentCandidates(); track expert.id) {
+        @let ownTeam =
+          !!project &&
+          (project.teamUserIds.includes(expert.userId ?? 0) || project.leaderId === expert.userId);
+        @let outsideCase =
+          !!project && expert.allCases === false && !expert.caseNames?.includes(project.caseName);
+        @let protectedAssignment = !!project && isProtected(expert.id);
+        @let reason = project ? null : batchExpertReason(expert);
+        @let blocked =
+          !!reason || protectedAssignment || (!isAssigned(expert.id) && (ownTeam || outsideCase));
+        <label class="experts__choice" [class.experts__choice--disabled]="blocked">
+          <input
+            appChoice
+            type="checkbox"
+            [attr.aria-label]="'Выбрать эксперта: ' + (expert.name || expert.email)"
+            [attr.aria-describedby]="'assignment-expert-' + expert.id"
+            [checked]="expertIds().has(expert.id)"
+            [disabled]="blocked"
+            (change)="toggleExpert(expert.id)"
+          />
+          <app-avatar
+            aria-hidden="true"
+            [url]="href(expert.avatar ?? null) ?? undefined"
+            [size]="32"
+            [fallbackLabel]="initials(expert)"
+          />
+          <span class="experts__choice-info" [id]="'assignment-expert-' + expert.id">
+            <strong>{{ expert.name || expert.email }}</strong>
+            <span>{{ expert.email }}{{ expert.isOrganizer ? " · Организатор" : "" }}</span>
+            <span>{{ scopeLabel(expert) }} · Осталось оценить: {{ expert.remaining ?? 0 }}</span>
+            @if (reason) {
+              <span class="experts__assignment-reason">{{ reason }}</span>
+            }
+            @if (ownTeam) {
+              <span class="experts__assignment-reason">В команде проекта</span>
+            }
+            @if (outsideCase) {
+              <span class="experts__assignment-reason">Другой кейс</span>
+            }
+            @if (protectedAssignment) {
+              <span class="experts__assignment-reason">Оценка сохранена</span>
+            }
+          </span>
+        </label>
+      } @empty {
+        <p>Эксперты не найдены. Измените поиск или пригласите эксперта.</p>
+      }
+      @if (project) {
+        @for (expert of historicalExperts(); track expert.expertId) {
+          <label class="experts__choice" [class.experts__choice--disabled]="expert.protected">
+            <input
+              appChoice
+              type="checkbox"
+              [attr.aria-label]="'Выбрать эксперта: ' + (expert.name || expert.email)"
+              [attr.aria-describedby]="'assignment-expert-' + expert.expertId"
+              [checked]="expertIds().has(expert.expertId)"
+              [disabled]="expert.protected"
+              (change)="toggleExpert(expert.expertId)"
+            />
+            <app-avatar
+              aria-hidden="true"
+              [url]="undefined"
+              [size]="32"
+              [fallbackLabel]="initials(expert)"
+            />
+            <span class="experts__choice-info" [id]="'assignment-expert-' + expert.expertId">
+              <strong>{{ expert.name || expert.email }}</strong>
+              <span>{{ expert.email }}</span>
+              <span class="experts__assignment-reason">Недоступен для новых назначений</span>
+              @if (expert.protected) {
+                <span class="experts__assignment-reason">Оценка сохранена</span>
+              }
+            </span>
+          </label>
+        }
+      }
+    </div>
+  </fieldset>
+  <p aria-live="polite">
+    Выбрано {{ expertIds().size }}
+    {{ expertIds().size | pluralize: ["эксперт", "эксперта", "экспертов"] }} · Лимит на проект:
+    {{ workspace()?.requiredEvaluators }}
+  </p>
+</ng-template>
+
 <ng-template #caseScopeChooser let-title="title">
   <fieldset class="experts__case-picker" [disabled]="busy() || (modal() === 'scope' && stale())">
-    <legend [class.experts__sr]="!title">{{ title || "Доступные кейсы" }}</legend>
+    <legend [class.experts__quiet-legend]="!title">
+      <span [class.experts__sr]="!title">{{ title || "Доступные кейсы" }}</span>
+    </legend>
     <div class="experts__case-choices">
       <label>
         <input

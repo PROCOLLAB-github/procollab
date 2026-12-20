@@ -1,6 +1,10 @@
 <!-- @format -->
 
-<main class="program-projects">
+<main
+  #listLayout
+  class="program-projects"
+  [class.program-projects--selected]="bulkSelection().size > 0"
+>
   @if (managerProgram(); as program) {
     <app-program-management-header
       [programId]="program.id"
@@ -329,10 +333,21 @@
         @if (bulkSelection().size) {
           <section
             class="program-projects__bulk"
+            [appBulkPanelPosition]="listLayout"
+            [hidden]="
+              !!(
+                bulkAction() ||
+                filterDraft() ||
+                caseAction() ||
+                submitAction() ||
+                detachAction() ||
+                teamProject()
+              )
+            "
             aria-label="Массовые действия"
             (keydown.escape)="clearBulkSelection(); $event.stopPropagation()"
           >
-            <div>
+            <div class="program-projects__bulk-summary">
               <strong aria-live="polite">Выбрано проектов: {{ bulkSelection().size }}</strong>
               @if (bulkAssignmentReason(); as reason) {
                 <p id="project-bulk-assignment-reason" class="program-projects__meta">
@@ -368,15 +383,15 @@
               >
                 Назначить экспертов
               </button>
-              <button
-                type="button"
-                appButton="icon"
-                aria-label="Снять весь выбор"
-                (click)="clearBulkSelection()"
-              >
-                <i appIcon icon="cross" appSquare="12" aria-hidden="true"></i>
-              </button>
             </div>
+            <button
+              type="button"
+              appButton="icon"
+              aria-label="Снять весь выбор"
+              (click)="clearBulkSelection()"
+            >
+              <i appIcon icon="cross" appSquare="12" aria-hidden="true"></i>
+            </button>
           </section>
         }
       } @else {

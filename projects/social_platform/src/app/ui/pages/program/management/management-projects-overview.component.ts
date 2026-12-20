@@ -34,7 +34,7 @@ import { SolutionApplicationsComponent } from "./solution-applications/solution-
           [active]="page() === 'analytics' ? 'overview' : 'projects'"
         />
         @if (page() === "analytics") {
-          <app-solution-analytics [programId]="program.id" />
+          <app-solution-analytics [programId]="program.id" [dates]="program" />
         } @else {
           <app-solution-applications
             [program]="{ id: program.id, isCompetitive: program.isCompetitive !== false }"

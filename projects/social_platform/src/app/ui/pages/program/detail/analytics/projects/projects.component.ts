@@ -3,6 +3,7 @@
 import { A11yModule } from "@angular/cdk/a11y";
 import { BreakpointObserver } from "@angular/cdk/layout";
 import { DatePipe } from "@angular/common";
+import { BulkPanelPositionDirective } from "../bulk-panel-position.directive";
 import { HttpErrorResponse } from "@angular/common/http";
 import {
   afterNextRender,
@@ -132,6 +133,7 @@ interface ProjectsExportRequest {
     A11yModule,
     AlertDirective,
     AvatarComponent,
+    BulkPanelPositionDirective,
     ButtonDirective,
     ChoiceDirective,
     DatePipe,

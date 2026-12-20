@@ -59,7 +59,7 @@ export function expertDeliveryLabel(row: ExpertRow): string {
   if (row.deliveryStatus === "sent") return "Письмо отправлено · ждем принятия";
   return "Статус отправки неизвестен";
 }
-export function expertInitials(row: ExpertRow): string {
+export function expertInitials(row: Pick<ExpertRow, "name" | "email">): string {
   return (row.name || row.email)
     .split(/\s+/)
     .slice(0, 2)

@@ -1,33 +1,56 @@
 <!-- @format -->
 <div class="rating" [class.rating--preview]="preview()" [formGroup]="form()">
   @for (criterion of criteria(); track criterion.id) {
+    @let description =
+      preview() &&
+      criterion.type === "str" &&
+      criterion.description === "Доп. поле для впечатлений о проекте"
+        ? ""
+        : criterion.description;
+    @let numeric = criterion.type === "int" || criterion.type === "float";
+    @let invalid = control(criterion.id).invalid && control(criterion.id).touched;
     <section class="rating__criterion" [attr.data-criterion]="criterion.id">
       @if (preview()) {
         <h4>{{ criterion.name }}</h4>
       } @else {
         <h3>{{ criterion.name }}</h3>
       }
-      @if (criterion.description && (!preview() || criterion.type !== "str")) {
-        <p>{{ criterion.description }}</p>
+      @if (description && (!preview() || !numeric)) {
+        <p [class.rating__description]="preview()">{{ description }}</p>
       }
-      @if (criterion.type === "int" || criterion.type === "float") {
+      @if (numeric) {
         <input
           appField
           type="number"
+          [class.text-body-10]="preview()"
+          [class.rating__field--error]="preview() && invalid"
           [attr.placeholder]="preview() ? 'Введите баллы' : null"
           [attr.aria-label]="criterion.name"
+          [attr.title]="
+            preview()
+              ? (criterion.minValue === null ? 'Без минимума' : 'От ' + criterion.minValue) +
+                (criterion.maxValue === null ? ', без максимума' : ' до ' + criterion.maxValue)
+              : null
+          "
           [attr.min]="criterion.minValue"
           [attr.max]="criterion.maxValue"
           [attr.step]="criterion.type === 'int' ? 1 : 'any'"
           [formControlName]="criterion.id"
         />
-        <p>
+        <p [class.rating__description]="preview()">
+          @if (preview() && description) {
+            {{ description }}
+          }
           {{ criterion.type === "int" ? "Целые баллы" : "Дробные баллы" }} ·
           {{ criterion.minValue === null ? "без минимума" : "от " + criterion.minValue
           }}{{ criterion.maxValue === null ? ", без максимума" : " до " + criterion.maxValue }}
         </p>
       } @else if (criterion.type === "bool") {
-        <div class="rating__boolean" role="group" [attr.aria-label]="criterion.name">
+        <div
+          class="rating__boolean"
+          [attr.role]="preview() ? 'radiogroup' : 'group'"
+          [attr.aria-label]="criterion.name"
+        >
           @if (preview()) {
             @for (answer of [true, false]; track answer) {
               <label>
@@ -69,7 +92,7 @@
           [formControlName]="criterion.id"
           [maxlength]="commentMaxLength"
           [attr.placeholder]="preview() ? 'Впечатления и рекомендации эксперта' : null"
-          rows="4"
+          [rows]="preview() ? 6 : 4"
         ></textarea>
         @if (preview()) {
           <p class="rating__counter">
@@ -79,7 +102,7 @@
           <p>Необязательно · до {{ commentMaxLength }} символов</p>
         }
       }
-      @if (control(criterion.id).invalid && control(criterion.id).touched) {
+      @if (invalid) {
         <p class="rating__error" role="alert">
           {{
             criterion.type === "bool"

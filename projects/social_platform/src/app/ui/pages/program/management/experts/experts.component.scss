@@ -36,8 +36,7 @@
 
 .experts__card,
 .experts__dialog,
-.experts__form,
-.experts__choices {
+.experts__form {
   display: grid;
   gap: 12px;
   min-width: 0;
@@ -51,9 +50,12 @@
   border-radius: 15px;
 }
 
-.experts__dialog {
+.experts__dialog--compact-header,
+.experts__filter-dialog {
   --ui-dialog-header-margin-bottom: 0;
+}
 
+.experts__dialog {
   gap: 16px;
   width: 100%;
 
@@ -100,16 +102,6 @@
 
   @media (max-width: 999px) {
     padding: 20px;
-  }
-}
-
-.experts__choices {
-  padding: 12px;
-  border: 1px solid var(--medium-grey-for-outline);
-  border-radius: 8px;
-
-  label {
-    display: block;
   }
 }
 
@@ -368,8 +360,61 @@
 }
 
 .experts__project-choices {
-  max-height: min(320px, 42dvh);
-  overflow: auto;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.experts__assignment-options {
+  max-height: min(320px, 38dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.experts__dialog .experts__choice {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 44px;
+  padding: 12px 4px;
+  cursor: pointer;
+  border-bottom: 1px solid var(--medium-grey-for-outline);
+
+  > input,
+  > app-avatar {
+    flex-shrink: 0;
+  }
+}
+
+.experts__dialog .experts__choice--disabled {
+  cursor: not-allowed;
+}
+
+.experts__choice-info {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  > span {
+    color: var(--grey-for-text);
+  }
+
+  > .experts__assignment-reason {
+    justify-self: start;
+    padding: 3px 8px;
+    color: var(--black);
+    background: color-mix(in srgb, var(--gold) 28%, var(--light-white));
+    border-radius: 6px;
+  }
+}
+
+legend.experts__quiet-legend {
+  height: 0;
+  padding: 0;
+  margin: 0;
 }
 
 .experts__filter-dialog .experts__filter-checkbox {

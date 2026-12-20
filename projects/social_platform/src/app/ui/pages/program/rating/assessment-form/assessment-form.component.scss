@@ -44,31 +44,27 @@
 
   .rating__criterion {
     gap: 6px;
-
-    h4 {
-      margin: 0;
-      font-size: 14px;
-      line-height: 18px;
-
-      @media (max-width: 999px) {
-        line-height: 20px;
-      }
-    }
   }
 
-  @media (min-width: 1000px) {
-    input.ui-field,
-    textarea.ui-field {
-      @include ui-foundation.control;
-
-      width: 100%;
-    }
+  h4 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
   }
 
-  @media (max-width: 999px) {
-    input[type="number"] {
-      width: min(100%, 280px);
-    }
+  input.ui-field,
+  textarea.ui-field {
+    @include ui-foundation.control;
+
+    width: 100%;
+  }
+
+  input.ui-field {
+    min-height: 44px;
+  }
+
+  input.rating__field--error {
+    border-color: var(--red-dark);
   }
 
   .rating__boolean {
@@ -93,7 +89,7 @@
       height: 12px;
       min-height: 12px;
       margin: 0;
-      accent-color: var(--accent-text);
+      accent-color: var(--accent);
     }
   }
 
@@ -104,5 +100,10 @@
 
   .rating__counter {
     text-align: right;
+  }
+
+  .rating__description,
+  .rating__counter {
+    color: var(--grey-for-text);
   }
 }

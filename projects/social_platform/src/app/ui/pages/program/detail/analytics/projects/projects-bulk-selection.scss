@@ -2,6 +2,7 @@
 
 @use "styles/program-management-controls";
 @use "styles/ui-foundation";
+@use "../bulk-actions";
 
 .program-projects {
   .ui-choice {
@@ -13,19 +14,13 @@
   }
 
   &__bulk {
-    position: sticky;
-    bottom: 12px;
-    z-index: 1;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px 16px;
-    align-items: center;
-    justify-content: space-between;
-    padding: 12px;
-    margin-top: 16px;
-    background: var(--light-white);
-    border: 1px solid var(--medium-grey-for-outline);
-    border-radius: 12px;
+    @include bulk-actions.panel;
+
+    grid-template-columns: minmax(0, 1fr) auto 32px;
+  }
+
+  &__bulk-summary {
+    @include bulk-actions.summary;
   }
 
   &__bulk-buttons {
@@ -38,15 +33,28 @@
       @include ui-foundation.button;
       @include program-management-controls.compact-action($mobile-padding: 12px);
     }
+  }
 
-    .ui-button--icon {
-      padding-inline: 8px;
-    }
+  &__bulk > .ui-button--icon {
+    width: 32px;
+    min-width: 32px;
+    min-height: 32px;
+    padding: 0;
   }
 }
 
 @media (max-width: 999px) {
   .program-projects {
+    &__bulk {
+      grid-template-columns: minmax(0, 1fr) 32px;
+    }
+
+    &__bulk-buttons {
+      display: grid;
+      grid-row: 2;
+      grid-column: 1 / -1;
+    }
+
     &__bulk-mobile {
       display: flex;
       gap: 8px;

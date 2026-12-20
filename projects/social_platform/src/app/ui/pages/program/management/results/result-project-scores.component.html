@@ -5,7 +5,7 @@
     <a [routerLink]="paths.projects.detail(projectId)">Открыть проект</a>
   } @else if (solutionProgramId(); as programId) {
     @if (project().solutionId; as solutionId) {
-      <a [routerLink]="paths.program.solution(programId, solutionId)">Открыть заявку</a>
+      <a [routerLink]="paths.program.solution(programId, solutionId)">Открыть решение</a>
     }
   }
 </div>

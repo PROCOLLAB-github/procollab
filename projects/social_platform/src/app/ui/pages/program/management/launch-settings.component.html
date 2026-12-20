@@ -265,6 +265,7 @@
                     @if (program.isCompetitive && field.key === "datetimeProjectSubmissionEnds") {
                       <app-tooltip
                         text="Если оставить поле пустым, прием решений закончится в дату и время окончания регистрации."
+                        [keyboardAccessible]="true"
                         [isVisible]="submissionHintVisible()"
                         [useOverlay]="true"
                         (show)="submissionHintVisible.set(true)"
