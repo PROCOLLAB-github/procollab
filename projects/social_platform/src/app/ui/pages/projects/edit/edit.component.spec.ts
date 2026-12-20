@@ -52,6 +52,7 @@ describe("ProjectEditComponent", () => {
       programFieldsInMain: signal(false),
       additionalUploading: signal(false),
       projectLinkQuery: signal({}),
+      activeProgramLinkId: signal<number | null>(null),
     };
 
     const projectsEditUIInfoServiceSpy = {
@@ -156,6 +157,18 @@ describe("ProjectEditComponent", () => {
   it("should create", () => {
     expect(component).toBeTruthy();
     expect(fixture.nativeElement.querySelector("a.project__back[href]")).toBeTruthy();
+  });
+
+  it("включает оформление анкеты по проверенной связи даже без параметра в адресе", () => {
+    const facade = fixture.debugElement.injector.get(ProjectsEditInfoService);
+    expect(facade.projectLinkQuery()).toEqual({});
+    expect(fixture.nativeElement.classList.contains("program-application-editor")).toBe(false);
+    facade.activeProgramLinkId.set(905);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.classList.contains("program-application-editor")).toBe(true);
+    facade.activeProgramLinkId.set(null);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.classList.contains("program-application-editor")).toBe(false);
   });
 
   it("на любом шаге блокирует сохранение старой обложки во время reset", () => {

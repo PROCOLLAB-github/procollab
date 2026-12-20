@@ -327,7 +327,7 @@ export class ProjectsEditInfoService {
   private persistProject(projectId: number, isDraft: boolean): Observable<unknown> {
     const rawPayload = this.projectFormService.getFormValue();
     const payload = { ...rawPayload, draft: isDraft };
-    if (this.projectLinkQuery().programLinkId) {
+    if (this.activeProgramLinkId()) {
       if (this.additionalForm.get("project_description")) delete payload.description;
       if (this.additionalForm.get("project_presentation")) delete payload.presentationAddress;
     }
