@@ -1,6 +1,6 @@
 <!-- @format -->
 <div class="rating" [class.rating--preview]="preview()" [formGroup]="form()">
-  @for (criterion of criteria(); track criterion.id) {
+  @for (criterion of displayCriteria(); track criterion.id) {
     @let description =
       preview() &&
       criterion.type === "str" &&

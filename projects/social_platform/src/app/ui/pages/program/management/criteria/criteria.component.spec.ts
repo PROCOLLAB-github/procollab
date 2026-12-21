@@ -89,7 +89,7 @@ describe("Organizer evaluation criteria", () => {
     component.discard();
     expect(component.locked()).toBe(true);
   });
-  it("сохраняет порядок смешанных критериев и позволяет ввести пробные ответы без сохранения", async () => {
+  it("показывает комментарии после оценок без изменения порядка в редакторе и записи ответов", async () => {
     const { component, fixture } = await setup();
     component.edit();
     component.editor.patchValue({
@@ -107,6 +107,11 @@ describe("Organizer evaluation criteria", () => {
     fixture.detectChanges();
     const preview = document.querySelector("app-assessment-form")!;
     expect([...preview.querySelectorAll("h4")].map(node => node.textContent?.trim())).toEqual([
+      "Качество",
+      "Есть прототип",
+      "Комментарий",
+    ]);
+    expect(component.criteria().map(c => c.name)).toEqual([
       "Качество",
       "Комментарий",
       "Есть прототип",

@@ -9,6 +9,8 @@ import { RateProjectUseCase } from "@api/program/use-cases/rate-project.use-case
 import { ProjectRate } from "@domain/project/project-rate";
 import { fail, ok } from "@domain/shared/result.type";
 import { of } from "rxjs";
+import { evaluationCriteriaForm } from "@utils/evaluation-criterion-control";
+import { AssessmentFormComponent } from "./assessment-form/assessment-form.component";
 import { ProjectAssessmentComponent } from "./project-assessment.component";
 
 const project: ProjectRate = {
@@ -51,6 +53,35 @@ const project: ProjectRate = {
     },
   ],
 };
+
+it("показывает комментарии после оценок и переводит фокус на первую ошибку по порядку формы", () => {
+  const [score, choice] = project.criterias;
+  const text = {
+    ...choice,
+    type: "str" as const,
+    id: 3,
+    name: "Комментарий",
+    value: "я".repeat(1001),
+  };
+  const criteria = [text, score, { ...text, id: 4, name: "Пояснение", value: "" }, choice];
+  const form = evaluationCriteriaForm(criteria);
+  const fixture = TestBed.createComponent(AssessmentFormComponent);
+  fixture.componentRef.setInput("criteria", criteria);
+  fixture.componentRef.setInput("form", form);
+  fixture.detectChanges();
+
+  const root: HTMLElement = fixture.nativeElement;
+  expect([...root.querySelectorAll("h3")].map(node => node.textContent?.trim())).toEqual([
+    "Балл",
+    "Подходит",
+    "Комментарий",
+    "Пояснение",
+  ]);
+  expect(criteria.map(c => c.id)).toEqual([3, 1, 4, 2]);
+  expect(root.querySelector("textarea")?.value).toBe(text.value);
+  expect(fixture.componentInstance.validateAndFocus()).toBe(false);
+  expect(document.activeElement).toBe(root.querySelector("input[type=number]"));
+});
 
 function setup(error?: HttpErrorResponse) {
   const params = convertToParamMap({ programId: 12, projectId: project.id });
