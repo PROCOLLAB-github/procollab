@@ -163,11 +163,30 @@ describe("Распределение экспертов", () => {
     expect(calls.applyExpertAllocation).not.toHaveBeenCalled();
   });
 
+  it("подписывает кейс в предпросмотре, если распределяется несколько кейсов", async () => {
+    const { click } = setup({
+      ...workspace,
+      projects: [
+        ...workspace.projects!,
+        { ...workspace.projects![0], id: 13, caseName: "Второй кейс" },
+      ],
+    });
+    await vi.waitFor(() => expect(document.querySelector("#expert-allocation-title")).toBeTruthy());
+    click("Распределить автоматически");
+    expect(document.querySelector(".allocation-modal__project header p")?.textContent).toBe("Кейс");
+  });
+
   it("позволяет проверить выбранных экспертов кейса без применения назначений", async () => {
     const { fixture, click, calls } = setup();
     await vi.waitFor(() => expect(document.querySelector("#expert-allocation-title")).toBeTruthy());
     click("Распределить автоматически");
+    const modalText = () =>
+      document.querySelector(".allocation-modal")!.textContent!.replace(/\s+/g, " ");
+    expect(modalText()).toContain("По 2 эксперта на проект");
+    expect(document.querySelector(".allocation-modal__project header p")).toBeNull();
     click("Настроить экспертов");
+    expect(modalText()).toContain("По 2 эксперта на проект");
+    expect(modalText()).toContain("Кейс");
     document.querySelector<HTMLButtonElement>('[aria-label="Эксперты для кейса «Кейс»"]')!.click();
     fixture.detectChanges();
     expect(document.querySelector("#expert-allocation-title")?.textContent).toContain(

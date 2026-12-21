@@ -23,6 +23,14 @@
       <p role="status">Обрабатываем запрос…</p>
     }
 
+    <ng-template #quotaSummary>
+      <strong>
+        По {{ workspace().requiredEvaluators }}
+        {{ workspace().requiredEvaluators | pluralize: ["эксперту", "эксперта", "экспертов"] }}
+        на проект
+      </strong>
+    </ng-template>
+
     @switch (step()) {
       @case ("options") {
         <app-expert-quota
@@ -97,13 +105,7 @@
       @case ("plan") {
         @if (plan(); as review) {
           <div class="allocation-modal__plan-head">
-            <strong>
-              По {{ workspace().requiredEvaluators }}
-              {{
-                workspace().requiredEvaluators | pluralize: ["эксперту", "эксперта", "экспертов"]
-              }}
-              на проект
-            </strong>
+            <ng-container [ngTemplateOutlet]="quotaSummary" />
             <button type="button" appButton="text" [disabled]="busy()" (click)="setupPools()">
               Настроить экспертов
             </button>
@@ -119,7 +121,9 @@
                 <header>
                   <div>
                     <h3>{{ project.projectName }}</h3>
-                    <p>{{ project.caseName || "Без кейса" }}</p>
+                    @if (poolMissing().size > 1) {
+                      <p>{{ project.caseName || "Без выбранного кейса" }}</p>
+                    }
                   </div>
                   <span
                     >{{ project.existing.length + project.additions.length }} из
@@ -222,6 +226,7 @@
       }
 
       @case ("pools") {
+        <ng-container [ngTemplateOutlet]="quotaSummary" />
         @if (!roster().length) {
           <p appAlert="warning">Пригласите экспертов и дождитесь принятия приглашения.</p>
         }
