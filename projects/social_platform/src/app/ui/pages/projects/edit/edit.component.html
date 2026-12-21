@@ -61,8 +61,12 @@
                 style="width: 100%"
                 [class.program-application]="!!activeProgramLinkId()"
                 [projSubmitInitiated]="projSubmitInitiated()"
-                [showDescription]="!activeProgramLinkId() || !additionalForm.get('project_description')"
-                [showPresentation]="!activeProgramLinkId() || !additionalForm.get('project_presentation')"
+                [showDescription]="
+                  !activeProgramLinkId() || !additionalForm.get('project_description')
+                "
+                [showPresentation]="
+                  !activeProgramLinkId() || !additionalForm.get('project_presentation')
+                "
               ></app-project-main-step>
             }
             @if (programFieldsInMain()) {
@@ -199,8 +203,12 @@
                 style="width: 100%"
                 [class.program-application]="!!activeProgramLinkId()"
                 [projSubmitInitiated]="projSubmitInitiated()"
-                [showDescription]="!activeProgramLinkId() || !additionalForm.get('project_description')"
-                [showPresentation]="!activeProgramLinkId() || !additionalForm.get('project_presentation')"
+                [showDescription]="
+                  !activeProgramLinkId() || !additionalForm.get('project_description')
+                "
+                [showPresentation]="
+                  !activeProgramLinkId() || !additionalForm.get('project_presentation')
+                "
               ></app-project-main-step>
             }
             @if (programFieldsInMain()) {

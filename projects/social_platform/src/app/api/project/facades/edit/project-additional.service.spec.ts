@@ -353,6 +353,34 @@ describe("ProjectAdditionalService canonical fields", () => {
     expect(programRepo.submitCompettetiveProject).not.toHaveBeenCalled();
   });
 
+  it.each([404, 405])(
+    "при недоступной сдаче (%i) сохраняет ввод и разрешает повтор",
+    async status => {
+      service.setContext(55, 700);
+      caseControl().setValue("A");
+      const saveDraft = vi.fn(() => of(undefined));
+      programRepo.submitCompettetiveProject.mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status })),
+      );
+      expect(await firstValueFrom(service.save(700, true, saveDraft))).toMatchObject({
+        ok: false,
+        error: { kind: "submission_unavailable" },
+      });
+      expect(service.saveError()).toBe(
+        "Проект не сдан. Данные сохранены. Обновите страницу и повторите сдачу.",
+      );
+      expect(saveDraft).toHaveBeenCalledOnce();
+      expect(repo.updateProgramLinkFields).toHaveBeenCalledOnce();
+      expect(programRepo.submitCompettetiveProject).toHaveBeenCalledExactlyOnceWith(700);
+      expect(service.submitted()).toBe(false);
+      expect(caseControl().enabled).toBe(true);
+      expect(caseControl().value).toBe("A");
+      expect((await firstValueFrom(service.save(700, true, saveDraft))).ok).toBe(true);
+      expect(service.submitted()).toBe(true);
+      expect(service.saveError()).toBeNull();
+    },
+  );
+
   it("backend deadline race refreshes eligibility, preserves edits and blocks another PUT/submit", async () => {
     service.setContext(55, 700);
     caseControl().setValue("A");

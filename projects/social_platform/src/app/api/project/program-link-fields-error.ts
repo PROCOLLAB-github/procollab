@@ -3,8 +3,14 @@
 import { HttpErrorResponse } from "@angular/common/http";
 import { ProgramLinkFieldsError } from "@domain/project/program-link-fields.model";
 
-export function mapProgramLinkFieldsError(cause: unknown): ProgramLinkFieldsError {
+export function mapProgramLinkFieldsError(
+  cause: unknown,
+  operation?: "submit",
+): ProgramLinkFieldsError {
   if (cause instanceof HttpErrorResponse) {
+    if (operation === "submit" && (cause.status === 404 || cause.status === 405)) {
+      return { kind: "submission_unavailable", cause };
+    }
     if (cause.status === 0) return { kind: "network", cause };
     if (cause.status >= 500) return { kind: "server", cause };
     if (cause.status === 400) {
@@ -34,6 +40,8 @@ export function mapProgramLinkFieldsError(cause: unknown): ProgramLinkFieldsErro
 
 export function programLinkFieldsErrorMessage(error: ProgramLinkFieldsError): string {
   switch (error.kind) {
+    case "submission_unavailable":
+      return "Проект не сдан. Данные сохранены. Обновите страницу и повторите сдачу.";
     case "submission_closed":
       return "Срок подачи проектов в программу завершен.";
     case "already_submitted":

@@ -342,7 +342,7 @@ export class ProjectAdditionalService {
               map(submission =>
                 submission.ok
                   ? ok(undefined)
-                  : fail(mapProgramLinkFieldsError(submission.error.cause)),
+                  : fail(mapProgramLinkFieldsError(submission.error.cause, "submit")),
               ),
             );
         }),

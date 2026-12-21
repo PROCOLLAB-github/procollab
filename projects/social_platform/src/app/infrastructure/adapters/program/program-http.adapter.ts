@@ -282,8 +282,10 @@ export class ProgramHttpAdapter {
   }
 
   submitCompettetiveProject(relationId: number): Observable<Project> {
+    // A previous API would accept /submit/ but leave the submitted project in drafts.
+    // Never retry on that URL, including during an API rollback.
     return this.apiService.post(
-      `${this.PROGRAMS_URL}/partner-program-projects/${relationId}/submit/`,
+      `${this.PROGRAMS_URL}/partner-program-projects/${relationId}/submit-saved/`,
       {},
     );
   }

@@ -326,14 +326,14 @@ describe("ProgramHttpAdapter", () => {
     });
   });
 
-  it("submitCompettetiveProject идет в POST /programs/partner-program-projects/:id/submit/", () => {
+  it("сдаёт сохранённый проект только через submit-saved", () => {
     setup();
     api.post.mockReturnValue(of({} as Project));
 
     adapter.submitCompettetiveProject(99).subscribe();
 
     expect(api.post).toHaveBeenCalledExactlyOnceWith(
-      "/programs/partner-program-projects/99/submit/",
+      "/programs/partner-program-projects/99/submit-saved/",
       {},
     );
   });
