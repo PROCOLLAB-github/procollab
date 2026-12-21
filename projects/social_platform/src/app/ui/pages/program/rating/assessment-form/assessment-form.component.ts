@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  computed,
   effect,
   inject,
   input,
@@ -25,6 +26,10 @@ export class AssessmentFormComponent {
   readonly preview = input(false);
   protected readonly commentMaxLength = EVALUATION_COMMENT_MAX_LENGTH;
   readonly criteria = input.required<ProjectRatingCriterion[]>();
+  protected readonly displayCriteria = computed(() => {
+    const criteria = this.criteria();
+    return [...criteria.filter(c => c.type !== "str"), ...criteria.filter(c => c.type === "str")];
+  });
   readonly form = input.required<FormRecord<FormControl>>();
   readonly disabled = input(false);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -53,7 +58,7 @@ export class AssessmentFormComponent {
     const form = this.form();
     form.markAllAsTouched();
     if (form.valid) return true;
-    const invalid = this.criteria().find(c => this.control(c.id)?.invalid);
+    const invalid = this.displayCriteria().find(c => this.control(c.id)?.invalid);
     const section = this.element.nativeElement.querySelector(`[data-criterion="${invalid?.id}"]`);
     section?.querySelector<HTMLElement>("input, textarea, button")?.focus();
     return false;
