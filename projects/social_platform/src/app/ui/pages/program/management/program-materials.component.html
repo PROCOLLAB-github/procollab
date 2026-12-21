@@ -46,11 +46,19 @@
                 }
               </h3>
               <p>
-                @if (material.file?.link; as fileUrl) {
+                @if (material.file) {
                   Файл ·
-                  <a [href]="fileUrl" target="_blank" rel="noopener noreferrer">{{
-                    sourceLabel(material)
-                  }}</a>
+                  @if (material.file.link; as fileUrl) {
+                    <a
+                      class="materials__file-link"
+                      [href]="fileUrl"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      >{{ sourceLabel(material) }}</a
+                    >
+                  } @else {
+                    {{ sourceLabel(material) }}
+                  }
                 } @else {
                   {{ sourceLabel(material) }}
                 }
@@ -220,10 +228,9 @@
         (closed)="closeDelete()"
       />
       <p id="program-material-delete-description" appAlert="warning">
-        «{{ material.title }}» исчезнет из программы.
-        @if (material.file) {
-          Исходный файл сохранится.
-        }
+        «{{ material.title }}» исчезнет из программы.{{
+          material.file ? " Исходный файл сохранится." : ""
+        }}
       </p>
       <ng-container [ngTemplateOutlet]="feedback" />
       <div class="materials__actions">

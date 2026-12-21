@@ -25,7 +25,11 @@
           customTypographyClass="text-body-12"
           appearance="outline"
           [loader]="projFormIsSubmittingAsDraft()"
-          [disabled]="coverReset.pending() || !!additionalUploading()"
+          [disabled]="
+            coverReset.pending() ||
+            !!additionalUploading() ||
+            (!!activeProgramLinkId() && projFormIsSubmittingAsDraft())
+          "
           (click)="saveProjectAsDraft()"
         >
           сохранить черновик
@@ -35,7 +39,12 @@
           customTypographyClass="text-body-12"
           [loader]="projFormIsSubmittingAsPublished()"
           (click)="saveProjectAsPublished()"
-          [disabled]="onEditClicked() || coverReset.pending() || !!additionalUploading()"
+          [disabled]="
+            onEditClicked() ||
+            coverReset.pending() ||
+            !!additionalUploading() ||
+            (!!activeProgramLinkId() && projFormIsSubmittingAsPublished())
+          "
           [style.opacity]="onEditClicked() ? '0.5' : '1'"
         >
           {{ isCompetitive() && !submitted() ? "сдать проект" : "сохранить" }}
@@ -44,7 +53,11 @@
     </div>
 
     <main class="project">
-      <form [formGroup]="projectForm" class="project__form">
+      <form
+        [formGroup]="projectForm"
+        class="project__form"
+        [class.ui-form]="!!activeProgramLinkId()"
+      >
         <app-project-navigation
           [navItems]="navProjectItems()"
           style="width: 100%"

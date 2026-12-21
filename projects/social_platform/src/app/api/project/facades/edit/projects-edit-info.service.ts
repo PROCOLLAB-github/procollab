@@ -497,13 +497,16 @@ export class ProjectsEditInfoService {
       });
   }
 
-  private readonly optionalForCompetition = new Set<string>();
+  private readonly relaxedRequiredFields = new Set<string>();
 
   /** Проверка до запросов и повторно после асинхронного сохранения полей программы. */
   private validateProjectForms(isDraft: boolean): boolean {
     // В конкурсной заявке состав обязательных ответов задаёт проверенная форма программы.
     // При смене контекста возвращаем обычные правила редактора.
-    const competition = !!this.activeProgramLinkId() && this.isCompetitive();
+    const linked = !!this.activeProgramLinkId();
+    const competition = linked && this.isCompetitive();
+    // В обоих режимах описание из анкеты заменяет скрытое общее поле.
+    const programDescription = linked && !!this.additionalForm.get("project_description");
     for (const key of [
       "region",
       "industryId",
@@ -514,12 +517,13 @@ export class ProjectsEditInfoService {
     ]) {
       const field = this.projectForm.get(key);
       if (!field) continue;
-      if (competition && field.hasValidator(Validators.required)) {
-        this.optionalForCompetition.add(key);
+      const relaxed = competition || (key === "description" && programDescription);
+      if (relaxed && field.hasValidator(Validators.required)) {
+        this.relaxedRequiredFields.add(key);
         field.removeValidators(Validators.required);
-      } else if (!competition && this.optionalForCompetition.delete(key)) {
+      } else if (!relaxed && this.relaxedRequiredFields.delete(key)) {
         field.addValidators(Validators.required);
-      } else if (!competition) continue;
+      } else if (!relaxed) continue;
       field.updateValueAndValidity({ onlySelf: true, emitEvent: false });
     }
     this.projectForm.updateValueAndValidity({ emitEvent: false });

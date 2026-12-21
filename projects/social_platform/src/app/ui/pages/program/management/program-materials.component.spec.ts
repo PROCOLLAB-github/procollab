@@ -90,7 +90,11 @@ describe("Материалы программы", () => {
     expect([...host.querySelectorAll("h3 a")].map(anchor => anchor.getAttribute("href"))).toEqual([
       link.url,
     ]);
-    expect(host.querySelector(".materials__info p a")?.getAttribute("href")).toBe(doc.file.link);
+    const fileLink = host.querySelector(".materials__info p a");
+    expect(fileLink?.getAttribute("href")).toBe(doc.file.link);
+    expect(fileLink?.parentElement?.textContent?.replace(/\s+/g, " ").trim()).toBe(
+      "Файл · rules.pdf",
+    );
     findButton(host, "Добавить материал").click();
     const editor = await dialog();
     findButton(editor, "Сохранить материал").click();
@@ -200,8 +204,9 @@ describe("Материалы программы", () => {
     const { api, host, fixture, findButton, dialog, chooseMaterialAction } = setup();
     chooseMaterialAction("Положение", "Удалить");
     const confirmation = await dialog();
-    expect(confirmation.textContent).toContain("«Положение» исчезнет из программы.");
-    expect(confirmation.textContent).toContain("Исходный файл сохранится");
+    expect(
+      confirmation.querySelector("#program-material-delete-description")?.textContent?.trim(),
+    ).toBe("«Положение» исчезнет из программы. Исходный файл сохранится.");
     expect(api.delete).not.toHaveBeenCalled();
     api.list.mockReturnValue(of([link]));
     findButton(confirmation, "Удалить материал").click();

@@ -64,7 +64,7 @@
             appButton="secondary"
             type="button"
             [disabled]="saving() || !!uploading()"
-            (click)="cancelSettings()"
+            (click)="reload()"
           >
             Отменить
           </button>
@@ -106,25 +106,31 @@
                 </div>
               </ng-template>
               @for (field of basicFields; track field.key) {
-                <label
+                <label [for]="'program-' + field.key"
                   >{{ field.label }}{{ field.required ? " *" : "" }}
                   <input
                     appField
+                    [id]="'program-' + field.key"
                     [formControlName]="field.key"
                     [attr.aria-required]="field.required || null"
                     [attr.maxlength]="field.maxLength"
                   />
                 </label>
               }
-              <label
+              <label for="program-description"
                 >Описание
-                <textarea appField formControlName="description" rows="7"></textarea>
+                <textarea
+                  appField
+                  id="program-description"
+                  formControlName="description"
+                  rows="7"
+                ></textarea>
               </label>
             </fieldset>
             @for (asset of brandAssets; track asset.key) {
               @let source = basic.controls[asset.key].value;
               <div class="settings__asset">
-                <strong>{{ asset.label }}</strong>
+                <strong [id]="'program-asset-' + asset.key">{{ asset.label }}</strong>
                 <div class="settings__asset-copy">
                   <p>{{ asset.dimensions }}</p>
                   <p class="settings__muted">{{ asset.hint }}</p>
@@ -182,6 +188,7 @@
                     <button
                       appButton="secondary"
                       type="button"
+                      [attr.aria-describedby]="'program-asset-' + asset.key"
                       [disabled]="saving() || !!uploading()"
                       (click)="file.click()"
                     >
@@ -243,13 +250,20 @@
                 Презентация или положение
                 <input appField type="url" formControlName="presentationAddress" />
               </label>
-              <label>
-                Адрес лендинга
-                <input appField type="url" formControlName="landingUrl" maxlength="200" />
-                <small class="settings__muted"
+              <div class="settings__labeled-field">
+                <label for="program-landing-url">Адрес лендинга</label>
+                <input
+                  appField
+                  id="program-landing-url"
+                  type="url"
+                  formControlName="landingUrl"
+                  maxlength="200"
+                  aria-describedby="program-landing-url-hint"
+                />
+                <small class="settings__muted" id="program-landing-url-hint"
                   >Откроется по кнопке «Подробнее» на странице программы.</small
                 >
-              </label>
+              </div>
             </fieldset>
             <ng-container [ngTemplateOutlet]="formActions" />
           </form>

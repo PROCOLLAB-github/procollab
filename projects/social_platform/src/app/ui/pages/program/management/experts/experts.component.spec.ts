@@ -573,6 +573,7 @@ describe("Ручное назначение эксперта", () => {
   it("показывает имя, инициалы, почту, кейсы и нагрузку эксперта при одиночном назначении", async () => {
     const { dialog, options } = await setup();
     const row = options[0].closest("label")!;
+    expect(dialog.querySelector(".experts__dialog > strong")?.textContent?.trim()).toBe("Проект");
     expect(dialog.textContent?.replace(/\s+/g, " ")).toContain(
       "Количество экспертов на каждый проект: 2",
     );

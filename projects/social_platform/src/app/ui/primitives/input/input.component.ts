@@ -76,6 +76,7 @@ export class InputComponent implements ControlValueAccessor {
   mask = input("");
   dropSpecialCharacters = input(true);
   dateInputMode = input<"picker" | "text">("picker");
+  readonly inputId = input("");
   name = input("");
   autocomplete = input("");
   checked = input(false);

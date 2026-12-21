@@ -31,6 +31,7 @@
 }
 
 .materials__dialog {
+  gap: 20px;
   width: min(520px, calc(100vw - 72px));
   max-width: 100%;
   font-size: 14px;
@@ -81,7 +82,8 @@
 .materials__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 12px;
+  align-items: center;
 }
 
 .materials__list {
@@ -184,7 +186,13 @@ h3 {
 }
 
 .materials__info p {
+  margin-top: 4px;
+  line-height: 1.5;
   color: var(--grey-for-text);
+
+  .materials__file-link {
+    color: inherit;
+  }
 }
 
 fieldset {

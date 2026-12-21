@@ -158,7 +158,8 @@ fieldset {
   border: 0;
 }
 
-label {
+label,
+.settings__labeled-field {
   display: grid;
   gap: 8px;
   max-width: 48rem;

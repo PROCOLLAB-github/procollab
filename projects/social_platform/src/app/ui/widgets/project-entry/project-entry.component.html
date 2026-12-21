@@ -7,7 +7,7 @@
   <form
     class="project-entry"
     (submit)="$event.preventDefault(); submit()"
-    [attr.aria-busy]="pending() || loading()"
+    [attr.aria-busy]="pending()"
   >
     <app-dialog-header
       [title]="heading()"
@@ -34,9 +34,13 @@
           <p role="alert">Введите название проекта.</p>
         }
       } @else {
+        @if (pageError()) {
+          <p appAlert="error" role="alert">{{ pageError() }}</p>
+        }
         @if (loading()) {
           <p role="status">Загружаем список…</p>
-        } @else if (!error() || choices().length) {
+        }
+        @if (choices().length || (!loading() && !pageError())) {
           <fieldset class="project-entry__choices" [disabled]="pending()">
             <legend>Мои проекты</legend>
             @for (choice of choices(); track choice.id) {
@@ -57,6 +61,17 @@
               <p>Можно создать новый проект.</p>
             }
           </fieldset>
+        }
+        @if (nextOffset() !== null) {
+          <button
+            type="button"
+            appButton="secondary"
+            [disabled]="pending()"
+            [attr.aria-disabled]="loading() || pending()"
+            (click)="loadMore()"
+          >
+            {{ pageError() ? "Повторить загрузку" : "Загрузить ещё" }}
+          </button>
         }
       }
     </div>

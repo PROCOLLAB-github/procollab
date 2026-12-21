@@ -14,7 +14,16 @@ import { HttpErrorResponse, HttpParams } from "@angular/common/http";
 import { FormControl, ReactiveFormsModule, Validators } from "@angular/forms";
 import { Router } from "@angular/router";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { firstValueFrom } from "rxjs";
+import {
+  catchError,
+  EMPTY,
+  exhaustMap,
+  finalize,
+  firstValueFrom,
+  startWith,
+  Subject,
+  tap,
+} from "rxjs";
 import { ApplyProjectToProgramUseCase } from "@api/program/use-cases/apply-project-to-program.use-case";
 import { AssignProjectProgramUseCase } from "@api/program/use-cases/assign-project-program";
 import { AppRoutes } from "@api/paths/app-routes";
@@ -56,6 +65,8 @@ export class ProjectEntryComponent {
   private readonly apply = inject(ApplyProjectToProgramUseCase);
   private readonly router = inject(Router);
   private readonly destroy = inject(DestroyRef);
+  private readonly pageRequests = new Subject<number>();
+  private readonly filters = new HttpParams().set("application_sources", true).set("limit", 100);
   readonly paths = AppRoutes;
   readonly name = new FormControl("", {
     nonNullable: true,
@@ -66,6 +77,8 @@ export class ProjectEntryComponent {
   readonly selectedChoice = computed(() => this.choices().find(row => row.id === this.selection()));
   readonly creating = signal(false);
   readonly loading = signal(false);
+  readonly nextOffset = signal<number | null>(null);
+  readonly pageError = signal<string | null>(null);
   readonly pending = signal(false);
   readonly error = signal<string | null>(null);
   readonly heading = computed(() => (this.creating() ? "Создать проект" : "Выберите проект"));
@@ -73,26 +86,55 @@ export class ProjectEntryComponent {
   constructor() {
     effect(onCleanup => {
       this.programId();
-      this.loading.set(true);
+      this.choices.set([]);
       this.selection.set(null);
-      const filters = new HttpParams().set("application_sources", true).set("limit", 100);
-      const subscription = this.projects.getMy(filters).subscribe({
-        next: page => this.choices.set(page.results.map(({ id, name }) => ({ id, name }))),
-        error: () => {
-          this.error.set("Не удалось загрузить список. Откройте окно еще раз.");
-          this.loading.set(false);
-        },
-        complete: () => this.loading.set(false),
-      });
+      this.nextOffset.set(null);
+      const subscription = this.pageRequests
+        .pipe(
+          startWith(0),
+          exhaustMap(offset => {
+            this.loading.set(true);
+            this.pageError.set(null);
+            return this.projects.getMy(this.filters.set("offset", offset)).pipe(
+              tap(page => {
+                this.choices.update(rows => {
+                  const byId = new Map(rows.map(row => [row.id, row]));
+                  for (const { id, name } of page.results) byId.set(id, { id, name });
+                  return Array.from(byId.values());
+                });
+                const next = offset + page.results.length;
+                this.nextOffset.set(page.next && next > offset && next < page.count ? next : null);
+              }),
+              catchError(() => {
+                this.nextOffset.set(offset);
+                this.pageError.set(
+                  offset === 0
+                    ? "Не удалось загрузить список проектов."
+                    : "Не удалось загрузить следующие проекты.",
+                );
+                return EMPTY;
+              }),
+              finalize(() => this.loading.set(false)),
+            );
+          }),
+        )
+        .subscribe();
       onCleanup(() => subscription.unsubscribe());
     });
+  }
+
+  loadMore(): void {
+    const offset = this.nextOffset();
+    if (offset !== null && !this.loading() && !this.creating() && !this.pending()) {
+      this.pageRequests.next(offset);
+    }
   }
 
   async submit(): Promise<void> {
     if (this.pending()) return;
     const creating = this.creating();
     const choice = this.selectedChoice();
-    if (!creating && (this.loading() || !choice)) return;
+    if (!creating && !choice) return;
     if (creating && this.name.invalid) {
       this.name.markAsTouched();
       return;

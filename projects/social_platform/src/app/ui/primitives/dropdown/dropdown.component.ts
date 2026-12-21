@@ -63,6 +63,12 @@ export class DropdownComponent {
   /** Состояние для выделения элемента списка выпадающего */
   highlightedIndex = input(-1);
 
+  readonly listboxId = input<string>();
+  readonly listboxLabel = input<string | null>(null);
+  readonly listboxLabelledby = input<string | null>(null);
+  readonly selectedId = input<number>();
+  private readonly optionsList = viewChild<ElementRef<HTMLUListElement>>("optionsList");
+
   colorText = input<"grey" | "red">("grey");
 
   editingTag = input<TagDto | null>(null);
@@ -107,6 +113,25 @@ export class DropdownComponent {
   /** Метод для клика вне списка выпадающего */
   onClickOutside() {
     this.outside.emit();
+  }
+
+  onOverlayOutsideClick(): void {
+    // У комбинированного списка открытием управляет SelectComponent.
+    if (!this.listboxId()) this.isOpen = false;
+  }
+
+  scrollHighlightedIntoView(): void {
+    const list = this.optionsList()?.nativeElement;
+    const option = list?.children[this.highlightedIndex()];
+    if (!list || !option) return;
+
+    const listBounds = list.getBoundingClientRect();
+    const optionBounds = option.getBoundingClientRect();
+    if (optionBounds.bottom > listBounds.bottom) {
+      list.scrollTop += optionBounds.bottom - listBounds.bottom;
+    } else if (optionBounds.top < listBounds.top) {
+      list.scrollTop += optionBounds.top - listBounds.top;
+    }
   }
 
   startCreatingTag(event: Event) {

@@ -28,7 +28,7 @@
           <select
             appField
             aria-label="Новый кейс"
-            [ngModel]="caseName() || config.currentCase || ''"
+            [ngModel]="caseName() || ''"
             [disabled]="!!pending()"
             (ngModelChange)="selectCase($event)"
           >

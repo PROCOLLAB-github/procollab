@@ -36,10 +36,23 @@ describe("SelectComponent", () => {
   });
 
   it("opens the enabled select from its focused trigger", () => {
+    fixture.componentRef.setInput("options", [{ id: 0, value: "1", label: "1" }]);
+    fixture.detectChanges();
     const control: HTMLElement = fixture.nativeElement.querySelector(".field__input");
     control.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     expect(component.isOpen).toBe(true);
     expect(component.highlightedIndex).toBe(0);
+  });
+
+  it("displays the saved value when options arrive after the initial write", () => {
+    component.writeValue(42);
+    fixture.componentRef.setInput("options", [{ id: 0, value: 42, label: "Образование" }]);
+    fixture.detectChanges();
+
+    expect(component.selectedId).toBe(0);
+    expect(fixture.nativeElement.querySelector("[role=combobox]").textContent.trim()).toBe(
+      "Образование",
+    );
   });
 
   it("should display the placeholder text when no option is selected", () => {

@@ -1,25 +1,26 @@
 /** @format */
 
-import { inject as injectReleaseLayout } from "@angular/core";
-import { DesktopLayoutService as ReleaseDesktopLayoutService } from "../../../../../../ui/src/lib/services/desktop-layout.service";
-
 import { CommonModule } from "@angular/common";
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
-  ElementRef,
+  effect,
   forwardRef,
-  HostListener,
+  inject,
+  Injector,
   Input,
   input,
-  Renderer2,
+  untracked,
   viewChild,
 } from "@angular/core";
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from "@angular/forms";
 import { ClickOutsideModule } from "ng-click-outside";
 import { DropdownComponent } from "../dropdown/dropdown.component";
 import { IconComponent } from "../icon/icon.component";
+
+let nextListboxId = 0;
 
 /**
  * Компонент выпадающего списка для выбора значения из предустановленных опций.
@@ -55,10 +56,10 @@ import { IconComponent } from "../icon/icon.component";
   imports: [ClickOutsideModule, IconComponent, CommonModule, DropdownComponent],
 })
 export class SelectComponent implements ControlValueAccessor {
-  protected readonly releaseDesktop = injectReleaseLayout(ReleaseDesktopLayoutService).desktop;
-
   /** Текст подсказки */
   placeholder = input("");
+  readonly ariaLabel = input<string | null>(null, { alias: "aria-label" });
+  readonly ariaLabelledby = input<string | null>(null, { alias: "aria-labelledby" });
 
   /** ID выбранной опции */
   @Input() selectedId?: number;
@@ -90,83 +91,64 @@ export class SelectComponent implements ControlValueAccessor {
   /** Индекс подсвеченного элемента при навигации */
   highlightedIndex = -1;
 
-  constructor(
-    private readonly renderer: Renderer2,
-    private readonly cdr: ChangeDetectorRef,
-  ) {}
+  protected readonly listboxId = `app-select-listbox-${nextListboxId++}`;
+  private readonly dropdown = viewChild(DropdownComponent);
+  private readonly injector = inject(Injector);
+  private readonly cdr = inject(ChangeDetectorRef);
+  private pendingValue: number | string | undefined;
 
-  /** Ссылка на элемент выпадающего списка */
-  dropdown = viewChild<ElementRef<HTMLUListElement>>("dropdown");
+  constructor() {
+    effect(() => {
+      this.options();
+      const value = this.pendingValue;
+      if (value !== undefined) untracked(() => this.writeValue(value));
+    });
+  }
 
   /** Обработчик клавиатурных событий для навигации */
   onTriggerKeyDown(event: KeyboardEvent): void {
-    if (!this.disabled && !this.isOpen && ["Enter", " ", "ArrowDown"].includes(event.key)) {
-      event.preventDefault();
-      event.stopPropagation();
-      this.isOpen = true;
-      this.highlightedIndex = 0;
+    if (this.disabled) return;
+    const { key } = event;
+    if (key === "Tab") {
+      this.hideDropdown();
+      return;
     }
-  }
 
-  @HostListener("document:keydown", ["$event"])
-  onKeyDown(event: KeyboardEvent): void {
-    if (
-      !this.isOpen ||
-      this.disabled ||
-      !["ArrowUp", "ArrowDown", "Enter", "Escape"].includes(event.code)
-    ) {
+    const activates = key === "Enter" || key === " ";
+    const navigates = key === "ArrowUp" || key === "ArrowDown";
+    if (!activates && !navigates && !(key === "Escape" && this.isOpen)) {
       return;
     }
 
     event.preventDefault();
-
-    const i = this.highlightedIndex;
-
-    if (event.code === "ArrowUp") {
-      if (i < 0) this.highlightedIndex = 0;
-      if (i > 0) this.highlightedIndex--;
-    }
-    if (event.code === "ArrowDown") {
-      if (i < this.options().length - 1) {
-        this.highlightedIndex++;
-      }
-    }
-    if (event.code === "Enter") {
-      if (i >= 0) {
-        this.onUpdate(this.options()[this.highlightedIndex].id);
-      }
-    }
-    if (event.code === "Escape") {
+    event.stopPropagation();
+    const options = this.options();
+    if (key === "Escape") {
       this.hideDropdown();
+      return;
     }
-
-    if (this.isOpen) {
-      setTimeout(() => this.trackHighlightScroll());
+    if (!this.isOpen) {
+      this.isOpen = true;
+      this.highlightedIndex = options.length ? 0 : -1;
+    } else if (activates) {
+      const option = options[this.highlightedIndex];
+      if (option) this.onUpdate(option.id);
+      return;
+    } else if (options.length) {
+      const offset = key === "ArrowDown" ? 1 : -1;
+      this.highlightedIndex = Math.max(
+        0,
+        Math.min(this.highlightedIndex + offset, options.length - 1),
+      );
     }
-  }
-
-  /** Автоматический скролл к выделенному элементу */
-  trackHighlightScroll(): void {
-    const ddElem = this.dropdown()?.nativeElement;
-    if (!ddElem) return;
-
-    const highlightedElem = ddElem.children[this.highlightedIndex];
-    if (!highlightedElem) return;
-
-    const ddBox = ddElem.getBoundingClientRect();
-    const optBox = highlightedElem.getBoundingClientRect();
-
-    if (optBox.bottom > ddBox.bottom) {
-      const scrollAmount = optBox.bottom - ddBox.bottom + ddElem.scrollTop;
-      this.renderer.setProperty(ddElem, "scrollTop", scrollAmount);
-    } else if (optBox.top < ddBox.top) {
-      const scrollAmount = optBox.top - ddBox.top + ddElem.scrollTop;
-      this.renderer.setProperty(ddElem, "scrollTop", scrollAmount);
-    }
+    afterNextRender(() => this.dropdown()?.scrollHighlightedIntoView(), {
+      injector: this.injector,
+    });
   }
 
   // Методы ControlValueAccessor
   writeValue(value: number | string | null) {
+    this.pendingValue = undefined;
     if (value === null || value === undefined || value === "") {
       this.selectedId = undefined;
       this.cdr.markForCheck();
@@ -194,11 +176,13 @@ export class SelectComponent implements ControlValueAccessor {
 
     if (typeof value === "number") {
       this.selectedId = this.options().some(option => option.id === value) ? value : undefined;
+      if (this.selectedId === undefined) this.pendingValue = value;
       this.cdr.markForCheck();
       return;
     }
 
-    this.selectedId = this.getIdByValue(value) || this.getId(value);
+    this.selectedId = this.getIdByValue(value) ?? this.getId(value);
+    if (this.selectedId === undefined) this.pendingValue = value;
     this.cdr.markForCheck();
   }
 
@@ -232,6 +216,7 @@ export class SelectComponent implements ControlValueAccessor {
 
   setDisabledState(isDisabled: boolean) {
     this.disabled = isDisabled;
+    if (isDisabled) this.hideDropdown();
     this.cdr.markForCheck();
   }
 
@@ -251,6 +236,7 @@ export class SelectComponent implements ControlValueAccessor {
   onUpdate(id: number): void {
     if (this.disabled) return;
 
+    this.pendingValue = undefined;
     this.selectedId = id;
     this.onChange(this.getValue(id) ?? this.options()[0].value);
 

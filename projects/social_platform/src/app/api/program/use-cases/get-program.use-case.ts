@@ -11,6 +11,10 @@ import { fail, ok, Result } from "@domain/shared/result.type";
 export class GetProgramUseCase {
   private readonly programRepositoryPort = inject(ProgramRepositoryPort);
 
+  invalidate(programId: number): void {
+    this.programRepositoryPort.invalidateOne(programId);
+  }
+
   execute(
     programId: number,
   ): Observable<Result<Program, { kind: "get_program_error"; cause?: unknown }>> {

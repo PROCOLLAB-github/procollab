@@ -400,15 +400,6 @@ export class ProgramLaunchSettingsComponent {
     if (await this.canDeactivate()) this.refresh.next(this.refresh.value + 1);
   }
 
-  cancelSettings(): void {
-    const program = this.program();
-    if (!program || this.isBusy()) return;
-    this.resetSettings(program);
-    this.saveError.set(null);
-    this.saved.set(false);
-    this.confirmReopen.set(null);
-  }
-
   dateError(key: (typeof DATE_FIELDS)[number]["key"]): string | null {
     const values = this.dates.getRawValue();
     const timestamp = (value: string) => (value ? Date.parse(`${value}:00+03:00`) : Number.NaN);

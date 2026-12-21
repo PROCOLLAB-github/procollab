@@ -421,6 +421,30 @@ describe("ProjectsEditInfoService canonical relation integration", () => {
     expect(programRepo.submitCompettetiveProject).toHaveBeenCalledExactlyOnceWith(700);
   });
 
+  it("проверяет видимое описание анкеты вместо скрытого в неконкурсной программе", () => {
+    repo.getProgramLinkFields.mockReturnValue(of(programLinkFields({ isCompetitive: false })));
+    service.loadProgramTagsAndProject();
+    const description = new FormControl("", Validators.required);
+    service.projectForm.addControl("description", description);
+    const answer = new FormControl("", Validators.required);
+    service.additionalForm.addControl("project_description", answer);
+    service.additionalForm.get("case")!.setValue("B");
+    service.saveProjectAsPublished();
+    expect(answer.hasError("required")).toBe(true);
+    expect(repo.updateProgramLinkFields).not.toHaveBeenCalled();
+    answer.setValue("Ответ команды");
+    service.saveProjectAsPublished();
+    expect(description.valid).toBe(true);
+    expect(repo.updateProgramLinkFields).toHaveBeenCalledOnce();
+    expect(update.execute).toHaveBeenCalledOnce();
+    expect(update.execute.mock.calls[0][0].data).not.toHaveProperty("description");
+    expect(programRepo.submitCompettetiveProject).not.toHaveBeenCalled();
+    service.additionalForm.removeControl("project_description");
+    service.saveProjectAsPublished();
+    expect(description.hasError("required")).toBe(true);
+    expect(update.execute).toHaveBeenCalledOnce();
+  });
+
   it("обязательность общих полей меняется только для конкурсной заявки", () => {
     const region = new FormControl("", Validators.required);
     service.projectForm.addControl("region", region);

@@ -518,9 +518,7 @@
         }
         @case ("assign") {
           @if (selectedProject(); as project) {
-            <p>
-              <strong>{{ project.name }}</strong>
-            </p>
+            <strong>{{ project.name }}</strong>
             @if (confirmingReplace()) {
               <p>
                 Заменить назначения выбранного проекта? Эксперты с сохранёнными оценками останутся

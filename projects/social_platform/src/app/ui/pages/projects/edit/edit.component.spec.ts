@@ -181,6 +181,26 @@ describe("ProjectEditComponent", () => {
     expect([...buttons].every((button: HTMLButtonElement) => button.disabled)).toBe(true);
   });
 
+  it("делает кнопку черновика заявки недоступной во время сохранения", () => {
+    const facade = fixture.debugElement.injector.get(ProjectsEditInfoService);
+    const savingDraft = facade.projFormIsSubmittingAsDraft as ReturnType<typeof signal<boolean>>;
+    facade.activeProgramLinkId.set(905);
+    fixture.detectChanges();
+    const button = fixture.nativeElement.querySelector(
+      ".project__save button.button--outline",
+    ) as HTMLButtonElement;
+    expect(button.disabled).toBe(false);
+
+    savingDraft.set(true);
+    fixture.detectChanges();
+    expect(button.disabled).toBe(true);
+    expect(button.getAttribute("aria-busy")).toBe("true");
+
+    savingDraft.set(false);
+    fixture.detectChanges();
+    expect(button.disabled).toBe(false);
+  });
+
   it("uses canonical competition/submitted state for the primary action label", () => {
     const facade = fixture.debugElement.injector.get(ProjectsEditInfoService);
     // Mutable test signals stand in for the facade's canonical readonly signals.

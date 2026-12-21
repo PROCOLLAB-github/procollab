@@ -1075,7 +1075,8 @@ describe("Список проектов программы", () => {
       expect(Array.from(select.options, option => option.value)).toEqual(["", caseName, newCase]);
       expect(select.options[1].disabled).toBe(true);
       expect(select.options[1].textContent).toContain("(текущий)");
-      expect(select.value).toBe(caseName);
+      expect(select.value).toBe("");
+      expect(select.selectedOptions[0].textContent).toContain("Выберите кейс");
       http.expectNone({ method: "POST", url: caseUrl + "preview/" });
       select.value = newCase;
       select.dispatchEvent(new Event("change"));

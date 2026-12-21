@@ -69,6 +69,7 @@
             <app-select
               size="small"
               id="trl"
+              aria-label="TRL"
               formControlName="trl"
               placeholder="TRL"
               [options]="trlList"
@@ -89,7 +90,7 @@
             <label class="field-label text-body-12" for="name">название</label>
             <app-input
               size="big"
-              id="name"
+              inputId="name"
               class="project__validated-input"
               [class.project__validated-input--error]="showError(name)"
               formControlName="name"
@@ -136,11 +137,12 @@
         }
         @if (industry; as industry) {
           <fieldset>
-            <label class="field-label text-body-12" for="industry">сфера</label>
+            <label class="field-label text-body-12" id="project-industry-label">сфера</label>
             @if (industries$ | async; as industries) {
               <app-select
                 size="big"
                 id="industry"
+                aria-labelledby="project-industry-label"
                 formControlName="industryId"
                 placeholder="выберите сферу проекта"
                 [options]="industries"
@@ -164,7 +166,7 @@
             >
             <app-input
               size="small"
-              id="implementationDeadline"
+              inputId="implementationDeadline"
               [haveHint]="true"
               [tooltipText]="'Расскажите, до какого времени будет реализовываться проект. Если проект бессрочный, поставьте на 5 лет вперед :)'"
               [tooltipPosition]="'left'"
@@ -191,7 +193,7 @@
         >
         <app-input
           size="big"
-          id="problem"
+          inputId="problem"
           class="project__validated-input"
           [class.project__validated-input--error]="showError(problem)"
           formControlName="problem"
@@ -560,6 +562,7 @@
             <app-select
               size="small"
               id="trl"
+              aria-label="TRL"
               formControlName="trl"
               placeholder="TRL"
               [options]="trlList"
@@ -580,7 +583,7 @@
             <label class="field-label text-body-12" for="name">название</label>
             <app-input
               size="big"
-              id="name"
+              inputId="name"
               class="project__validated-input"
               [class.project__validated-input--error]="showError(name)"
               formControlName="name"
@@ -627,11 +630,12 @@
         }
         @if (industry; as industry) {
           <fieldset>
-            <label class="field-label text-body-12" for="industry">сфера</label>
+            <label class="field-label text-body-12" id="project-industry-label">сфера</label>
             @if (industries$ | async; as industries) {
               <app-select
                 size="big"
                 id="industry"
+                aria-labelledby="project-industry-label"
                 formControlName="industryId"
                 placeholder="выберите сферу проекта"
                 [options]="industries"
@@ -655,7 +659,7 @@
             >
             <app-input
               size="small"
-              id="implementationDeadline"
+              inputId="implementationDeadline"
               [haveHint]="true"
               [tooltipText]="'Расскажите, до какого времени будет реализовываться проект. Если проект бессрочный, поставьте на 5 лет вперед :)'"
               [tooltipPosition]="'left'"
@@ -682,7 +686,7 @@
         >
         <app-input
           size="big"
-          id="problem"
+          inputId="problem"
           class="project__validated-input"
           [class.project__validated-input--error]="showError(problem)"
           formControlName="problem"

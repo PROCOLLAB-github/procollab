@@ -1,5 +1,6 @@
 /** @format */
 
+import { InteractivityChecker } from "@angular/cdk/a11y";
 import { TestBed } from "@angular/core/testing";
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from "@angular/router";
 import { HttpErrorResponse } from "@angular/common/http";
@@ -140,6 +141,54 @@ describe("Program release settings", () => {
       tab === "basic" ? "Страница" : "Сроки",
     );
     expect(root.textContent).not.toContain("К подготовке программы");
+  });
+
+  it("подтверждает отмену сроков после восстановления исходной даты", async () => {
+    const { api, component, fixture } = setup("dates");
+    vi.spyOn(TestBed.inject(InteractivityChecker), "isFocusable").mockReturnValue(true);
+    const root: HTMLElement = fixture.nativeElement;
+    const start = root.querySelector<HTMLInputElement>("#datetimeStarted")!;
+    const original = start.value;
+    for (const value of ["2030-07-02T13:15", original]) {
+      start.value = value;
+      start.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    fixture.detectChanges();
+
+    const cancel = root.querySelector<HTMLButtonElement>(
+      ".settings__form-actions button[type=button]",
+    )!;
+    cancel.focus();
+    cancel.click();
+    fixture.detectChanges();
+
+    const dialog = () =>
+      document.querySelector<HTMLElement>('[aria-labelledby="program-discard-title"]');
+    await vi.waitFor(() =>
+      expect(dialog()?.textContent).toContain("При выходе изменения будут потеряны."),
+    );
+    const stay = dialog()?.querySelector<HTMLButtonElement>("[cdkFocusInitial]");
+    await vi.waitFor(() => expect(document.activeElement).toBe(stay));
+    stay?.click();
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(dialog()).toBeNull());
+    expect(document.activeElement).toBe(cancel);
+    expect(component.dates.dirty).toBe(true);
+    expect(start.value).toBe(original);
+    expect(api.settings).toHaveBeenCalledTimes(1);
+
+    cancel.click();
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(dialog()).toBeTruthy());
+    const discard = [...dialog()!.querySelectorAll<HTMLButtonElement>("button")].find(
+      button => button.textContent?.trim() === "Выйти без сохранения",
+    );
+    discard?.click();
+    await vi.waitFor(() => expect(api.settings).toHaveBeenCalledTimes(2));
+    fixture.detectChanges();
+    expect(component.dates.dirty).toBe(false);
+    expect(root.querySelector<HTMLInputElement>("#datetimeStarted")?.value).toBe(original);
+    expect(api.updateSettings).not.toHaveBeenCalled();
   });
 
   it("подтверждает повторное открытие только срока сдачи с исходной версией настроек", () => {

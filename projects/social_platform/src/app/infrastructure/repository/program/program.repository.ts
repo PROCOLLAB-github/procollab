@@ -106,8 +106,7 @@ export class ProgramRepository implements ProgramRepositoryPort {
 
   private initializeEvents(): void {
     this.eventBus.on<ProgramUpdated>("ProgramUpdated").subscribe(event => {
-      const id = this.normalizeProgramId(event.payload.programId);
-      if (id !== null) this.entityCache.invalidate(id);
+      this.invalidateOne(event.payload.programId);
     });
     this.eventBus.on<LoggedOut>("LoggedOut").subscribe({
       next: () => {
@@ -124,6 +123,11 @@ export class ProgramRepository implements ProgramRepositoryPort {
     const id = this.normalizeProgramId(programId);
     if (id === null) return throwError(() => new RangeError("Invalid program id"));
     return this.entityCache.getOrFetch(id, () => this.programAdapter.getOne(id));
+  }
+
+  invalidateOne(programId: number): void {
+    const id = this.normalizeProgramId(programId);
+    if (id !== null) this.entityCache.invalidate(id);
   }
 
   getManagerOverview(programId: number): Observable<ProgramAnalyticsOverview> {
