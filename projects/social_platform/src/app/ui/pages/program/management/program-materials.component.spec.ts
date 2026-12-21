@@ -89,8 +89,12 @@ describe("Материалы программы", () => {
     expect(api.list).toHaveBeenCalledWith(42);
     expect([...host.querySelectorAll("h3 a")].map(anchor => anchor.getAttribute("href"))).toEqual([
       link.url,
-      doc.file.link,
     ]);
+    const fileLink = host.querySelector(".materials__info p a");
+    expect(fileLink?.getAttribute("href")).toBe(doc.file.link);
+    expect(fileLink?.parentElement?.textContent?.replace(/\s+/g, " ").trim()).toBe(
+      "Файл · rules.pdf",
+    );
     findButton(host, "Добавить материал").click();
     const editor = await dialog();
     findButton(editor, "Сохранить материал").click();
@@ -200,7 +204,9 @@ describe("Материалы программы", () => {
     const { api, host, fixture, findButton, dialog, chooseMaterialAction } = setup();
     chooseMaterialAction("Положение", "Удалить");
     const confirmation = await dialog();
-    expect(confirmation.textContent).toContain("Исходный файл сохранится");
+    expect(
+      confirmation.querySelector("#program-material-delete-description")?.textContent?.trim(),
+    ).toBe("«Положение» исчезнет из программы. Исходный файл сохранится.");
     expect(api.delete).not.toHaveBeenCalled();
     api.list.mockReturnValue(of([link]));
     findButton(confirmation, "Удалить материал").click();
@@ -209,5 +215,22 @@ describe("Материалы программы", () => {
     expect(api.list).toHaveBeenCalledTimes(2);
     expect(host.textContent).toContain("Материал удалён");
     expect(host.querySelectorAll("h3 a")).toHaveLength(1);
+  });
+
+  it("предупреждает об удалении ссылки и ставит фокус на отмену", async () => {
+    const { api, fixture, findButton, dialog, chooseMaterialAction } = setup();
+    vi.spyOn(TestBed.inject(InteractivityChecker), "isFocusable").mockReturnValue(true);
+    chooseMaterialAction("Расписание", "Удалить");
+    const confirmation = await dialog();
+    const cancel = findButton(confirmation, "Отмена");
+    const warning = confirmation.querySelector("#program-material-delete-description");
+    expect(confirmation.getAttribute("aria-describedby")).toBe(warning?.id);
+    expect(warning?.textContent).toContain("«Расписание» исчезнет из программы.");
+    expect(warning?.textContent).not.toContain("Исходный файл");
+    await vi.waitFor(() => expect(document.activeElement).toBe(cancel));
+    cancel.click();
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
+    expect(api.delete).not.toHaveBeenCalled();
   });
 });

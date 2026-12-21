@@ -58,11 +58,11 @@
 
 .project-action__name { overflow-wrap: anywhere; }
 
-.project-action__errors {
+.project-action .project-action__errors {
   display: grid;
   gap: 12px;
   max-height: 25dvh;
-  padding: 12px;
+  padding: 12px 12px 12px 28px;
   margin: 0;
   overflow: auto;
   overflow-wrap: anywhere;

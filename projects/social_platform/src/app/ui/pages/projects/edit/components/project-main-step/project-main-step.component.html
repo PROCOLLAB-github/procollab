@@ -6,9 +6,7 @@
       <div class="project__grid project__grid--assets">
         @if (imageAddress; as imageAddress) {
           <div class="project__image">
-            <label class="field-label text-body-12" style="text-align: center" for="name"
-              >логотип</label
-            >
+            <span class="field-label text-body-12" style="text-align: center">логотип</span>
             <app-avatar-control
               id="imageAddress"
               [haveHint]="true"
@@ -27,14 +25,13 @@
             }
           </div>
         }
-        @if (presentationAddress; as presentationAddress) {
+        @if (showPresentation() && presentationAddress; as presentationAddress) {
           <fieldset class="project__file">
-            <label class="field-label text-body-12" style="text-align: center" for="name"
-              >презентация</label
-            >
+            <span class="field-label text-body-12" style="text-align: center">презентация</span>
             <app-upload-file
               formControlName="presentationAddress"
               accept=".pdf,.pptx"
+              [detachIfUsedInApplication]="true"
               [error]="showError(presentationAddress)"
             >
               <ng-container emptyPlaceholder>
@@ -52,9 +49,7 @@
         }
         @if (coverImageAddress; as coverImageAddress) {
           <fieldset class="project__file">
-            <label class="field-label text-body-12" for="name" style="text-align: center"
-              >обложка</label
-            >
+            <span class="field-label text-body-12" style="text-align: center">обложка</span>
             <app-upload-file
               formControlName="coverImageAddress"
               accept=".jpg,.png,.jpeg"
@@ -74,6 +69,7 @@
             <app-select
               size="small"
               id="trl"
+              aria-label="TRL"
               formControlName="trl"
               placeholder="TRL"
               [options]="trlList"
@@ -94,7 +90,7 @@
             <label class="field-label text-body-12" for="name">название</label>
             <app-input
               size="big"
-              id="name"
+              inputId="name"
               class="project__validated-input"
               [class.project__validated-input--error]="showError(name)"
               formControlName="name"
@@ -141,11 +137,12 @@
         }
         @if (industry; as industry) {
           <fieldset>
-            <label class="field-label text-body-12" for="industry">сфера</label>
+            <label class="field-label text-body-12" id="project-industry-label">сфера</label>
             @if (industries$ | async; as industries) {
               <app-select
                 size="big"
                 id="industry"
+                aria-labelledby="project-industry-label"
                 formControlName="industryId"
                 placeholder="выберите сферу проекта"
                 [options]="industries"
@@ -169,7 +166,7 @@
             >
             <app-input
               size="small"
-              id="implementationDeadline"
+              inputId="implementationDeadline"
               [haveHint]="true"
               [tooltipText]="'Расскажите, до какого времени будет реализовываться проект. Если проект бессрочный, поставьте на 5 лет вперед :)'"
               [tooltipPosition]="'left'"
@@ -196,7 +193,7 @@
         >
         <app-input
           size="big"
-          id="problem"
+          inputId="problem"
           class="project__validated-input"
           [class.project__validated-input--error]="showError(problem)"
           formControlName="problem"
@@ -221,7 +218,7 @@
         }
       </fieldset>
     }
-    @if (description; as description) {
+    @if (showDescription() && description; as description) {
       <fieldset class="project__description">
         <label for="description" class="field-label text-body-12">информация</label>
         <app-textarea
@@ -502,9 +499,7 @@
       <div class="project__grid project__grid--assets">
         @if (imageAddress; as imageAddress) {
           <div class="project__image">
-            <label class="field-label text-body-12" style="text-align: center" for="name"
-              >логотип</label
-            >
+            <span class="field-label text-body-12" style="text-align: center">логотип</span>
             <app-avatar-control
               id="imageAddress"
               [haveHint]="true"
@@ -523,14 +518,13 @@
             }
           </div>
         }
-        @if (presentationAddress; as presentationAddress) {
+        @if (showPresentation() && presentationAddress; as presentationAddress) {
           <fieldset class="project__file">
-            <label class="field-label text-body-12" style="text-align: center" for="name"
-              >презентация</label
-            >
+            <span class="field-label text-body-12" style="text-align: center">презентация</span>
             <app-upload-file
               formControlName="presentationAddress"
               accept=".pdf,.pptx"
+              [detachIfUsedInApplication]="true"
               [error]="showError(presentationAddress)"
             >
               <ng-container emptyPlaceholder>
@@ -548,9 +542,7 @@
         }
         @if (coverImageAddress; as coverImageAddress) {
           <fieldset class="project__file">
-            <label class="field-label text-body-12" for="name" style="text-align: center"
-              >обложка</label
-            >
+            <span class="field-label text-body-12" style="text-align: center">обложка</span>
             <app-upload-file
               formControlName="coverImageAddress"
               accept=".jpg,.png,.jpeg"
@@ -570,6 +562,7 @@
             <app-select
               size="small"
               id="trl"
+              aria-label="TRL"
               formControlName="trl"
               placeholder="TRL"
               [options]="trlList"
@@ -590,7 +583,7 @@
             <label class="field-label text-body-12" for="name">название</label>
             <app-input
               size="big"
-              id="name"
+              inputId="name"
               class="project__validated-input"
               [class.project__validated-input--error]="showError(name)"
               formControlName="name"
@@ -637,11 +630,12 @@
         }
         @if (industry; as industry) {
           <fieldset>
-            <label class="field-label text-body-12" for="industry">сфера</label>
+            <label class="field-label text-body-12" id="project-industry-label">сфера</label>
             @if (industries$ | async; as industries) {
               <app-select
                 size="big"
                 id="industry"
+                aria-labelledby="project-industry-label"
                 formControlName="industryId"
                 placeholder="выберите сферу проекта"
                 [options]="industries"
@@ -665,7 +659,7 @@
             >
             <app-input
               size="small"
-              id="implementationDeadline"
+              inputId="implementationDeadline"
               [haveHint]="true"
               [tooltipText]="'Расскажите, до какого времени будет реализовываться проект. Если проект бессрочный, поставьте на 5 лет вперед :)'"
               [tooltipPosition]="'left'"
@@ -692,7 +686,7 @@
         >
         <app-input
           size="big"
-          id="problem"
+          inputId="problem"
           class="project__validated-input"
           [class.project__validated-input--error]="showError(problem)"
           formControlName="problem"
@@ -717,7 +711,7 @@
         }
       </fieldset>
     }
-    @if (description; as description) {
+    @if (showDescription() && description; as description) {
       <fieldset class="project__description">
         <label for="description" class="field-label text-body-12">информация</label>
         <app-textarea

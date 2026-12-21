@@ -1,6 +1,7 @@
 /** @format */
 
 import { DatePipe } from "@angular/common";
+import { BulkPanelPositionDirective } from "../bulk-panel-position.directive";
 import { HttpErrorResponse } from "@angular/common/http";
 import {
   afterNextRender,
@@ -87,6 +88,7 @@ const ACTIVITY_ORDER = [
   selector: "app-program-management-participants",
   imports: [
     AlertDirective,
+    BulkPanelPositionDirective,
     ButtonDirective,
     CdkMenuModule,
     ChoiceDirective,

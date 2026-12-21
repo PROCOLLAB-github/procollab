@@ -107,9 +107,11 @@ export class OfficeComponent implements OnInit {
           }
         : item,
     );
-    return this.profile()?.relations?.hasEvaluationAccess
-      ? [...items, { name: "Оценивание", icon: "program", link: "evaluation" }]
-      : items;
+    const programIndex = items.findIndex(item => item.link === "program/all");
+    if (programIndex !== -1 && this.profile()?.relations?.hasEvaluationAccess) {
+      items.splice(programIndex + 1, 0, { name: "оценивание", icon: "check", link: "evaluation" });
+    }
+    return items;
   });
   protected readonly AppRoutes = AppRoutes;
 

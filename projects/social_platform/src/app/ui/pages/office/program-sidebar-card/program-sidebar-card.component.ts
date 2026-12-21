@@ -2,7 +2,7 @@
 
 import { CommonModule } from "@angular/common";
 import { ChangeDetectionStrategy, Component, input } from "@angular/core";
-import { IconComponent, ImageFramingDirective } from "@uilib";
+import { IconComponent } from "@uilib";
 import { AvatarComponent } from "@ui/primitives/avatar/avatar.component";
 import { TruncatePipe } from "@corelib";
 import { Program } from "@domain/program/program.model";
@@ -12,7 +12,7 @@ import { Program } from "@domain/program/program.model";
   selector: "app-program-sidebar-card",
   templateUrl: "./program-sidebar-card.component.html",
   styleUrl: "./program-sidebar-card.component.scss",
-  imports: [CommonModule, IconComponent, AvatarComponent, ImageFramingDirective, TruncatePipe],
+  imports: [CommonModule, IconComponent, AvatarComponent, TruncatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProgramSidebarCardComponent {

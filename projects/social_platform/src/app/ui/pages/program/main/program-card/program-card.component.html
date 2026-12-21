@@ -66,13 +66,13 @@
   <div class="card">
     <div class="card__identity">
       @if (program().imageAddress) {
-        <span class="card__photo card__photo--image" aria-hidden="true">
-          <img
-            [src]="program().imageAddress"
-            [appImageFraming]="program().imageFraming?.logo ?? null"
-            alt=""
-          />
-        </span>
+        <app-avatar
+          class="card__photo"
+          [url]="program().imageAddress || ''"
+          [imageFraming]="program().imageFraming?.logo ?? null"
+          [size]="72"
+          aria-hidden="true"
+        />
       } @else {
         <span class="card__photo card__photo--placeholder" aria-hidden="true">
           <i appIcon icon="folder" appWidth="24" appHeight="21" appViewBox="0 0 15 13"></i>

@@ -23,6 +23,14 @@
       <p role="status">Обрабатываем запрос…</p>
     }
 
+    <ng-template #quotaSummary>
+      <strong>
+        По {{ workspace().requiredEvaluators }}
+        {{ workspace().requiredEvaluators | pluralize: ["эксперту", "эксперта", "экспертов"] }}
+        на проект
+      </strong>
+    </ng-template>
+
     @switch (step()) {
       @case ("options") {
         <app-expert-quota
@@ -43,7 +51,8 @@
                 {{ review.readyAfter }}</strong
               >
               <p>
-                Проектов, в которые нужно добавить экспертов: {{ review.projectsMissingExperts }}.
+                Экспертов нужно добавить в {{ review.projectsMissingExperts }}
+                {{ review.projectsMissingExperts | pluralize: ["проект", "проекта", "проектов"] }}.
               </p>
               <p>Сохраненные оценки и текущие назначения останутся.</p>
               @if (review.maxProjectRatesAfter; as maximum) {
@@ -84,7 +93,7 @@
               type="button"
               appButton="primary"
               data-program-guide="allocation-auto"
-              [disabled]="busy() || quotaChanged() || (!!poolMissing().size && !roster().length)"
+              [disabled]="busy() || quotaChanged()"
               (click)="preview()"
             >
               Распределить автоматически
@@ -96,7 +105,7 @@
       @case ("plan") {
         @if (plan(); as review) {
           <div class="allocation-modal__plan-head">
-            <strong>Экспертов на проект: {{ workspace().requiredEvaluators }}</strong>
+            <ng-container [ngTemplateOutlet]="quotaSummary" />
             <button type="button" appButton="text" [disabled]="busy()" (click)="setupPools()">
               Настроить экспертов
             </button>
@@ -112,7 +121,9 @@
                 <header>
                   <div>
                     <h3>{{ project.projectName }}</h3>
-                    <p>{{ project.caseName || "Без кейса" }}</p>
+                    @if (poolMissing().size > 1) {
+                      <p>{{ project.caseName || "Без выбранного кейса" }}</p>
+                    }
                   </div>
                   <span
                     >{{ project.existing.length + project.additions.length }} из
@@ -152,17 +163,35 @@
             }
           </div>
           @if (review.load.length) {
-            <details>
+            <details class="allocation-modal__allocation-load">
               <summary>Нагрузка после распределения</summary>
-              <ul>
+              <div class="allocation-modal__scroll allocation-modal__workloads">
                 @for (expert of review.load; track expert.expertId) {
-                  <li>
-                    <strong>{{ expert.name }}</strong>
-                    <span>Назначено проектов: {{ expert.assignedAfter }}</span>
-                    <span>Осталось оценить: {{ expert.after }}</span>
-                  </li>
+                  <article
+                    class="allocation-modal__workload"
+                    [attr.aria-label]="'Нагрузка эксперта ' + expert.name"
+                  >
+                    <header>
+                      <strong>{{ expert.name }}</strong>
+                      @if ((expert.assignedAfter ?? 0) > (expert.assignedBefore ?? 0)) {
+                        <span class="allocation-modal__workload-added"
+                          >+{{ (expert.assignedAfter ?? 0) - (expert.assignedBefore ?? 0) }}</span
+                        >
+                      }
+                    </header>
+                    <dl>
+                      <div>
+                        <dt>Назначено проектов</dt>
+                        <dd>{{ expert.assignedAfter ?? "—" }}</dd>
+                      </div>
+                      <div>
+                        <dt>Осталось оценить</dt>
+                        <dd>{{ expert.after }}</dd>
+                      </div>
+                    </dl>
+                  </article>
                 }
-              </ul>
+              </div>
             </details>
           }
           <footer class="allocation-modal__actions">
@@ -197,13 +226,20 @@
       }
 
       @case ("pools") {
+        <ng-container [ngTemplateOutlet]="quotaSummary" />
+        @if (!roster().length) {
+          <p appAlert="warning">Пригласите экспертов и дождитесь принятия приглашения.</p>
+        }
         <div class="allocation-modal__scroll">
           @for (pool of pools(); track pool.caseName) {
             @if (poolMissing().get(pool.caseName); as missing) {
               <article class="allocation-modal__pool">
                 <div>
                   <h3>{{ pool.caseName || "Без выбранного кейса" }}</h3>
-                  <p>Проектов, в которые нужно назначить экспертов: {{ missing }}</p>
+                  <p>
+                    Не все эксперты назначены в {{ missing }}
+                    {{ missing | pluralize: ["проекте", "проектах", "проектах"] }}
+                  </p>
                 </div>
                 <button
                   type="button"
@@ -226,7 +262,12 @@
           }
         </div>
         <footer class="allocation-modal__actions">
-          <button type="button" appButton="secondary" [disabled]="busy()" (click)="show('plan')">
+          <button
+            type="button"
+            appButton="secondary"
+            [disabled]="busy()"
+            (click)="show(plan() ? 'plan' : 'options')"
+          >
             Назад
           </button>
           <button
@@ -236,7 +277,7 @@
             [disabled]="busy() || !poolHasExperts()"
             (click)="preview(true)"
           >
-            Проверить назначения
+            Посмотреть результат
           </button>
         </footer>
       }
@@ -258,8 +299,10 @@
             maxlength="200"
           />
         </label>
-        <fieldset class="allocation-modal__scroll">
-          <legend>Доступные эксперты</legend>
+        <fieldset
+          class="allocation-modal__scroll allocation-modal__roster"
+          aria-label="Доступные эксперты"
+        >
           @for (expert of poolRoster(); track expert.id) {
             <label>
               <input
@@ -268,13 +311,16 @@
                 [checked]="selected().includes(expert.id)"
                 (change)="toggleSelected(expert.id, $any($event.target).checked)"
               />
-              {{ expert.name || expert.email }}
+              <ng-container
+                [ngTemplateOutlet]="expertInfo"
+                [ngTemplateOutletContext]="{ $implicit: expert }"
+              />
             </label>
           } @empty {
             <p>
               {{
                 poolCandidates().length
-                  ? "Эксперты не найдены. Измените поиск."
+                  ? "Эксперты не найдены. Измените поиск или пригласите эксперта."
                   : "В этом кейсе нет экспертов для автоматического распределения."
               }}
             </p>
@@ -288,7 +334,7 @@
 
       @case ("project") {
         @if (activeProject(); as project) {
-          <strong>{{ project.projectName }}</strong>
+          <h3>{{ project.projectName }}</h3>
           @if (project.existing.length) {
             <p>Уже назначенные эксперты останутся в составе.</p>
           }
@@ -303,33 +349,35 @@
             />
           </label>
           <div class="allocation-modal__scroll">
-            <fieldset>
-              <legend>Эксперты</legend>
-              @for (expert of project.existing; track expert.expertId) {
+            <fieldset class="allocation-modal__roster" aria-label="Эксперты">
+              @for (expert of previousExperts(); track expert.expertId) {
                 <label
                   ><input appChoice type="checkbox" checked disabled />
-                  {{ expert.name || expert.email }} · Уже назначен</label
+                  {{ expert.name || expert.email }} · Уже назначен — останется в составе</label
                 >
               }
-              @for (expert of projectRoster(); track expert.id) {
-                @let reason = projectCandidateReason(expert);
+              @for (row of projectRoster(); track row.expert.id) {
                 <label>
                   <input
                     appChoice
                     type="checkbox"
-                    [checked]="selected().includes(expert.id)"
-                    [disabled]="busy() || !!reason"
-                    (change)="toggleSelected(expert.id, $any($event.target).checked)"
+                    [checked]="row.checked"
+                    [disabled]="busy() || !!row.reason"
+                    (change)="
+                      row.id !== null &&
+                        !row.reason &&
+                        toggleSelected(row.id, $any($event.target).checked)
+                    "
                   />
-                  <span
-                    >{{ expert.name || expert.email }}
-                    @if (reason) {
-                      <small>{{ reason }}</small>
-                    }
-                  </span>
+                  <ng-container
+                    [ngTemplateOutlet]="expertInfo"
+                    [ngTemplateOutletContext]="{ $implicit: row.expert, reason: row.reason }"
+                  />
                 </label>
               } @empty {
-                <p>Эксперты не найдены.</p>
+                @if (!previousExperts().length) {
+                  <p>Эксперты не найдены.</p>
+                }
               }
             </fieldset>
           </div>
@@ -358,3 +406,19 @@
     }
   </section>
 </app-modal>
+
+<ng-template #expertInfo let-expert let-reason="reason">
+  <app-avatar
+    aria-hidden="true"
+    [url]="href(expert.avatar ?? null) ?? undefined"
+    [size]="32"
+    [fallbackLabel]="initials(expert)"
+  />
+  <span class="allocation-modal__expert">
+    <strong>{{ expert.name || expert.email }}</strong>
+    <span>{{ expert.email }}{{ expert.isOrganizer ? " · Организатор" : "" }}</span>
+    <span [class.allocation-modal__reason]="!!reason">{{
+      reason || scopeLabel(expert) + " · Осталось оценить: " + (expert.remaining ?? 0)
+    }}</span>
+  </span>
+</ng-template>

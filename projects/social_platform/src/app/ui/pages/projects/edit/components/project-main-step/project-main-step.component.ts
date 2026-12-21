@@ -65,6 +65,8 @@ export class ProjectMainStepComponent implements OnInit {
   protected readonly releaseDesktop = injectReleaseLayout(ReleaseDesktopLayoutService).desktop;
 
   readonly projSubmitInitiated = input<boolean>(false);
+  readonly showDescription = input(true);
+  readonly showPresentation = input(true);
 
   private readonly fb = inject(FormBuilder);
   private readonly projectFormService = inject(ProjectFormService);

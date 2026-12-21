@@ -22,14 +22,17 @@ import { FileService } from "@core/lib/services/file/file.service";
 import { initial } from "@domain/shared/async-state";
 import { Subject } from "rxjs";
 import { ProjectCoverResetService } from "@api/project/facades/edit/project-cover-reset.service";
+import { DesktopLayoutService } from "@uilib";
 
 describe("ProjectMainStepComponent", () => {
   let fixture: ComponentFixture<ProjectMainStepComponent>;
   let links: FormArray;
+  const desktop = signal(true);
   const resetCover = { execute: vi.fn() };
   const files = { deleteFile: vi.fn(), uploadFile: vi.fn() };
 
   beforeEach(async () => {
+    desktop.set(true);
     const fb = new FormBuilder();
     const projectForm = createProjectForm(fb);
     resetCover.execute.mockReset().mockReturnValue(
@@ -47,10 +50,10 @@ describe("ProjectMainStepComponent", () => {
       industry: projectForm.get("industryId"),
       description: projectForm.get("description"),
       actuality: projectForm.get("actuality"),
-      implementationDeadline: null,
+      implementationDeadline: projectForm.get("implementationDeadline"),
       problem: projectForm.get("problem"),
       targetAudience: projectForm.get("targetAudience"),
-      trl: null,
+      trl: projectForm.get("trl"),
       partnerProgramId: null,
       presentationAddress: null,
       coverImageAddress: projectForm.get("coverImageAddress"),
@@ -64,6 +67,7 @@ describe("ProjectMainStepComponent", () => {
         provideZonelessChangeDetection(),
         provideRouter([]),
         provideNgxMask(),
+        { provide: DesktopLayoutService, useValue: { desktop } },
         ProjectContactsService,
         ProjectCoverResetService,
         { provide: ResetProjectCoverUseCase, useValue: resetCover },
@@ -84,7 +88,7 @@ describe("ProjectMainStepComponent", () => {
           useValue: {
             projectForm,
             profileId: signal(1),
-            industries$: of([]),
+            industries$: of([{ id: 1, value: 1, label: "Образование" }]),
             projFormIsSubmitting$: signal(initial()),
           },
         },
@@ -122,6 +126,77 @@ describe("ProjectMainStepComponent", () => {
     fixture = TestBed.createComponent(ProjectMainStepComponent);
     fixture.detectChanges();
   });
+
+  it.each([true, false])(
+    "связывает подписи полей и позволяет выбрать TRL с клавиатуры (desktop=%s)",
+    async isDesktop => {
+      desktop.set(isDesktop);
+      fixture.detectChanges();
+
+      for (const [id, label] of [
+        ["name", "название"],
+        ["implementationDeadline", "дата"],
+        ["problem", "проблема, которую решает проект"],
+      ]) {
+        const input = fixture.nativeElement.querySelector(`input#${id}`) as HTMLInputElement;
+        expect(input.labels?.[0]?.textContent?.trim()).toBe(label);
+      }
+
+      const sphere = fixture.nativeElement.querySelector(
+        "#industry [role=combobox]",
+      ) as HTMLElement;
+      const sphereLabelId = sphere.getAttribute("aria-labelledby");
+      expect(sphereLabelId).toBe("project-industry-label");
+      expect(fixture.nativeElement.querySelector(`#${sphereLabelId}`).textContent.trim()).toBe(
+        "сфера",
+      );
+      expect(sphere.tabIndex).toBe(0);
+
+      const trl = fixture.nativeElement.querySelector("#trl [role=combobox]") as HTMLElement;
+      const form = TestBed.inject(ProjectFormService).getForm();
+      const initialIndustry = form.get("industryId")?.value;
+      const press = async (control: HTMLElement, key: string) => {
+        control.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+        await fixture.whenStable();
+      };
+
+      trl.focus();
+      expect(trl.getAttribute("aria-label")).toBe("TRL");
+      expect(document.activeElement).toBe(trl);
+
+      await press(trl, "Enter");
+      expect(trl.getAttribute("aria-expanded")).toBe("true");
+      const listbox = document.getElementById(trl.getAttribute("aria-controls")!);
+      expect(listbox?.getAttribute("role")).toBe("listbox");
+      expect(listbox?.querySelectorAll("[role=option]")).toHaveLength(9);
+
+      await press(trl, "ArrowDown");
+      const option = document.getElementById(trl.getAttribute("aria-activedescendant")!);
+      expect(option?.textContent?.trim()).toContain("2");
+      await press(trl, "Enter");
+      expect(form.get("trl")?.value).toBe("2");
+      expect(trl.getAttribute("aria-expanded")).toBe("false");
+      expect(document.activeElement).toBe(trl);
+
+      sphere.focus();
+      await press(sphere, " ");
+      expect(sphere.getAttribute("aria-expanded")).toBe("true");
+      await press(sphere, "Escape");
+      expect(sphere.getAttribute("aria-expanded")).toBe("false");
+      expect(document.activeElement).toBe(sphere);
+      expect(form.get("industryId")?.value).toBe(initialIndustry);
+      await press(sphere, "ArrowDown");
+      await press(sphere, "Enter");
+      expect(form.get("industryId")?.value).toBe(1);
+
+      await press(sphere, "Enter");
+      const tab = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+      sphere.dispatchEvent(tab);
+      await fixture.whenStable();
+      expect(sphere.getAttribute("aria-expanded")).toBe("false");
+      expect(tab.defaultPrevented).toBe(false);
+    },
+  );
 
   it("стандартная обложка предлагает загрузку и не выдаёт системный URL за загруженный файл", () => {
     const upload = fixture.debugElement.query(By.css('[formControlName="coverImageAddress"]'))
@@ -256,12 +331,14 @@ describe("ProjectMainStepComponent", () => {
   });
 
   it("blur exposes a real required error but not an optional blank field", async () => {
-    for (const selector of ["app-input#name input", "app-textarea#actuality textarea"]) {
+    for (const selector of ["input#name", "app-textarea#actuality textarea"]) {
       fixture.nativeElement.querySelector(selector).dispatchEvent(new Event("blur"));
     }
     await fixture.whenStable();
     expect(
-      fixture.nativeElement.querySelector("app-input#name .project__input-error"),
+      fixture.nativeElement.querySelector(
+        'app-input[formcontrolname="name"] .project__input-error',
+      ),
     ).not.toBeNull();
     expect(
       fixture.nativeElement.querySelector("app-textarea#actuality .field__error-icon"),
@@ -273,7 +350,9 @@ describe("ProjectMainStepComponent", () => {
     await fixture.whenStable();
 
     for (const id of ["name", "problem"]) {
-      const input = fixture.nativeElement.querySelector(`app-input#${id}`) as HTMLElement;
+      const input = fixture.nativeElement.querySelector(
+        `app-input[formcontrolname="${id}"]`,
+      ) as HTMLElement;
       const field = input.querySelector(".field") as HTMLElement;
       expect(input.classList).toContain("project__validated-input--error");
       expect(field.querySelector(".field__input")).not.toBeNull();

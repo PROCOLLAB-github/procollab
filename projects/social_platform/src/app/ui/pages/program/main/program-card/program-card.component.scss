@@ -123,19 +123,6 @@
     flex: 0 0 72px;
   }
 
-  &__photo--image {
-    display: block;
-    height: 72px;
-    overflow: hidden;
-    border-radius: 50%;
-
-    img {
-      display: block;
-      width: 100%;
-      height: 100%;
-    }
-  }
-
   &__photo--placeholder {
     display: flex;
     align-items: center;

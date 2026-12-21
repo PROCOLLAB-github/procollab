@@ -67,6 +67,11 @@
           minmax(70px, 0.3fr);
         align-items: start;
       }
+
+      :host(.program-application) &--main {
+        grid-template-columns: 1fr 1fr 1fr 0.2fr;
+        align-items: center;
+      }
     }
   }
 

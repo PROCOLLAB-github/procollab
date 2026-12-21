@@ -3,7 +3,7 @@
 import { inject as injectReleaseLayout } from "@angular/core";
 import { DesktopLayoutService as ReleaseDesktopLayoutService } from "../../../../../../../ui/src/lib/services/desktop-layout.service";
 
-import { FormLayoutDirective } from "@uilib";
+import { DialogHeaderComponent, FormLayoutDirective } from "@uilib";
 
 import {
   AfterViewInit,
@@ -51,6 +51,7 @@ import { ProjectCoverResetService } from "@api/project/facades/edit/project-cove
 /** Многошаговое редактирование проекта. */
 @Component({
   selector: "app-edit",
+  host: { "[class.program-application-editor]": "!!activeProgramLinkId()" },
   templateUrl: "./edit.component.html",
   styleUrl: "./edit.component.scss",
   imports: [
@@ -61,6 +62,7 @@ import { ProjectCoverResetService } from "@api/project/facades/edit/project-cove
     IconComponent,
     ButtonComponent,
     ModalComponent,
+    DialogHeaderComponent,
     ProjectNavigationComponent,
     ProjectMainStepComponent,
     ProjectAchievementStepComponent,
@@ -156,6 +158,7 @@ export class ProjectEditComponent implements OnInit, AfterViewInit, OnDestroy {
   );
   protected readonly additionalUploading = this.projectsEditInfoService.additionalUploading;
   protected readonly projectLinkQuery = this.projectsEditInfoService.projectLinkQuery;
+  protected readonly activeProgramLinkId = this.projectsEditInfoService.activeProgramLinkId;
   protected readonly errorMessage = ErrorMessage;
 
   constructor() {

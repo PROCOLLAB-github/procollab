@@ -1,0 +1,102 @@
+<!-- @format -->
+<app-modal
+  [open]="true"
+  labelledBy="project-entry-heading"
+  (openChange)="!$event && !pending() && close.emit()"
+>
+  <form
+    class="project-entry"
+    (submit)="$event.preventDefault(); submit()"
+    [attr.aria-busy]="pending()"
+  >
+    <app-dialog-header
+      [title]="heading()"
+      titleId="project-entry-heading"
+      [closeDisabled]="pending()"
+      (closed)="close.emit()"
+    />
+    <div appDialogBody>
+      @if (error()) {
+        <p appAlert="error" role="alert">{{ error() }}</p>
+      }
+      @if (creating()) {
+        <label class="project-entry__label"
+          >Название проекта *
+          <input
+            appField
+            [formControl]="name"
+            [readOnly]="pending()"
+            maxlength="256"
+            [attr.aria-invalid]="name.touched && name.invalid"
+          />
+        </label>
+        @if (name.touched && name.invalid) {
+          <p role="alert">Введите название проекта.</p>
+        }
+      } @else {
+        @if (pageError()) {
+          <p appAlert="error" role="alert">{{ pageError() }}</p>
+        }
+        @if (loading()) {
+          <p role="status">Загружаем список…</p>
+        }
+        @if (choices().length || (!loading() && !pageError())) {
+          <fieldset class="project-entry__choices" [disabled]="pending()">
+            <legend>Мои проекты</legend>
+            @for (choice of choices(); track choice.id) {
+              <label
+                class="project-entry__row"
+                [class.project-entry__chosen]="selection() === choice.id"
+              >
+                <input
+                  appChoice
+                  type="radio"
+                  name="project-choice"
+                  [checked]="selection() === choice.id"
+                  (change)="selection.set(choice.id)"
+                />
+                {{ choice.name }}
+              </label>
+            } @empty {
+              <p>Можно создать новый проект.</p>
+            }
+          </fieldset>
+        }
+        @if (nextOffset() !== null) {
+          <button
+            type="button"
+            appButton="secondary"
+            [disabled]="pending()"
+            [attr.aria-disabled]="loading() || pending()"
+            (click)="loadMore()"
+          >
+            {{ pageError() ? "Повторить загрузку" : "Загрузить ещё" }}
+          </button>
+        }
+      }
+    </div>
+    <footer appDialogFooter class="project-entry__actions">
+      @if (!creating()) {
+        <button
+          type="button"
+          appButton="secondary"
+          [disabled]="pending()"
+          (click)="creating.set(true); error.set(null)"
+        >
+          Создать новый проект
+        </button>
+      }
+      <button
+        type="submit"
+        appButton="primary"
+        [appButtonLoading]="pending()"
+        [disabled]="pending() || (!creating() && !selectedChoice())"
+      >
+        {{ creating() ? "Создать проект" : "Продолжить" }}
+      </button>
+      <button type="button" appButton="text" [disabled]="pending()" (click)="close.emit()">
+        Отмена
+      </button>
+    </footer>
+  </form>
+</app-modal>

@@ -30,6 +30,7 @@ export interface ProgramLinkFieldsError {
     | "case_required"
     | "case_unavailable"
     | "submission_closed"
+    | "submission_unavailable"
     | "already_submitted"
     | "not_competitive"
     | "network"

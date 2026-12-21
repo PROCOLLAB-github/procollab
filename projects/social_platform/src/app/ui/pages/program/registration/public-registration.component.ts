@@ -527,7 +527,7 @@ export class PublicRegistrationComponent {
     this.busy.set(true);
     this.error.set(null);
     this.api
-      .resetPassword(this.credentials.controls.email.value)
+      .resetPassword(this.id, this.credentials.controls.email.value)
       .pipe(
         finalize(() => this.finishAction()),
         takeUntilDestroyed(this.destroy),
@@ -535,7 +535,7 @@ export class PublicRegistrationComponent {
       .subscribe({
         next: () =>
           this.notice.set(
-            "Если аккаунт существует, на почту отправлено письмо. После смены пароля вернитесь к анкете и войдите в аккаунт.",
+            "Если аккаунт существует, на почту отправлено письмо. После смены пароля вы вернетесь к этой программе.",
           ),
         error: e => this.error.set(evaluationError(e)),
       });

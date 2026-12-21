@@ -5,11 +5,6 @@
   [class.results--unscored]="snapshot() && !snapshot()?.hasNumericCriteria"
   [attr.aria-busy]="loading()"
 >
-  @if (exportSuccess()) {
-    <app-transient-notice [source]="exportSuccess" (dismissed)="exportSuccess.set(false)">
-      Выгрузка Excel скачана.
-    </app-transient-notice>
-  }
   <app-section-header
     [title]="
       snapshot() && !snapshot()?.hasNumericCriteria
@@ -128,6 +123,7 @@
       <button
         type="button"
         class="results__attention"
+        title="Работы, для которых ещё не получено нужное число полных оценок"
         [class.results__attention--active]="statusFilter.value === 'pending'"
         [attr.aria-pressed]="statusFilter.value === 'pending'"
         (click)="togglePending()"
@@ -352,7 +348,9 @@
         двух знаков.
       </p>
       <p>
-        Место появляется после получения {{ snapshot()?.requiredEvaluators }} полных оценок. Места
+        @let required = snapshot()?.requiredEvaluators ?? 1;
+        Место появляется после получения {{ required }}
+        {{ required | pluralize: ["полной оценки", "полных оценок", "полных оценок"] }}. Места
         рассчитываются внутри кейса, равные баллы дают одинаковое место.
       </p>
     } @else {

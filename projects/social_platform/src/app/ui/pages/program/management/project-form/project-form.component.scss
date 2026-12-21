@@ -111,14 +111,22 @@
 
 .ui-button.ui-button {
   @include ui-foundation.button;
-  @include program-management-controls.compact-action($mobile-padding: 12px);
+
+  // В предпросмотре загрузка файла выглядит так же, как в форме участника.
+  &:not(:where(.project-form__preview-field *)) {
+    @include program-management-controls.compact-action($mobile-padding: 12px);
+  }
 }
 
 .ui-field {
   @include ui-foundation.control;
-  @include program-management-controls.field-text;
 
   width: 100%;
+}
+
+.project-form .ui-field,
+.project-form__dialog--field .ui-field {
+  @include program-management-controls.field-text;
 }
 
 .ui-choice {
@@ -356,13 +364,27 @@
 
 .project-form__preview-fields {
   display: grid;
-  gap: 12px;
+  gap: 16px;
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .project-form__preview-field {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
+
+  textarea {
+    min-height: 88px;
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+.project-form__preview-label {
+  font-weight: 600;
 }
 
 .project-form .project-form__error,

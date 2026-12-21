@@ -9,13 +9,6 @@
   border-radius: inherit;
 }
 
-.info__program-logo-frame {
-  aspect-ratio: 1;
-  overflow: hidden;
-  border: 1px solid var(--dark-grey);
-  border-radius: 50%;
-}
-
 .info__actions--program > .info__program-action.ui-button {
   @include ui-foundation.button;
 }

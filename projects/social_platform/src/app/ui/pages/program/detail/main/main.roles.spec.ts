@@ -232,6 +232,19 @@ describe("Program page: program-scoped news and role visibility", () => {
       ["Проекты участников", "/office/program/12/projects"],
     ]);
   });
+  it("гость видит компактные ссылки и материалы без внутреннего блока описания", () => {
+    const f = render({
+      draft: false,
+      description: "Полное описание программы",
+      presentationAddress: "https://example.test/plan.pdf",
+      materials: [{ title: "Расписание", url: "https://example.test/schedule" }],
+    });
+    const host = f.nativeElement as HTMLElement;
+    expect(host.querySelector(".program__about")).toBeNull();
+    expect(host.querySelector(".program__resources a")?.textContent?.trim()).toBe("Положение");
+    expect(host.querySelector("app-program-links a")?.textContent?.trim()).toBe("Расписание");
+    expect(fetch).not.toHaveBeenCalled();
+  });
   it("preserves advertisement and no internal content for an unrelated user", () => {
     const f = render({ advertisementImageAddress: "https://example.test/announcement.png" });
     expect(f.nativeElement.querySelector(".program__advertisement")).toBeTruthy();

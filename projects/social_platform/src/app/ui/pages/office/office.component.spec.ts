@@ -19,6 +19,7 @@ import { NotificationService } from "@ui/services/notification/notification.serv
 describe("OfficeComponent", () => {
   let component: OfficeComponent;
   let fixture: ComponentFixture<OfficeComponent>;
+  const profile = signal<{ relations: { hasEvaluationAccess: boolean } } | null>(null);
 
   beforeEach(async () => {
     const authPortSpy = {
@@ -67,9 +68,8 @@ describe("OfficeComponent", () => {
       invalidatePrograms: vi.fn(),
     };
 
-    const profileInfoServiceSpy = {
-      profile: signal(null),
-    };
+    profile.set(null);
+    const profileInfoServiceSpy = { profile };
 
     const notificationServiceSpy = {
       notifications: signal([]),
@@ -125,6 +125,20 @@ describe("OfficeComponent", () => {
 
   it("should create", () => {
     expect(component).toBeTruthy();
+  });
+
+  it("показывает оценивание сразу после программ только с правом доступа", () => {
+    const ui = fixture.debugElement.injector.get(OfficeUIInfoService);
+    ui.navItems.set([
+      { name: "программы", link: "program", icon: "program" },
+      { name: "вакансии", link: "vacancies", icon: "search-sidebar" },
+    ]);
+    const links = () => component["navItems"]().map(item => item.link);
+    expect(links()).toEqual(["program/all", "vacancies"]);
+    profile.set({ relations: { hasEvaluationAccess: true } });
+    expect(links()).toEqual(["program/all", "evaluation", "vacancies"]);
+    expect(component["navItems"]()[1]).toMatchObject({ name: "оценивание", icon: "check" });
+    expect(ui.navItems()).toHaveLength(2);
   });
 
   it("инициализирует notification lifecycle один раз вместе с Office", () => {

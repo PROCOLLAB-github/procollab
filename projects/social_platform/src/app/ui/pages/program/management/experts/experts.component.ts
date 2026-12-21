@@ -1,4 +1,5 @@
 /** @format */
+import { PluralizePipe } from "@corelib";
 import { NgTemplateOutlet } from "@angular/common";
 import { HttpErrorResponse } from "@angular/common/http";
 import {
@@ -15,17 +16,7 @@ import {
 } from "@angular/core";
 import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from "@angular/forms";
-import {
-  EMPTY,
-  Observable,
-  catchError,
-  exhaustMap,
-  filter,
-  finalize,
-  map,
-  take,
-  timer,
-} from "rxjs";
+import { Observable, catchError, exhaustMap, filter, finalize, map, of, take, timer } from "rxjs";
 import { saveAs } from "file-saver";
 import { ProgramProjectAssignmentSelection } from "@api/program/facades/detail/program-project-assignment-selection.service";
 import { EvaluationUseCase } from "@api/program/use-cases/evaluation.use-case";
@@ -42,7 +33,7 @@ import { AppRoutes } from "@api/paths/app-routes";
 import { presentationHref } from "@utils/program-case-analytics";
 import { ExpertAllocationComponent } from "./expert-allocation.component";
 import { ExpertRosterComponent } from "./expert-roster.component";
-import { expertDialogBodyClass, expertInitials } from "./expert-presentation";
+import { expertDialogBodyClass, expertInitials, expertScopeLabel } from "./expert-presentation";
 import { ModalComponent } from "@ui/primitives/modal/modal.component";
 import { RowAction, RowActionsComponent } from "@ui/primitives/row-actions/row-actions.component";
 import {
@@ -64,6 +55,7 @@ type ExpertStatusFilter = ExpertRow["status"] | "all";
   selector: "app-management-experts",
   imports: [
     NgTemplateOutlet,
+    PluralizePipe,
     ReactiveFormsModule,
     AlertDirective,
     AvatarComponent,
@@ -80,11 +72,14 @@ type ExpertStatusFilter = ExpertRow["status"] | "all";
     StateComponent,
   ],
   templateUrl: "./experts.component.html",
-  styleUrl: "./experts.component.scss",
+  styleUrls: ["./expert-table.scss", "./experts.component.scss"],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ManagementExpertsComponent {
   readonly programId = input.required<number>();
+  readonly floatingPosition = input<{ center: number; width: number; rosterWidth: number } | null>(
+    null,
+  );
   readonly tab = input<"experts" | "distribution">("experts");
   readonly allocationExpertId = input<number | null>(null);
   readonly allocationProjectLinkId = input<number | null>(null);
@@ -99,6 +94,7 @@ export class ManagementExpertsComponent {
   protected readonly allocationOpen = signal(false);
   protected readonly workspace = signal<ExpertWorkspace | null>(null);
   protected readonly loading = signal(false);
+  protected readonly deliveryRefreshPaused = signal(false);
   protected readonly busy = signal(false);
   protected readonly stale = signal(false);
   protected readonly error = signal("");
@@ -231,6 +227,11 @@ export class ManagementExpertsComponent {
       this.projectSelection().length === this.visibleProjects().length,
   );
   protected readonly selectedCase = computed(() => this.projectSelection()[0]?.caseName ?? null);
+  protected readonly selectedProjectNames = computed(() =>
+    this.projectSelection()
+      .map(project => project.name)
+      .join(" · "),
+  );
   protected readonly mixedProjectCases = computed(() =>
     this.projectSelection().some(project => project.caseName !== this.selectedCase()),
   );
@@ -245,6 +246,7 @@ export class ManagementExpertsComponent {
     Math.min(this.page(), Math.max(0, Math.ceil(this.rowCount() / this.pageSize) - 1)),
   );
   protected readonly initials = expertInitials;
+  protected readonly scopeLabel = expertScopeLabel;
   protected readonly dialogBodyClass = expertDialogBodyClass;
   protected readonly caseKey = (name: string | null) => JSON.stringify(name);
   protected readonly completed = (project: DistributionProject) =>
@@ -278,9 +280,15 @@ export class ManagementExpertsComponent {
   );
   protected readonly assignmentCandidates = computed(() => {
     const query = this.assignmentQuery().trim().toLocaleLowerCase("ru");
-    return this.eligibleExperts().filter(expert =>
-      `${expert.name ?? ""} ${expert.email}`.toLocaleLowerCase("ru").includes(query),
-    );
+    return (this.workspace()?.experts ?? [])
+      .filter(expert =>
+        `${expert.name ?? ""} ${expert.email}`.toLocaleLowerCase("ru").includes(query),
+      )
+      .map(expert => ({
+        expert,
+        id: expert.status === "joined" && typeof expert.id === "number" ? expert.id : null,
+        reason: this.assignmentReason(expert),
+      }));
   });
   protected readonly batchAdditions = computed(() =>
     this.projectSelection().some(project =>
@@ -315,7 +323,7 @@ export class ManagementExpertsComponent {
         return false;
     }
   });
-  private sequence = 0;
+  private readonly sequence = signal(0);
   private openedProjectRequest: { programId: number; linkId: number } | null = null;
 
   constructor() {
@@ -387,27 +395,38 @@ export class ManagementExpertsComponent {
     });
     effect(cleanup => {
       const id = this.programId();
-      if (this.tab() !== "experts" || !this.hasQueuedInvitations()) return;
-      const refresh = timer(4000, 4000)
+      const sequence = this.sequence();
+      this.deliveryRefreshPaused.set(false);
+      if (this.tab() !== "experts" || this.loading() || !this.hasQueuedInvitations()) return;
+      const refresh = timer(3000, 5000)
         .pipe(
           filter(() => this.canRefreshDelivery()),
-          take(15),
           exhaustMap(() => {
             const previous = this.workspace();
             return this.api.workspace(id).pipe(
               map(updated => ({ previous, updated })),
-              catchError(() => EMPTY),
+              catchError(() => of(null)),
             );
           }),
+          take(24),
         )
-        .subscribe(({ previous, updated }) => {
-          if (
-            id === this.programId() &&
-            previous === this.workspace() &&
-            this.canRefreshDelivery()
-          ) {
-            this.workspace.set(updated);
-          }
+        .subscribe({
+          next: result => {
+            if (
+              result &&
+              id === this.programId() &&
+              sequence === this.sequence() &&
+              result.previous === this.workspace() &&
+              this.canRefreshDelivery()
+            ) {
+              this.workspace.set(result.updated);
+            }
+          },
+          complete: () => {
+            if (id === this.programId() && sequence === this.sequence()) {
+              this.deliveryRefreshPaused.set(this.hasQueuedInvitations());
+            }
+          },
         });
       cleanup(() => refresh.unsubscribe());
     });
@@ -439,12 +458,19 @@ export class ManagementExpertsComponent {
     this.openProjectSelection();
   }
 
-  private canRefreshDelivery(): boolean {
+  protected canRefreshDelivery(): boolean {
     return !this.loading() && !this.busy() && !this.stale() && !this.modal();
   }
 
+  protected refreshDeliveryStatus(): void {
+    if (this.tab() === "experts" && this.deliveryRefreshPaused() && this.canRefreshDelivery()) {
+      this.reload();
+    }
+  }
+
   protected reload(id = this.programId()): void {
-    const sequence = ++this.sequence;
+    const sequence = this.sequence() + 1;
+    this.sequence.set(sequence);
     this.error.set("");
     this.loading.set(true);
     this.api
@@ -452,14 +478,14 @@ export class ManagementExpertsComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: data => {
-          if (sequence !== this.sequence) return;
+          if (sequence !== this.sequence()) return;
           this.workspace.set(data);
           this.stale.set(false);
           this.selectProject(this.selectedProjectId());
           this.loading.set(false);
         },
         error: error => {
-          if (sequence !== this.sequence) return;
+          if (sequence !== this.sequence()) return;
           this.workspace.set(null);
           this.error.set(evaluationError(error));
           this.loading.set(false);
@@ -544,8 +570,28 @@ export class ManagementExpertsComponent {
     this.openModal("assign-many");
   }
 
-  protected batchExpertReason(expert: ExpertRow & { id: number }): string | null {
-    if (this.expertIds().has(expert.id)) return null;
+  private assignmentReason(expert: ExpertRow): string | null {
+    const id = expert.id;
+    if (expert.status !== "joined" || typeof id !== "number") return "Приглашение еще не принято";
+    const project = this.selectedProject();
+    if (!project) return this.batchExpertReason(expert, id);
+    if (this.isProtected(id)) return "Оценка сохранена — снять назначение нельзя";
+    if (this.expertIds().has(id)) return null;
+    if (!this.isAssigned(id)) {
+      if (expert.allCases === false && !expert.caseNames?.includes(project.caseName))
+        return "Эксперт другого кейса";
+      if (
+        expert.userId &&
+        (project.teamUserIds.includes(expert.userId) || project.leaderId === expert.userId)
+      )
+        return "Проект собственной команды";
+    }
+    if (this.exceedsProjectLimit(id)) return "Достигнут лимит экспертов";
+    return null;
+  }
+
+  private batchExpertReason(expert: ExpertRow, id: number): string | null {
+    if (this.expertIds().has(id)) return null;
     const targets = this.projectSelection().filter(
       project => !project.experts.some(row => row.expertId === expert.id),
     );
@@ -569,7 +615,7 @@ export class ManagementExpertsComponent {
         return project.experts.length + additions.length >= limit;
       })
     )
-      return "Нет свободного места для эксперта в одном из проектов";
+      return "У одного из проектов нет свободных мест";
     return null;
   }
 
@@ -864,8 +910,17 @@ export class ManagementExpertsComponent {
     );
   }
 
+  private exceedsProjectLimit(id: number): boolean {
+    return (
+      !!this.selectedProject() &&
+      !this.expertIds().has(id) &&
+      this.expertIds().size >= (this.workspace()?.requiredEvaluators ?? 1) &&
+      (!this.isAssigned(id) || this.addIds().length > 0)
+    );
+  }
+
   protected toggleExpert(id: number): void {
-    if (this.busy() || this.isProtected(id)) return;
+    if (this.busy() || this.stale() || this.isProtected(id) || this.exceedsProjectLimit(id)) return;
     this.expertIds.update(ids => {
       const next = new Set(ids);
       if (next.has(id)) next.delete(id);

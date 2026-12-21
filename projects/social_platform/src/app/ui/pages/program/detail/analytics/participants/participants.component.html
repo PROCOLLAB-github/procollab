@@ -1,6 +1,10 @@
 <!-- @format -->
 
-<main class="participants program-launch-controls" aria-labelledby="program-participants-title">
+<main
+  #listLayout
+  class="participants program-launch-controls"
+  aria-labelledby="program-participants-title"
+>
   @if (managerProgram(); as program) {
     <app-program-management-header
       [programId]="program.id"
@@ -43,9 +47,11 @@
       </header>
 
       <div class="participants__export">
-        <p role="status" class="participants__export-status">
-          {{ exportStatusError() || exportActionError() || exportMessage() }}
-        </p>
+        <p
+          role="status"
+          class="participants__export-status"
+          [textContent]="exportStatusError() || exportActionError() || exportMessage() || ''"
+        ></p>
         @if (exportStatusError()) {
           <button type="button" appButton="secondary" (click)="refreshExport()">
             Обновить статус
@@ -252,17 +258,27 @@
               }
             </tbody>
           </table>
-          <div class="participants__bulk" [hidden]="!count">
-            <strong role="status">Выбрано участников: {{ count }}</strong>
-            @if (count > removalLimit()) {
-              <p>
-                Для удаления выберите до {{ removalLimit() }} участников. Уточните фильтр или
-                снимите часть выбора.
-              </p>
-            }
+          <div
+            class="participants__bulk"
+            [hidden]="!count"
+            [appBulkPanelPosition]="listLayout"
+            role="region"
+            aria-label="Массовые действия"
+            (keydown.escape)="clearSelection(); $event.stopPropagation()"
+          >
+            <div class="participants__bulk-summary">
+              <strong role="status">Выбрано участников: {{ count }}</strong>
+              @if (count > removalLimit()) {
+                <p>
+                  Для удаления выберите до {{ removalLimit() }} участников. Уточните фильтр или
+                  снимите часть выбора.
+                </p>
+              }
+            </div>
             <button
               type="button"
               appButton="icon"
+              class="participants__bulk-export"
               aria-label="Выгрузить выбранных участников в Excel"
               title="Выгрузить выбранных участников в Excel"
               [disabled]="!canExport() || removalBusy()"

@@ -153,12 +153,24 @@ describe("Solution expert management", () => {
     fixture.detectChanges();
     c.selectAllExperts();
     c.bulk("cases");
+    expect(c.scopeAll()).toBe(true);
     expect(c.dirty()).toBe(false);
-    c.scopeAll.set(true);
+    c.toggleScope("Город");
     await c.close();
     expect(confirmDiscard).toHaveBeenCalledOnce();
     expect(c.modal()).toBe("scope");
-    expect(c.scopeAll()).toBe(true);
+    expect(c.scopeAll()).toBe(false);
+    expect([...c.scopeCases()]).toEqual(["Образование", null]);
+    expect(roster.bulkExperts).not.toHaveBeenCalled();
+  });
+  it("не открывает все кейсы по умолчанию при смешанном доступе", () => {
+    const { c, expert, roster } = setup();
+    c.experts.set([expert, { ...expert, id: 12, allCases: false, caseNames: ["Город"] }]);
+    c.selectAllExperts();
+    c.bulk("cases");
+    expect(c.scopeAll()).toBe(false);
+    expect(c.dirty()).toBe(false);
+    c.bulk("cases");
     expect(roster.bulkExperts).not.toHaveBeenCalled();
   });
 

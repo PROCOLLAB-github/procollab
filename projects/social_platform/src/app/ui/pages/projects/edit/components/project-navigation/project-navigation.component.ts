@@ -1,19 +1,6 @@
 /** @format */
 
-import { inject as injectReleaseLayout } from "@angular/core";
-import { DesktopLayoutService as ReleaseDesktopLayoutService } from "../../../../../../../../../ui/src/lib/services/desktop-layout.service";
-
-import {
-  Component,
-  inject,
-  Output,
-  EventEmitter,
-  Input,
-  ChangeDetectionStrategy,
-  input,
-  computed,
-  output,
-} from "@angular/core";
+import { Component, inject, ChangeDetectionStrategy, input, computed, output } from "@angular/core";
 import { ProjectStepService } from "@api/project/project-step.service";
 import { DesktopLayoutService, IconComponent, TabsComponent } from "@uilib";
 import { CommonModule } from "@angular/common";
@@ -29,8 +16,6 @@ import { EditStep } from "@core/lib/models/edit-step";
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProjectNavigationComponent {
-  protected readonly releaseDesktop = injectReleaseLayout(ReleaseDesktopLayoutService).desktop;
-
   protected readonly desktopLayout = inject(DesktopLayoutService).desktop;
   readonly navItems = input.required<Navigation[]>();
   readonly stepChange = output<EditStep>();

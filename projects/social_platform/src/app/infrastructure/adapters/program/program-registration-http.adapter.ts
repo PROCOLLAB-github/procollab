@@ -66,7 +66,7 @@ export class ProgramRegistrationHttpAdapter implements ProgramRegistrationReposi
       ...openedLink,
     });
   }
-  resetPassword(email: string) {
-    return this.api.post<void>("/auth/reset_password/", { email });
+  resetPassword(id: number, email: string) {
+    return this.api.post<void>("/auth/reset_password/", { email, registrationProgramId: id });
   }
 }

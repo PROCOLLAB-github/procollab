@@ -89,8 +89,15 @@ describe("Organizer evaluation criteria", () => {
     component.discard();
     expect(component.locked()).toBe(true);
   });
-  it("показывает шкалу и позволяет переключать Да и Нет в предпросмотре без сохранения", async () => {
+  it("сохраняет порядок смешанных критериев и позволяет ввести пробные ответы без сохранения", async () => {
     const { component, fixture } = await setup();
+    component.edit();
+    component.editor.patchValue({
+      name: "Комментарий",
+      description: "Что стоит улучшить",
+      type: "str",
+    });
+    component.apply();
     component.edit();
     component.editor.patchValue({ name: "Есть прототип", type: "bool" });
     component.apply();
@@ -99,8 +106,30 @@ describe("Organizer evaluation criteria", () => {
     await new Promise(resolve => setTimeout(resolve, 0));
     fixture.detectChanges();
     const preview = document.querySelector("app-assessment-form")!;
-    expect(preview.querySelector("input[type=number]")?.getAttribute("placeholder")).toBe(
-      "Введите баллы",
+    expect([...preview.querySelectorAll("h4")].map(node => node.textContent?.trim())).toEqual([
+      "Качество",
+      "Комментарий",
+      "Есть прототип",
+    ]);
+    const score = preview.querySelector<HTMLInputElement>("input[type=number]")!;
+    expect(score.getAttribute("placeholder")).toBe("Введите баллы");
+    expect(score.min).toBe("0");
+    expect(score.max).toBe("10");
+    score.value = "0";
+    score.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(component.previewControl().controls[1].value).toBe(0);
+
+    const comment = preview.querySelector<HTMLTextAreaElement>("textarea")!;
+    expect(comment.rows).toBe(6);
+    expect(comment.placeholder).toBe("Впечатления и рекомендации эксперта");
+    expect(comment.closest("section")?.textContent).toContain("Что стоит улучшить");
+    comment.value = "Пробный ответ";
+    comment.dispatchEvent(new Event("input", { bubbles: true }));
+    const commentId = component.previewCriteria().find(c => c.type === "str")!.id;
+    expect(component.previewControl().controls[commentId].value).toBe("Пробный ответ");
+
+    expect(preview.querySelector("[role=radiogroup]")?.getAttribute("aria-label")).toBe(
+      "Есть прототип",
     );
     const choices = preview.querySelectorAll<HTMLInputElement>("input[type=radio]");
     expect(choices).toHaveLength(2);

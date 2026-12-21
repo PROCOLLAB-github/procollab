@@ -2,7 +2,7 @@
 
 import { ButtonDirective, IconComponent } from "@uilib";
 import { ChangeDetectionStrategy, Component, computed, input } from "@angular/core";
-import { ImageFramingDirective } from "@uilib";
+import { AvatarComponent } from "@ui/primitives/avatar/avatar.component";
 import { DatePipe, NgClass, NgTemplateOutlet } from "@angular/common";
 import { RouterLink } from "@angular/router";
 import { ProgramImageFraming } from "@domain/program/program-image-framing.model";
@@ -28,7 +28,7 @@ export interface ProgramCardData {
   templateUrl: "./program-card.component.html",
   styleUrl: "./program-card.component.scss",
   imports: [
-    ImageFramingDirective,
+    AvatarComponent,
     ButtonDirective,
     DatePipe,
     IconComponent,

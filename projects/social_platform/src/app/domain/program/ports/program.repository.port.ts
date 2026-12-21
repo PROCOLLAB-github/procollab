@@ -75,6 +75,8 @@ export abstract class ProgramRepositoryPort {
 
   abstract getOne(programId: number): Observable<Program>;
 
+  abstract invalidateOne(programId: number): void;
+
   abstract getManagerOverview(programId: number): Observable<ProgramAnalyticsOverview>;
 
   abstract getManagerParticipantsWithoutVisit(

@@ -1,39 +1,14 @@
 <!-- @format -->
-<!-- Desktop сохраняет production-разметку; адаптив ниже 1000px. -->
-@if (releaseDesktop()) {
+
+@if (desktopLayout()) {
   <nav class="project__navigation">
     <ul class="project__nav">
       @for (item of navItems(); track $index) {
-        <li
-          class="project__item"
-          [class.project__item--active]="currentStep() === item.step"
-          (click)="onStepClick(item.step)"
-        >
-          <i
-            appIcon
-            [icon]="item.src"
-            class="project__icon"
-            appSquare="14"
-            [class.project__icon--active]="currentStep() === item.step"
-            alt="project-icon"
-          ></i>
-          <p
-            class="project__subtitle"
-            [class.project__subtitle--active]="currentStep() === item.step"
-          >
-            {{ item.label }}
-          </p>
-        </li>
-      }
-    </ul>
-  </nav>
-} @else {
-  @if (desktopLayout()) {
-    <nav class="project__navigation">
-      <ul class="project__nav">
-        @for (item of navItems(); track $index) {
-          <li
+        <li>
+          <button
+            type="button"
             class="project__item"
+            [attr.aria-current]="currentStep() === item.step ? 'step' : null"
             [class.project__item--active]="currentStep() === item.step"
             (click)="onStepClick(item.step)"
           >
@@ -43,24 +18,24 @@
               class="project__icon"
               appSquare="14"
               [class.project__icon--active]="currentStep() === item.step"
-              alt="project-icon"
+              aria-hidden="true"
             ></i>
-            <p
+            <span
               class="project__subtitle"
               [class.project__subtitle--active]="currentStep() === item.step"
             >
               {{ item.label }}
-            </p>
-          </li>
-        }
-      </ul>
-    </nav>
-  } @else {
-    <app-tabs
-      label="Шаги редактирования"
-      [items]="tabs()"
-      [active]="currentStep()"
-      (selected)="onTabSelected($event)"
-    />
-  }
+            </span>
+          </button>
+        </li>
+      }
+    </ul>
+  </nav>
+} @else {
+  <app-tabs
+    label="Шаги редактирования"
+    [items]="tabs()"
+    [active]="currentStep()"
+    (selected)="onTabSelected($event)"
+  />
 }

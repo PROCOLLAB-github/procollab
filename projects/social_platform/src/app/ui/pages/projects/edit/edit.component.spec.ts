@@ -2,6 +2,8 @@
 
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { ProjectEditComponent } from "./edit.component";
+import { ProjectNavigationComponent } from "./components/project-navigation/project-navigation.component";
+import { DesktopLayoutService } from "@uilib";
 import { provideRouter } from "@angular/router";
 import { ReactiveFormsModule, FormBuilder } from "@angular/forms";
 import { provideNgxMask } from "ngx-mask";
@@ -50,6 +52,7 @@ describe("ProjectEditComponent", () => {
       programFieldsInMain: signal(false),
       additionalUploading: signal(false),
       projectLinkQuery: signal({}),
+      activeProgramLinkId: signal<number | null>(null),
     };
 
     const projectsEditUIInfoServiceSpy = {
@@ -153,6 +156,19 @@ describe("ProjectEditComponent", () => {
 
   it("should create", () => {
     expect(component).toBeTruthy();
+    expect(fixture.nativeElement.querySelector("a.project__back[href]")).toBeTruthy();
+  });
+
+  it("включает оформление анкеты по проверенной связи даже без параметра в адресе", () => {
+    const facade = fixture.debugElement.injector.get(ProjectsEditInfoService);
+    expect(facade.projectLinkQuery()).toEqual({});
+    expect(fixture.nativeElement.classList.contains("program-application-editor")).toBe(false);
+    facade.activeProgramLinkId.set(905);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.classList.contains("program-application-editor")).toBe(true);
+    facade.activeProgramLinkId.set(null);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.classList.contains("program-application-editor")).toBe(false);
   });
 
   it("на любом шаге блокирует сохранение старой обложки во время reset", () => {
@@ -165,6 +181,26 @@ describe("ProjectEditComponent", () => {
     expect([...buttons].every((button: HTMLButtonElement) => button.disabled)).toBe(true);
   });
 
+  it("делает кнопку черновика заявки недоступной во время сохранения", () => {
+    const facade = fixture.debugElement.injector.get(ProjectsEditInfoService);
+    const savingDraft = facade.projFormIsSubmittingAsDraft as ReturnType<typeof signal<boolean>>;
+    facade.activeProgramLinkId.set(905);
+    fixture.detectChanges();
+    const button = fixture.nativeElement.querySelector(
+      ".project__save button.button--outline",
+    ) as HTMLButtonElement;
+    expect(button.disabled).toBe(false);
+
+    savingDraft.set(true);
+    fixture.detectChanges();
+    expect(button.disabled).toBe(true);
+    expect(button.getAttribute("aria-busy")).toBe("true");
+
+    savingDraft.set(false);
+    fixture.detectChanges();
+    expect(button.disabled).toBe(false);
+  });
+
   it("uses canonical competition/submitted state for the primary action label", () => {
     const facade = fixture.debugElement.injector.get(ProjectsEditInfoService);
     // Mutable test signals stand in for the facade's canonical readonly signals.
@@ -173,7 +209,7 @@ describe("ProjectEditComponent", () => {
     expect(
       fixture.nativeElement.querySelector(".project__save .button--inline:not(.button--red)")
         .textContent,
-    ).toContain("отправить заявку");
+    ).toContain("сдать проект");
     (facade.submitted as ReturnType<typeof signal<boolean>>).set(true);
     fixture.detectChanges();
     expect(
@@ -181,5 +217,33 @@ describe("ProjectEditComponent", () => {
         .querySelector(".project__save .button--inline:not(.button--red)")
         .textContent.trim(),
     ).toBe("сохранить");
+  });
+});
+
+describe("Шаги редактирования проекта", () => {
+  it("выводит доступные с клавиатуры кнопки без отправки формы и отмечает текущий шаг", () => {
+    const currentStep = signal("main");
+    TestBed.configureTestingModule({
+      imports: [ProjectNavigationComponent],
+      providers: [
+        { provide: DesktopLayoutService, useValue: { desktop: signal(true) } },
+        { provide: ProjectStepService, useValue: { currentStep } },
+      ],
+    });
+    const fixture = TestBed.createComponent(ProjectNavigationComponent);
+    fixture.componentRef.setInput("navItems", [
+      { step: "main", label: "основные данные", src: "settings" },
+      { step: "team", label: "команда", src: "users" },
+    ]);
+    fixture.componentInstance.stepChange.subscribe(step => currentStep.set(step));
+    fixture.detectChanges();
+    const buttons = fixture.nativeElement.querySelectorAll("nav button[type=button]");
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0].getAttribute("aria-current")).toBe("step");
+    buttons[1].click();
+    fixture.detectChanges();
+    expect(currentStep()).toBe("team");
+    expect(buttons[0].hasAttribute("aria-current")).toBe(false);
+    expect(buttons[1].getAttribute("aria-current")).toBe("step");
   });
 });

@@ -4,22 +4,6 @@
 @use "styles/ui-foundation";
 
 .program-projects {
-  &__result {
-    display: grid;
-    gap: 16px;
-    justify-items: start;
-
-    h2,
-    h3 {
-      @include program-management-controls.section-title;
-    }
-
-    app-result-project-scores {
-      width: 100%;
-      min-width: 0;
-    }
-  }
-
   &__details {
     display: grid;
     gap: var(--ui-space-md);

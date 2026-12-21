@@ -47,7 +47,7 @@ describe("SetPasswordUseCase", () => {
         expect(result.ok).toBe(false);
         if (!result.ok) {
           expect(result.error.kind).toBe("unknown");
-          expect(result.error.cause).toBe(boom);
+          expect(result.error).toEqual({ kind: "unknown", cause: boom });
         }
         done();
       });

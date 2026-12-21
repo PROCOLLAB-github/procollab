@@ -1,0 +1,53 @@
+/** @format */
+
+@use "styles/program-management-controls";
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.project-evaluation {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  padding: 20px;
+  overflow-wrap: anywhere;
+  background: var(--light-white);
+  border-radius: 15px;
+
+  @media (max-width: 999px) {
+    padding: 16px;
+  }
+
+  > a {
+    justify-self: start;
+    color: var(--accent-text);
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  h2 {
+    @include program-management-controls.section-title;
+  }
+
+  h3 {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 20px;
+  }
+
+  .ui-alert {
+    @include program-management-controls.status-notice;
+
+    margin: 0;
+  }
+}
+
+.evaluation-management > .project-evaluation:first-child {
+  grid-column: 1 / -1;
+}

@@ -19,6 +19,11 @@ const programContext = {
   resolve: { data: ProgramManagementResolver },
 };
 
+// При повторе запроса после отказа заново получаем полномочия с сервера.
+// У организатора смена фильтров не должна перезагружать всю программу.
+const recheckProgramAccess: NonNullable<Route["runGuardsAndResolvers"]> = (from, to) =>
+  from.params["programId"] !== to.params["programId"] || !from.data["data"]?.isUserManager;
+
 const matchTab =
   (name: string): CanMatchFn =>
   () =>
@@ -85,6 +90,7 @@ export const PROGRAM_ROUTES: Routes = [
       {
         ...programContext,
         path: ":programId/management/analytics",
+        runGuardsAndResolvers: recheckProgramAccess,
         data: { managementPage: "analytics" },
         loadComponent: () =>
           import("@ui/pages/program/management/management-projects-overview.component").then(
@@ -102,6 +108,7 @@ export const PROGRAM_ROUTES: Routes = [
       {
         ...programContext,
         path: ":programId/management/projects",
+        runGuardsAndResolvers: recheckProgramAccess,
         data: { managementPage: "projects" },
         loadComponent: () =>
           import("@ui/pages/program/management/management-projects-overview.component").then(

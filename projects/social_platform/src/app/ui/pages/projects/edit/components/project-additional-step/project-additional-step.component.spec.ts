@@ -63,6 +63,27 @@ describe("ProjectAdditionalStepComponent canonical form", () => {
     await fixture.whenStable();
   });
 
+  it("в заявке показывает один заголовок, проверяет кейс при сдаче и сохраняет ответ при возврате", async () => {
+    fixture.componentRef.setInput("linkedApplication", true);
+    response.next(programLinkFields());
+    await fixture.whenStable();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelectorAll("h3")).toHaveLength(1);
+    const select = host.querySelector<HTMLSelectElement>("#answer-case")!;
+    expect(select).toBeTruthy();
+    const field = service.getAdditionalForm().get("case")!;
+    field.setValue("");
+    fixture.componentRef.setInput("submissionAttempt", true);
+    await fixture.whenStable();
+    expect(select.getAttribute("aria-invalid")).toBe("true");
+    expect(host.textContent).toContain("Выберите кейс.");
+    field.setValue(select.options[1].value);
+    fixture.componentRef.setInput("submissionAttempt", false);
+    await fixture.whenStable();
+    expect(select.value).toBe(field.value);
+    expect(select.hasAttribute("aria-invalid")).toBe(false);
+  });
+
   function caseSelect(): SelectComponent {
     return fixture.debugElement
       .queryAll(By.directive(SelectComponent))

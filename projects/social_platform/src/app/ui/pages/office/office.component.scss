@@ -128,7 +128,20 @@
   }
 
   &__policy-link {
+    padding: 4px 0;
+    font-family: inherit;
+    font-size: 10px;
+    line-height: 1.4;
+    color: var(--ui-text-muted);
+    text-align: left;
     cursor: pointer;
+    background: transparent;
+    border: 0;
+
+    &:focus-visible {
+      outline: 2px solid var(--accent-dark);
+      outline-offset: 2px;
+    }
   }
 
   &__header {

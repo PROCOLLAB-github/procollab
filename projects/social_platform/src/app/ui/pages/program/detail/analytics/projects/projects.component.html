@@ -1,6 +1,10 @@
 <!-- @format -->
 
-<main class="program-projects">
+<main
+  #listLayout
+  class="program-projects"
+  [class.program-projects--selected]="bulkSelection().size > 0"
+>
   @if (managerProgram(); as program) {
     <app-program-management-header
       [programId]="program.id"
@@ -102,7 +106,7 @@
           </label>
           <table appTable class="program-projects__table">
             <caption class="program-projects__sr">
-              Проекты программы
+              Проекты программы.
             </caption>
             <colgroup>
               <col class="program-projects__col-select" />
@@ -155,7 +159,7 @@
                       #rowBulk
                       appChoice
                       type="checkbox"
-                      [attr.aria-label]="'Выбрать проект «' + name + '»'"
+                      [attr.aria-label]="'Выбрать проект: ' + name"
                       [checked]="bulkSelection().has(row.programProjectId)"
                       [disabled]="bulkSelecting()"
                       (change)="toggleBulkRow(row, rowBulk.checked)"
@@ -168,21 +172,25 @@
                       [routerLink]="projectPath(row.project.id)"
                       >{{ name }}</a
                     >
-                    @if (row.draft) {
-                      <small class="program-projects__draft">Черновик заявки</small>
-                    }
                     <button
                       type="button"
-                      appButton="text"
+                      appButton="icon"
+                      class="program-projects__fields"
+                      [attr.aria-label]="
+                        (expanded ? 'Свернуть поля в программе: ' : 'Поля в программе: ') + name
+                      "
+                      [attr.title]="expanded ? 'Свернуть поля в программе' : 'Поля в программе'"
                       [attr.aria-expanded]="expanded"
                       [attr.aria-controls]="
                         expanded ? 'program-project-' + row.programProjectId : null
                       "
-                      [attr.aria-label]="'Поля проекта в программе: ' + name"
                       (click)="toggleDetails(row)"
                     >
-                      Поля в программе
+                      <i appIcon icon="chevron-down" appSquare="16" aria-hidden="true"></i>
                     </button>
+                    @if (row.draft) {
+                      <small class="program-projects__draft">Черновик заявки</small>
+                    }
                   </td>
                   <td data-label="Руководитель">{{ row.leader?.fullName || "Лидер не указан" }}</td>
                   <td class="program-projects__submission" data-label="Сдача решения">
@@ -341,14 +349,30 @@
         @if (bulkSelection().size) {
           <section
             class="program-projects__bulk"
+            [appBulkPanelPosition]="listLayout"
+            [hidden]="
+              !!(
+                bulkAction() ||
+                filterDraft() ||
+                caseAction() ||
+                submitAction() ||
+                detachAction() ||
+                teamProject()
+              )
+            "
             aria-label="Массовые действия"
             (keydown.escape)="clearBulkSelection(); $event.stopPropagation()"
           >
-            <div>
+            <div class="program-projects__bulk-summary">
               <strong aria-live="polite">Выбрано проектов: {{ bulkSelection().size }}</strong>
               @if (bulkAssignmentReason(); as reason) {
                 <p id="project-bulk-assignment-reason" class="program-projects__meta">
-                  {{ reason }}
+                  Назначение экспертов: {{ reason }}
+                </p>
+              }
+              @if (!submissionApplicable()) {
+                <p id="project-bulk-submission-reason" class="program-projects__meta">
+                  Сдача решений в этой программе недоступна.
                 </p>
               }
             </div>
@@ -357,6 +381,9 @@
                 type="button"
                 appButton="secondary"
                 [disabled]="bulkSelecting() || !submissionApplicable()"
+                [attr.aria-describedby]="
+                  submissionApplicable() ? null : 'project-bulk-submission-reason'
+                "
                 (click)="openBulkAction('submit', $event)"
               >
                 Сдать проекты
@@ -372,15 +399,15 @@
               >
                 Назначить экспертов
               </button>
-              <button
-                type="button"
-                appButton="icon"
-                aria-label="Снять весь выбор"
-                (click)="clearBulkSelection()"
-              >
-                <i appIcon icon="cross" appSquare="12" aria-hidden="true"></i>
-              </button>
             </div>
+            <button
+              type="button"
+              appButton="icon"
+              aria-label="Снять весь выбор"
+              (click)="clearBulkSelection()"
+            >
+              <i appIcon icon="cross" appSquare="12" aria-hidden="true"></i>
+            </button>
           </section>
         }
       } @else {

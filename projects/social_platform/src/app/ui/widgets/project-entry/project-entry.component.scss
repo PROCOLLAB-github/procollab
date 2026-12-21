@@ -1,0 +1,64 @@
+/** @format */
+@use "styles/ui-foundation";
+
+.ui-button.ui-button {
+  @include ui-foundation.button;
+}
+
+.ui-field {
+  @include ui-foundation.control;
+}
+
+.ui-choice {
+  @include ui-foundation.choice;
+}
+
+.project-entry {
+  width: min(540px, calc(100vw - 32px));
+  max-width: 100%;
+
+  &__label,
+  &__choices {
+    display: grid;
+    gap: var(--ui-space-sm);
+    min-width: 0;
+  }
+
+  &__choices {
+    padding: 0;
+    margin: 0;
+    border: 0;
+
+    legend {
+      margin-bottom: var(--ui-space-sm);
+      color: var(--grey-for-text);
+    }
+
+    label {
+      cursor: pointer;
+    }
+  }
+
+  &__row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ui-space-sm);
+    align-items: center;
+    padding: var(--ui-space-md);
+    overflow-wrap: anywhere;
+    border: 1px solid var(--medium-grey-for-outline);
+    border-radius: var(--rounded-lg);
+  }
+
+  &__chosen {
+    background: var(--accent-light);
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ui-space-sm);
+    justify-content: flex-end;
+    margin-top: var(--ui-space-md);
+  }
+}

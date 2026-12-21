@@ -7,6 +7,7 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
 } from "@angular/core";
@@ -59,6 +60,11 @@ export class AnalyticsEvaluationProgressComponent {
   protected readonly totals = computed(() => this.status().assignments);
   protected readonly pending = computed(() => isLoading(this.expertState()));
   protected readonly failed = computed(() => isFailure(this.expertState()));
+  protected readonly expertsExpanded = linkedSignal({
+    source: this.programId,
+    computation: () => false,
+  });
+  protected readonly previewSize = 3;
   protected readonly experts = computed(() => {
     const state = this.expertState();
     if (!isSuccess(state)) return [];
@@ -85,6 +91,9 @@ export class AnalyticsEvaluationProgressComponent {
         a.id - b.id,
     );
   });
+  protected readonly visibleExperts = computed(() =>
+    this.expertsExpanded() ? this.experts() : this.experts().slice(0, this.previewSize),
+  );
 
   constructor() {
     effect(onCleanup => {

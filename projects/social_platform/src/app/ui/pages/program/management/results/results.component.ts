@@ -42,15 +42,13 @@ import { EvaluationUseCase } from "@api/program/use-cases/evaluation.use-case";
 import { GetSolutionResultsUseCase } from "@api/solution/use-cases/solution-evaluation.use-cases";
 import { ExportSolutionResultsUseCase } from "@api/solution/use-cases/solution-results-export.use-case";
 import { ProgramResults, ResultProject, ResultsQuery } from "@domain/program/program-results.model";
+import { SnackbarService } from "@domain/shared/snackbar.service";
 import { ModalComponent } from "@ui/primitives/modal/modal.component";
 import { ResultProjectScoresComponent } from "./result-project-scores.component";
-
-import { TransientNoticeComponent } from "@ui/primitives/transient-notice/transient-notice.component";
 
 @Component({
   selector: "app-management-results",
   imports: [
-    TransientNoticeComponent,
     DialogHeaderComponent,
     SectionHeaderComponent,
     StateComponent,
@@ -59,9 +57,6 @@ import { TransientNoticeComponent } from "@ui/primitives/transient-notice/transi
     PluralizePipe,
     ReactiveFormsModule,
     AlertDirective,
-    DialogHeaderComponent,
-    SectionHeaderComponent,
-    StateComponent,
     ButtonDirective,
     ChoiceDirective,
     FieldDirective,
@@ -78,6 +73,7 @@ export class ManagementResultsComponent {
   readonly submissionApplicable = input(true);
   private readonly injector = inject(Injector);
   private readonly api = inject(EvaluationUseCase);
+  private readonly snackbar = inject(SnackbarService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly fb = inject(FormBuilder).nonNullable;
   private readonly requests = new Subject<number>();
@@ -99,7 +95,6 @@ export class ManagementResultsComponent {
   readonly exportScope = signal<"current" | "all">("current");
   readonly exporting = signal(false);
   readonly exportError = signal(false);
-  readonly exportSuccess = signal(false, { equal: () => false });
   readonly pageSize = 20;
   readonly page = signal(0);
   readonly sortPositions: ConnectedPosition[] = [
@@ -266,7 +261,6 @@ export class ManagementResultsComponent {
         this.page.set(0);
         this.order.set("desc");
         this.modal.set(null);
-        this.exportSuccess.set(false);
         this.load(id);
       });
     });
@@ -316,6 +310,8 @@ export class ManagementResultsComponent {
   }
   download(): void {
     if (this.exporting()) return;
+    const programId = this.programId();
+    const solutionMode = this.solutionMode();
     const selected = this.caseValue();
     const query: ResultsQuery = {
       search: this.searchValue().trim(),
@@ -327,18 +323,17 @@ export class ManagementResultsComponent {
     };
     this.exporting.set(true);
     this.exportError.set(false);
-    this.exportSuccess.set(false);
-    const request: Observable<Blob> = this.solutionMode()
+    const request: Observable<Blob> = solutionMode
       ? this.injector
           .get(ExportSolutionResultsUseCase)
-          .execute(this.programId(), query)
+          .execute(programId, query)
           .pipe(
             map(result => {
               if (!result.ok) throw result.error;
               return result.value;
             }),
           )
-      : this.api.exportResults(this.programId(), query);
+      : this.api.exportResults(programId, query);
     request
       .pipe(
         takeUntil(this.requests),
@@ -347,11 +342,16 @@ export class ManagementResultsComponent {
       )
       .subscribe({
         next: file => {
-          saveAs(file, `program-${this.programId()}-results.xlsx`);
+          if (this.programId() !== programId || this.solutionMode() !== solutionMode) return;
+          saveAs(file, `program-${programId}-results.xlsx`);
           if (this.modal() === "export") this.modal.set(null);
-          this.exportSuccess.set(true);
+          this.snackbar.success("Выгрузка Excel скачана.");
         },
-        error: () => this.exportError.set(true),
+        error: () => {
+          if (this.programId() !== programId || this.solutionMode() !== solutionMode) return;
+          this.exportError.set(true);
+          this.snackbar.error("Не удалось подготовить файл. Попробуйте ещё раз.");
+        },
       });
   }
 }

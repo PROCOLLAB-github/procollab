@@ -6,8 +6,9 @@
   describedBy="participant-removal-description"
   (openChange)="!$event && close()"
 >
-  <section class="participant-removal">
+  <section class="participant-removal" [attr.aria-busy]="!!pending()">
     <app-dialog-header
+      data-program-guide="participant-removal-v1"
       title="Удалить участников из программы?"
       titleId="participant-removal-title"
       [initialFocusOnTitle]="true"
@@ -31,7 +32,37 @@
 
     @if (preview(); as impact) {
       <div class="participant-removal__details">
-        <details>
+        @if (impact.teamChanges.length) {
+          <p>
+            Участники будут удалены из команд проектов-заявок этой программы. Если заявка создана
+            как копия, команда исходного проекта на платформе сохранится.
+          </p>
+          <h3>Изменятся команды заявок</h3>
+          <ul>
+            @for (team of impact.teamChanges; track $index) {
+              <li>
+                <strong>{{ team.name }}</strong>
+                @if (team.members?.length) {
+                  <p>
+                    Удаляем из команды:
+                    @for (member of team.members; track member.id; let last = $last) {
+                      {{ member.name }}{{ last ? "" : ", " }}
+                    }
+                  </p>
+                } @else if (team.membersCount) {
+                  <p>Участников к удалению — {{ team.membersCount }}.</p>
+                }
+                @if (team.invitationsCount) {
+                  <p>Приглашений в заявку к отзыву: {{ team.invitationsCount }}.</p>
+                }
+                @if (team.submitted) {
+                  <p>Заявка уже сдана. Сохраненные оценки не изменятся.</p>
+                }
+              </li>
+            }
+          </ul>
+        }
+        <details [open]="impact.participantCount <= 5">
           <summary>Выбранные участники · {{ impact.participantCount }}</summary>
           <ul>
             @for (participant of impact.participants; track participant.id) {
@@ -60,21 +91,6 @@
                     {{ project.fieldValueCount }}.
                   </p>
                 }
-              </li>
-            }
-          </ul>
-        }
-        @if (impact.teamChanges.length) {
-          <h3>Изменятся команды заявок</h3>
-          <p>Из команд перечисленных проектов удалим выбранных участников и их приглашения.</p>
-          <ul>
-            @for (team of impact.teamChanges; track $index) {
-              <li>
-                <strong>{{ team.name }}</strong>
-                <p>
-                  Участников к удалению — {{ team.membersCount }}. Приглашений к удалению —
-                  {{ team.invitationsCount }}.
-                </p>
               </li>
             }
           </ul>

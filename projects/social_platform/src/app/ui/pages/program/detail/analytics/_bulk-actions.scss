@@ -1,0 +1,46 @@
+/** @format */
+
+@mixin panel {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  z-index: 20;
+  box-sizing: border-box;
+  display: grid;
+  gap: 12px;
+  align-items: center;
+  width: min(704px, calc(100vw - 40px));
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 48px);
+  padding: 12px;
+  margin: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--light-white);
+  border: 1px solid var(--medium-grey-for-outline);
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 15%);
+  transform: translateX(-50%);
+
+  &[hidden] {
+    display: none;
+  }
+
+  @media (max-width: 999px) {
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@mixin summary {
+  display: grid;
+  gap: 4px;
+  align-self: center;
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  p {
+    margin: 0;
+    font-size: 12px;
+    line-height: 18px;
+  }
+}

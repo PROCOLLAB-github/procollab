@@ -1,6 +1,7 @@
 /** @format */
 
 import { NgTemplateOutlet } from "@angular/common";
+import { A11yModule } from "@angular/cdk/a11y";
 import { HttpErrorResponse } from "@angular/common/http";
 import {
   afterNextRender,
@@ -47,6 +48,7 @@ function materialError(error: unknown): string {
 @Component({
   selector: "app-program-materials",
   imports: [
+    A11yModule,
     AlertDirective,
     ButtonDirective,
     ChoiceDirective,
@@ -286,7 +288,6 @@ export class ProgramMaterialsComponent implements OnInit {
   openDelete(material: ProgramMaterial): void {
     this.resetFeedback();
     this.deleting.set(material);
-    afterNextRender(() => this.stayButton()?.nativeElement.focus(), { injector: this.injector });
   }
 
   closeDelete(): void {

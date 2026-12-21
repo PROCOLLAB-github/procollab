@@ -52,7 +52,7 @@ describe("AnalyticsEvaluationProgressComponent", () => {
     expect(requests.execute).toHaveBeenCalledExactlyOnceWith(12, "all");
   });
 
-  it("keeps all grouped experts and prioritizes unfinished assignments including not-ready work", () => {
+  it("shows three experts with unfinished assignments first and keeps the full list accessible", () => {
     const row = (id: number, state: ProgramAnalyticsAssignment["status"], number: number) =>
       assignment({
         assignmentId: number,
@@ -72,16 +72,32 @@ describe("AnalyticsEvaluationProgressComponent", () => {
       ),
     );
     const fixture = render(status({ assignments: { total: 6, evaluated: 2, pending: 4 } }));
-    const rows = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll("[data-expert-id]"),
-    );
-    expect(rows.map(row => row.getAttribute("data-expert-id"))).toEqual(["1", "3", "4", "2"]);
-    expect(rows[0].querySelector("strong")?.textContent).toBe("1 из 3");
-    expect(rows[1].querySelector("strong")?.textContent).toBe("0 из 1");
-    expect(rows[3].querySelector("strong")?.textContent).toBe("1 из 1");
-    const list = fixture.nativeElement.querySelector(".evaluation-progress__list");
+    const root = fixture.nativeElement as HTMLElement;
+    const rows = () => Array.from(root.querySelectorAll<HTMLElement>("[data-expert-id]"));
+    const ids = () => rows().map(row => row.dataset["expertId"]);
+    const toggle = root.querySelector<HTMLButtonElement>('[aria-expanded="false"]')!;
+    const list = root.querySelector(".evaluation-progress__list")!;
+    expect(ids()).toEqual(["1", "3", "4"]);
+    expect(rows()[0].querySelector("strong")?.textContent).toBe("1 из 3");
+    expect(rows()[1].querySelector("strong")?.textContent).toBe("0 из 1");
+    expect(list.getAttribute("tabindex")).toBeNull();
+    expect(toggle.getAttribute("aria-controls")).toBe(list.id);
+    toggle.click();
+    fixture.detectChanges();
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(ids()).toEqual(["1", "3", "4", "2"]);
+    expect(rows()[3].querySelector("strong")?.textContent).toBe("1 из 1");
     expect(list.getAttribute("tabindex")).toBe("0");
     expect(list.getAttribute("aria-label")).toBe("Прогресс всех экспертов");
+    toggle.click();
+    fixture.detectChanges();
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(ids()).toEqual(["1", "3", "4"]);
+    toggle.click();
+    fixture.detectChanges();
+    fixture.componentRef.setInput("programId", 13);
+    fixture.detectChanges();
+    expect(ids()).toEqual(["1", "3", "4"]);
   });
 
   it.each(["open", "distributed"] as const)(

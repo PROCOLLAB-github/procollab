@@ -4,8 +4,9 @@ import { ComponentFixture, TestBed } from "@angular/core/testing";
 
 import { SetPasswordComponent } from "./set-password.component";
 import { ReactiveFormsModule } from "@angular/forms";
+import { HttpErrorResponse } from "@angular/common/http";
 import { AuthRepository } from "@infrastructure/repository/auth/auth.repository";
-import { of } from "rxjs";
+import { of, throwError } from "rxjs";
 import { provideNgxMask } from "ngx-mask";
 import { Router, provideRouter, convertToParamMap, ActivatedRoute } from "@angular/router";
 import { AuthRepositoryPort } from "@domain/auth/ports/auth.repository.port";
@@ -86,6 +87,7 @@ describe("SetPasswordComponent", () => {
 
   it("обычный сброс пароля сохраняет переход на стандартный вход", () => {
     route.parentPath = "";
+    route.query = { ...query, registration_program: "42" };
     const router = TestBed.inject(Router);
     const navigate = vi.spyOn(router, "navigateByUrl").mockResolvedValue(true);
     const password = "Da7!mQ3vPex4";
@@ -95,6 +97,73 @@ describe("SetPasswordComponent", () => {
     });
     component.onSubmit();
     expect(navigate).toHaveBeenCalledWith("/auth/login");
+  });
+
+  it("после успешной смены пароля возвращает ко входу в анкету без токена сброса", () => {
+    route.parentPath = "program-password-reset";
+    route.query = { ...query, registration_program: "42", next: "https://external.example.test" };
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, "navigate").mockResolvedValue(true);
+    const password = "Da7!mQ3vPex4";
+    fixture.debugElement.injector.get(AuthUIInfoService).passwordForm.setValue({
+      password,
+      passwordRepeated: password,
+    });
+    component.onSubmit();
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(["/program-registration", "42"], {
+      queryParams: { mode: "login" },
+      replaceUrl: true,
+    });
+  });
+
+  it("при недопустимом идентификаторе программы возвращает на стандартный вход", () => {
+    route.parentPath = "program-password-reset";
+    route.query = { ...query, registration_program: "//external.example.test" };
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, "navigateByUrl").mockResolvedValue(true);
+    const password = "Da7!mQ3vPex4";
+    fixture.debugElement.injector.get(AuthUIInfoService).passwordForm.setValue({
+      password,
+      passwordRepeated: password,
+    });
+    component.onSubmit();
+    expect(navigate).toHaveBeenCalledExactlyOnceWith("/auth/login", { replaceUrl: true });
+  });
+
+  it("при истекшей ссылке показывает ошибку и остается на странице сброса", () => {
+    route.parentPath = "program-password-reset";
+    route.query = { token: "expired", registration_program: "42" };
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, "navigate");
+    const navigateByUrl = vi.spyOn(router, "navigateByUrl");
+    const auth = TestBed.inject(AuthRepositoryPort);
+    vi.mocked(auth.setPassword).mockReturnValueOnce(
+      throwError(() => new HttpErrorResponse({ status: 404 })),
+    );
+    const password = "Da7!mQ3vPex4";
+    fixture.debugElement.injector.get(AuthUIInfoService).passwordForm.setValue({
+      password,
+      passwordRepeated: password,
+    });
+    component.onSubmit();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain(
+      "Ссылка восстановления недействительна или истекла",
+    );
+    expect(navigate).not.toHaveBeenCalled();
+    expect(navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  it("показывает ошибку, если в ссылке восстановления отсутствует токен", () => {
+    route.parentPath = "program-password-reset";
+    route.query = { registration_program: "42" };
+    component.ngOnInit();
+    component.onSubmit();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain(
+      "Ссылка восстановления недействительна или истекла",
+    );
+    expect(TestBed.inject(AuthRepositoryPort).setPassword).not.toHaveBeenCalled();
   });
 
   it("uses independent accessible new-password controls for both fields", () => {

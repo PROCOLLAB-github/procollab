@@ -33,27 +33,31 @@
         Готовы к сдаче: {{ checked.readyCount }}. Уже сданы: {{ checked.alreadySubmittedCount }}.
       </p>
       @if (checked.afterDeadline) {
-        <p appAlert="warning">Срок сдачи прошёл. Подтверждение разрешит сдачу после срока.</p>
+        <p appAlert="warning">
+          Срок сдачи прошёл. Подтверждение сделает исключение для готовых проектов.
+        </p>
       }
       @if (issues().length) {
         <p>Сдача не выполнена. Исправьте перечисленные заявки или исключите их из выбора.</p>
-        <div class="project-action__errors" role="alert">
+        <ul class="project-action__errors" role="alert">
           @for (item of issues().slice(0, 100); track item.id) {
-            <div>
+            <li>
               <strong>{{ item.name }}</strong>
               <ul>
                 @for (message of item.errors; track $index) {
                   <li>{{ message }}</li>
                 }
               </ul>
-            </div>
+            </li>
           }
-        </div>
+        </ul>
         @if (issues().length > 100) {
           <p>Показаны первые 100 заявок с ошибками из {{ issues().length }}.</p>
         }
-      } @else if (!checked.canApply) {
+      } @else if (!checked.canApply && checked.alreadySubmittedCount === request().ids.length) {
         <p>Все выбранные проекты уже сданы.</p>
+      } @else if (!checked.canApply || !checked.previewToken) {
+        <p appAlert="warning">Сдача выбранных проектов недоступна. Проверьте выбор.</p>
       }
     }
 

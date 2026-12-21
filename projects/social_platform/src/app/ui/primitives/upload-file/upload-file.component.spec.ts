@@ -122,6 +122,26 @@ describe("UploadFileComponent", () => {
     );
   });
 
+  it.each([
+    [true, "project_application_file_in_use", true],
+    [true, "file_in_use", false],
+    [false, "project_application_file_in_use", false],
+  ])("DELETE 409 с разрешением %s и кодом %s", (allowsDetach, code, detached) => {
+    const url = "https://example.test/used-in-application.pdf";
+    fixture.componentRef.setInput("detachIfUsedInApplication", allowsDetach);
+    fileServiceSpy.deleteFile.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 409, error: { code } })),
+    );
+    component.writeValue(url);
+    vi.spyOn(component, "onChange");
+    component.onRemove();
+
+    expect(fileServiceSpy.deleteFile).toHaveBeenCalledExactlyOnceWith(url);
+    expect(component.value).toBe(detached ? "" : url);
+    expect(component.onChange).toHaveBeenCalledTimes(detached ? 1 : 0);
+    expect(snackbar.error).toHaveBeenCalledTimes(detached ? 0 : 1);
+  });
+
   it("не дублирует DELETE и не очищает новый URL поздним ответом", () => {
     const response = new Subject<any>();
     fileServiceSpy.deleteFile.mockReturnValue(response);

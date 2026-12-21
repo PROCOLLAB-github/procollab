@@ -280,6 +280,7 @@ describe("Редактор анкеты регистрации", () => {
     const element = fixture.nativeElement as HTMLElement;
     expect(element.textContent).toContain("Сохранить анкету");
     expect(element.textContent).toContain("Регистрация откроется вместе с программой");
+    expect(element.textContent).toContain("Сохраните анкету и проверьте ее в предпросмотре.");
     component.remove(field);
     const draft = { mode: "native" as const, fields: [] };
     api.save.mockReturnValueOnce(of({ ...snapshot, draft, revision: 3, programDraft: true }));
@@ -302,6 +303,27 @@ describe("Редактор анкеты регистрации", () => {
     expect(api.save).toHaveBeenNthCalledWith(2, 42, 3, draft, true, false);
     expect(component.snapshot()?.publishedVersion).toBe(1);
     expect(component.activeLink()).toBeNull();
+  });
+
+  it("подсказывает действие для внешнего способа без предпросмотра анкеты", () => {
+    const { fixture } = setup(false, {
+      ...snapshot,
+      programDraft: true,
+      draft: { ...snapshot.draft, mode: "external" },
+    });
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.textContent).toContain("Сохраните анкету.");
+    expect(element.textContent).toContain("Сохранить анкету");
+    expect(element.textContent).not.toContain("Предпросмотр");
+  });
+  it("сохраняет общее название действия публикации для внешней формы", () => {
+    const { fixture } = setup(false, {
+      ...snapshot,
+      programDraft: false,
+      draft: { ...snapshot.draft, mode: "external" },
+    });
+    expect(fixture.nativeElement.textContent).toContain("Опубликовать форму");
+    expect(fixture.nativeElement.textContent).not.toContain("Опубликовать способ регистрации");
   });
   it("переходит к материалам после подтверждённого сохранения черновика", () => {
     const { component, api } = setup();

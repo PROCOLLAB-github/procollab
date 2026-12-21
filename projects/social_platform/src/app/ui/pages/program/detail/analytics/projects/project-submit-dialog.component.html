@@ -26,7 +26,7 @@
       </p>
     }
     @if (pending() === "preview") {
-      <p role="status">Проверяем проекты…</p>
+      <p role="status">Проверяем проект…</p>
     } @else if (pending() === "apply") {
       <p role="status">Сдаём проект…</p>
     }
@@ -41,7 +41,7 @@
         </p>
       } @else {
         <p [appAlert]="checked.canSubmit ? 'success' : 'warning'" aria-live="polite">
-          Готовы к сдаче: {{ checked.canSubmit ? 1 : 0 }}. Уже сданы: 0.
+          {{ checked.canSubmit ? "Проект готов к сдаче." : "Проект пока не готов к сдаче." }}
         </p>
         <div class="project-submit-dialog__checks">
           @if (checked.afterDeadline) {
@@ -79,15 +79,11 @@
             </div>
           </details>
           @if (checked.errors.length) {
-            <p>Сдача не выполнена. Исправьте перечисленные заявки или исключите их из выбора.</p>
-            <div class="project-action__errors" role="alert">
-              <strong>{{ checked.projectName?.trim() || request().projectName }}</strong>
-              <ul>
-                @for (message of checked.errors; track $index) {
-                  <li>{{ message }}</li>
-                }
-              </ul>
-            </div>
+            <ul class="project-action__errors" role="alert">
+              @for (message of checked.errors; track $index) {
+                <li>{{ message }}</li>
+              }
+            </ul>
           }
         </div>
       }

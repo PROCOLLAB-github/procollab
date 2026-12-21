@@ -17,6 +17,14 @@
   margin: 24px auto 0;
   color: var(--black);
 
+  &--selected {
+    padding-bottom: 144px;
+
+    @media (max-width: 999px) {
+      padding-bottom: 248px;
+    }
+  }
+
   a {
     color: var(--accent-text);
     text-decoration: none;
@@ -127,6 +135,17 @@
 
   &__name a {
     font-weight: 600;
+  }
+
+  &__fields.ui-button {
+    width: 28px;
+    min-height: 28px;
+    padding: 4px;
+    vertical-align: middle;
+  }
+
+  &__fields[aria-expanded="true"] i {
+    transform: rotate(180deg);
   }
 
   &__meta,

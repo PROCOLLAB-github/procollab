@@ -1,6 +1,7 @@
 /** @format */
 
 import { computed, DestroyRef, inject, Injectable, signal } from "@angular/core";
+import { Validators } from "@angular/forms";
 import { NavService } from "@api/shared/nav.service";
 import {
   EMPTY,
@@ -268,6 +269,7 @@ export class ProjectsEditInfoService {
   }
 
   saveProjectAsPublished(): void {
+    if (this.frozenSubmission()) return;
     if (this.projectFormService.coverResetPending) return;
     if (isLoading(this.projFormIsSubmitting$()) || !this.additionalContextReady()) return;
     if (!this.submissionAvailable()) return;
@@ -288,6 +290,7 @@ export class ProjectsEditInfoService {
   }
 
   saveProjectAsDraft(): void {
+    if (this.frozenSubmission()) return;
     if (this.projectFormService.coverResetPending) return;
     if (isLoading(this.projFormIsSubmitting$()) || !this.additionalContextReady()) return;
     this.clearAllValidationErrors();
@@ -305,54 +308,52 @@ export class ProjectsEditInfoService {
 
   /** Сохраняет форму; перед публикацией подтверждает намеренную очистку файлов в режиме черновика. */
   submitProjectForm(): void {
+    if (this.frozenSubmission()) return;
     if (this.projectFormService.coverResetPending) return;
     if (!this.additionalContextReady()) return;
     const isDraft = this.projectForm.get("draft")?.value === true;
     // Поля могли измениться, пока сохранялись дополнительные сведения программы.
     if (!this.validateProjectForms(isDraft)) return;
 
+    const projectId = Number(this.route.snapshot.paramMap.get("projectId"));
+    this.persistProject(projectId, isDraft)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.completeSubmitedProjectForm(projectId),
+        error: err => this.handleProjectSubmitError(err),
+      });
+  }
+
+  private persistProject(projectId: number, isDraft: boolean): Observable<unknown> {
     const rawPayload = this.projectFormService.getFormValue();
-    const payload = { ...rawPayload };
+    const payload = { ...rawPayload, draft: isDraft };
+    if (this.activeProgramLinkId()) {
+      if (this.additionalForm.get("project_description")) delete payload.description;
+      if (this.additionalForm.get("project_presentation")) delete payload.presentationAddress;
+    }
     // Редактирование проверенной связи не является командой привязки/отвязки.
     // Сохраняем control и отдельный сценарий привязки, не изменяя исходные данные формы.
     if (this.activeProgramLinkId() || this.sharedProject()) delete payload.partnerProgramId;
-    const projectId = Number(this.route.snapshot.paramMap.get("projectId"));
-
     if (!this.isStepVisible("achievements")) delete payload.achievements;
     if (this.isStepVisible("vacancies") && this.projectVacancyUIService.isDirty()) {
       this.projectVacancyService.submitVacancy(projectId);
     }
 
-    this.saveProjectPayload(projectId, payload, isDraft)
-      .pipe(
-        switchMap(result => {
-          if (!result.ok) {
-            const cause = result.error.kind === "unknown" ? result.error.cause : result.error;
-            this.handleProjectSubmitError(cause);
-            return EMPTY;
-          }
+    return this.saveProjectPayload(projectId, payload, isDraft).pipe(
+      switchMap(result => {
+        if (!result.ok) {
+          const cause = result.error.kind === "unknown" ? result.error.cause : result.error;
+          this.handleProjectSubmitError(cause);
+          return EMPTY;
+        }
 
-          return this.saveOrEditGoals(projectId);
-        }),
-        switchMap(() => (this.isStepVisible("contacts") ? this.savePartners(projectId) : of(null))),
-        switchMap(() =>
-          this.isStepVisible("contacts") ? this.saveOrEditResources(projectId) : of(null),
-        ),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        next: () => {
-          this.completeSubmitedProjectForm(projectId);
-        },
-        error: err => {
-          this.submitMode.set(null);
-          this.projFormIsSubmitting$.set(failure("ошибка при сохранении данных"));
-          this.snackBarService.error("ошибка при сохранении данных");
-          if (err.error["error"].includes("Срок подачи проектов в программу завершен.")) {
-            this.projectsEditUIInfoService.applyOpenSendDescisionLateModal();
-          }
-        },
-      });
+        return this.saveOrEditGoals(projectId);
+      }),
+      switchMap(() => (this.isStepVisible("contacts") ? this.savePartners(projectId) : of(null))),
+      switchMap(() =>
+        this.isStepVisible("contacts") ? this.saveOrEditResources(projectId) : of(null),
+      ),
+    );
   }
 
   /**
@@ -386,6 +387,7 @@ export class ProjectsEditInfoService {
 
   closeSendingDescisionModal(): void {
     this.projectsEditUIInfoService.applyCloseSendDescisionModal();
+    if (this.frozenSubmission()) return;
     if (isLoading(this.projFormIsSubmitting$()) || !this.additionalContextReady()) return;
     if (!this.submissionAvailable()) return;
     if (!this.validateProjectForms(false)) return;
@@ -468,7 +470,9 @@ export class ProjectsEditInfoService {
       this.fromProgram.set(params["fromProgram"]);
 
       const seen = this.projectsEditUIInfoService.hasSeenFromProgramModal();
-      if (this.fromProgram() && !seen) {
+      // Заявка с явной связью уже открывает данные нужного конкурса.
+      // fromProgram по-прежнему нужен для возврата к программе.
+      if (this.fromProgram() && !params["programLinkId"] && !seen) {
         this.fromProgramOpen.set(true);
         this.projectsEditUIInfoService.markSeenFromProgramModal();
       } else {
@@ -493,8 +497,36 @@ export class ProjectsEditInfoService {
       });
   }
 
+  private readonly relaxedRequiredFields = new Set<string>();
+
   /** Проверка до запросов и повторно после асинхронного сохранения полей программы. */
   private validateProjectForms(isDraft: boolean): boolean {
+    // В редакторе конкретной заявки обязательные ответы задаёт форма программы.
+    // Одного параметра в адресе недостаточно — связь с проектом должен подтвердить API.
+    const linked = !!this.activeProgramLinkId();
+    const application = linked && (this.isCompetitive() || this.explicitLink());
+    // В обоих режимах описание из анкеты заменяет скрытое общее поле.
+    const programDescription = linked && !!this.additionalForm.get("project_description");
+    for (const key of [
+      "region",
+      "industryId",
+      "description",
+      "coverImageAddress",
+      "targetAudience",
+      "problem",
+    ]) {
+      const field = this.projectForm.get(key);
+      if (!field) continue;
+      const relaxed = application || (key === "description" && programDescription);
+      if (relaxed && field.hasValidator(Validators.required)) {
+        this.relaxedRequiredFields.add(key);
+        field.removeValidators(Validators.required);
+      } else if (!relaxed && this.relaxedRequiredFields.delete(key)) {
+        field.addValidators(Validators.required);
+      } else if (!relaxed) continue;
+      field.updateValueAndValidity({ onlySelf: true, emitEvent: false });
+    }
+    this.projectForm.updateValueAndValidity({ emitEvent: false });
     const ignoreAchievements = !this.isStepVisible("achievements") && this.achievements.enabled;
     if (ignoreAchievements) this.achievements.disable({ emitEvent: false });
     const projectValid = this.validationService.getFormValidation(this.projectForm);
@@ -642,10 +674,31 @@ export class ProjectsEditInfoService {
     return false;
   }
 
+  private frozenSubmission(): boolean {
+    if (!this.isCompetitive() || !this.submitted()) return false;
+    this.snackBarService.error("Проект зафиксирован после сдачи в программу.");
+    return true;
+  }
+
   private sendAdditionalFields(programLinkId: number, submit: boolean): void {
     let fieldsSaved = false;
+    const projectId = this.profileId();
+    const keepDraft = this.invitationProject()?.draft !== false;
+    const beforeSubmit = () => {
+      if (
+        this.activeProgramLinkId() !== programLinkId ||
+        this.profileId() !== projectId ||
+        this.projectFormService.coverResetPending ||
+        !this.additionalContextReady() ||
+        !this.submissionAvailable() ||
+        !this.validateProjectForms(false)
+      )
+        return EMPTY;
+      // Только команда сдачи переводит конкурсный черновик в опубликованное состояние.
+      return this.persistProject(projectId, keepDraft);
+    };
     this.projectAdditionalService
-      .save(programLinkId, submit)
+      .save(programLinkId, submit, submit ? beforeSubmit : undefined)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => {
@@ -653,19 +706,23 @@ export class ProjectsEditInfoService {
             this.projFormIsSubmitting$.set(initial());
         }),
       )
-      .subscribe(result => {
-        if (!result.ok) {
-          this.projFormIsSubmitting$.set(failure(result.error.kind));
-          if (result.error.kind === "submission_closed") {
-            this.projectsEditUIInfoService.applyOpenSendDescisionLateModal();
+      .subscribe({
+        error: err => this.handleProjectSubmitError(err),
+        next: result => {
+          if (!result.ok) {
+            this.projFormIsSubmitting$.set(failure(result.error.kind));
+            if (result.error.kind === "submission_closed") {
+              this.projectsEditUIInfoService.applyOpenSendDescisionLateModal();
+            }
+            this.projectStepService.setStepFromRoute(
+              this.isStepVisible("additional") ? "additional" : "main",
+            );
+            return;
           }
-          this.projectStepService.setStepFromRoute(
-            this.isStepVisible("additional") ? "additional" : "main",
-          );
-          return;
-        }
-        fieldsSaved = true;
-        this.submitProjectForm();
+          fieldsSaved = true;
+          if (submit) this.completeSubmitedProjectForm(projectId);
+          else this.submitProjectForm();
+        },
       });
   }
 }

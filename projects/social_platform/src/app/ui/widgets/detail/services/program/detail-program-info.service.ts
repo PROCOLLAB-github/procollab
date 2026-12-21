@@ -2,20 +2,13 @@
 
 import { computed, DestroyRef, inject, Injectable, Injector, signal } from "@angular/core";
 import { ProgramDetailMainUIInfoService } from "@api/program/facades/detail/ui/program-detail-main-ui-info.service";
-import { ApplyProjectToProgramUseCase } from "@api/program/use-cases/apply-project-to-program.use-case";
-import { GetProgramProjectAdditionalFieldsUseCase } from "@api/program/use-cases/get-program-project-additional-fields.use-case";
-import {
-  PartnerProgramFields,
-  ProjectNewAdditionalProgramFields,
-} from "@domain/program/partner-program-fields.model";
+import { PartnerProgramFields } from "@domain/program/partner-program-fields.model";
 
 import { Router } from "@angular/router";
-import { finalize, switchMap } from "rxjs";
-import { ProjectFormService } from "@api/project/project-form.service";
-import { Program, ProgramCurrentApplication } from "@domain/program/program.model";
+import { finalize } from "rxjs";
+import { Program } from "@domain/program/program.model";
 import { LoggerService } from "@core/lib/services/logger/logger.service";
 import { AppRoutes } from "@api/paths/app-routes";
-import { PROGRAM_CASE_FIELD_NAME } from "@domain/program/program-case-field.const";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { GetSolutionContextUseCase } from "@api/solution/use-cases/solution.use-cases";
 import {
@@ -32,13 +25,7 @@ export class DetailProgramInfoService {
   private readonly logger = inject(LoggerService);
   private readonly destroyRef = inject(DestroyRef);
 
-  private readonly projectFormService = inject(ProjectFormService);
   private readonly programDetailMainUIInfoService = inject(ProgramDetailMainUIInfoService);
-
-  private readonly applyProjectToProgramUseCase = inject(ApplyProjectToProgramUseCase);
-  private readonly getProgramProjectAdditionalFieldsUseCase = inject(
-    GetProgramProjectAdditionalFieldsUseCase,
-  );
 
   private readonly injector = inject(Injector);
 
@@ -54,7 +41,7 @@ export class DetailProgramInfoService {
   readonly assignProjectToProgramModalMessage = signal<string | null>(null);
   readonly registerDateExpired = this.programDetailMainUIInfoService.registerDateExpired;
 
-  private readonly projectForm = this.projectFormService.getForm();
+  readonly legacyEntryProgramId = signal<number | null>(null);
 
   readonly application = computed(
     () => this.programDetailMainUIInfoService.program()?.currentProjectApplication ?? null,
@@ -62,6 +49,7 @@ export class DetailProgramInfoService {
   readonly applicationPending = signal(false);
   readonly applicationClosed = computed(() => {
     const program = this.programDetailMainUIInfoService.program();
+    if (this.application()?.submitted) return program?.solutionActionAvailable === false;
     const deadline = program?.datetimeProjectSubmissionEnds || program?.datetimeRegistrationEnds;
     return (
       program?.solutionActionAvailable === false ||
@@ -72,7 +60,7 @@ export class DetailProgramInfoService {
     this.programDetailMainUIInfoService.program()?.solutionStorageMode === "solution"
       ? "Моё решение"
       : this.application()?.submitted
-        ? "вы подали проект"
+        ? "Открыть сданный проект"
         : this.application()
           ? "Продолжить черновик"
           : "Подать проект",
@@ -85,63 +73,19 @@ export class DetailProgramInfoService {
       this.openSolution(programId);
       return;
     }
+    const application = this.application();
     if (
       this.applicationPending() ||
-      this.application()?.submitted ||
-      program.hasSubmittedTeamProject ||
+      (program.hasSubmittedTeamProject && !application) ||
       this.applicationClosed()
-    )
-      return;
-    if (this.application()) {
-      this.openApplication();
+    ) {
       return;
     }
-    this.applicationPending.set(true);
-    this.getProgramProjectAdditionalFieldsUseCase
-      .execute(programId)
-      .pipe(
-        switchMap(filtersResult => {
-          const fields = filtersResult.ok ? filtersResult.value.programFields : [];
-          const newFieldsFormValues = fields
-            .filter(
-              field =>
-                field.fieldType !== "file" &&
-                field.fieldType !== "url" &&
-                field.name !== PROGRAM_CASE_FIELD_NAME,
-            )
-            .map(field =>
-              ProjectNewAdditionalProgramFields.fromField(field, this.placeholderFor(field)),
-            );
-          const body = { project: this.projectForm.value, programFieldValues: newFieldsFormValues };
-          return this.applyProjectToProgramUseCase.execute(programId, body);
-        }),
-        finalize(() => this.applicationPending.set(false)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        next: result => {
-          if (this.programDetailMainUIInfoService.program()?.id !== programId) return;
-          if (!result.ok) {
-            const error = result.error.cause as
-              | { status?: number; error?: { detail?: string } }
-              | undefined;
-            if (error?.status === 400) {
-              this.isAssignProjectToProgramModalOpen.set(true);
-              this.assignProjectToProgramModalMessage.set(error.error?.detail ?? null);
-            }
-            return;
-          }
-
-          const response = result.value;
-          const application: ProgramCurrentApplication = { ...response, submitted: false };
-          this.programDetailMainUIInfoService.program.update(program =>
-            program
-              ? Object.assign(new Program(), program, { currentProjectApplication: application })
-              : program,
-          );
-          this.openApplication(application);
-        },
-      });
+    if (application) {
+      this.openApplication(application);
+    } else {
+      this.legacyEntryProgramId.set(programId);
+    }
   }
 
   private openSolution(programId: number): void {
@@ -173,7 +117,13 @@ export class DetailProgramInfoService {
   }
 
   private openApplication(application = this.application()): void {
-    if (!application || application.submitted) return;
+    if (!application) return;
+    if (application.submitted) {
+      void this.router.navigate([AppRoutes.projects.detail(application.projectId)], {
+        queryParams: { programLinkId: application.programLinkId },
+      });
+      return;
+    }
     this.router
       .navigate([AppRoutes.projects.edit(application.projectId)], {
         queryParams: {
@@ -185,18 +135,20 @@ export class DetailProgramInfoService {
       .then(() => this.logger.debug("Route change from ProjectsComponent"));
   }
 
-  private placeholderFor(field: PartnerProgramFields): string {
-    if (field.fieldType === "checkbox") return "false";
-    if (field.options.length > 0) return field.options[0];
-    return "-";
-  }
-
   /**
    * Использует ссылку из настроек программы и резервную ссылку MIR.
    */
   getRegistrationLink(program: Program): string | null {
     const link = program.registrationLink?.trim();
-    if (link) return link;
+    if (link) {
+      try {
+        const { protocol } = new URL(link);
+        return protocol === "https:" || protocol === "http:" ? link : null;
+      } catch {
+        return null;
+      }
+    }
+    if (program.registrationManaged) return null;
     const normalizedName = program.name.replace(/\s+/g, " ").trim();
     if (normalizedName.includes(DetailProgramInfoService.MIR_PROGRAM_NAME)) {
       return DetailProgramInfoService.MIR_REGISTRATION_LINK;
@@ -215,29 +167,15 @@ export class DetailProgramInfoService {
     return null;
   }
 
-  /**
-   * Блокирует регистрацию после дедлайна или открывает лендинг без PROCOLLAB в истории вкладки.
-   * Если браузер блокирует новое окно, ссылка сохраняет штатный переход через target="_blank".
-   */
+  /** Повторно проверяет сроки и ссылку перед переходом в текущей вкладке. */
   checkPrograRegistrationEnded(event: Event, program: Program): void {
     const closedReason = this.registrationClosedReason(program);
-    if (closedReason) {
-      event.preventDefault();
-      event.stopPropagation();
-      if (closedReason === "registration") this.isProgramEndedModalOpen.set(true);
-      else this.isProgramSubmissionProjectsEndedModalOpen.set(true);
-      return;
-    }
-
-    const registrationLink = this.getRegistrationLink(program);
-    if (!registrationLink) return;
-
-    const newTab = window.open("about:blank", "_blank");
-    if (!newTab) return;
+    if (!closedReason && this.getRegistrationLink(program)) return;
 
     event.preventDefault();
-    newTab.opener = null;
-    newTab.location.replace(registrationLink);
+    event.stopPropagation();
+    if (closedReason === "registration") this.isProgramEndedModalOpen.set(true);
+    if (closedReason === "submission") this.isProgramSubmissionProjectsEndedModalOpen.set(true);
   }
 
   applyUpdateStage(

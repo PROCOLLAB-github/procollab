@@ -37,7 +37,7 @@
           <li class="materials__row">
             <div class="materials__info">
               <h3>
-                @if (material.file?.link || material.url; as link) {
+                @if (material.url; as link) {
                   <a [href]="link" target="_blank" rel="noopener noreferrer">{{
                     material.title
                   }}</a>
@@ -45,7 +45,24 @@
                   {{ material.title }}
                 }
               </h3>
-              <p>{{ material.file ? "Файл · " : "" }}{{ sourceLabel(material) }}</p>
+              <p>
+                @if (material.file) {
+                  Файл ·
+                  @if (material.file.link; as fileUrl) {
+                    <a
+                      class="materials__file-link"
+                      [href]="fileUrl"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      >{{ sourceLabel(material) }}</a
+                    >
+                  } @else {
+                    {{ sourceLabel(material) }}
+                  }
+                } @else {
+                  {{ sourceLabel(material) }}
+                }
+              </p>
             </div>
             <app-row-actions
               [label]="'Действия материала: ' + material.title"
@@ -210,18 +227,17 @@
         [closeDisabled]="saving()"
         (closed)="closeDelete()"
       />
-      <p id="program-material-delete-description">
-        «{{ material.title }}» исчезнет со страницы программы.
-        @if (material.file) {
-          Исходный файл сохранится.
-        }
+      <p id="program-material-delete-description" appAlert="warning">
+        «{{ material.title }}» исчезнет из программы.{{
+          material.file ? " Исходный файл сохранится." : ""
+        }}
       </p>
       <ng-container [ngTemplateOutlet]="feedback" />
       <div class="materials__actions">
         <button
-          #stayButton
           appButton="secondary"
           type="button"
+          cdkFocusInitial
           [disabled]="saving()"
           (click)="closeDelete()"
         >

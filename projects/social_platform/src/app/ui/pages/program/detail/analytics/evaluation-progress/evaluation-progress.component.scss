@@ -122,8 +122,11 @@
   &__list {
     display: grid;
     gap: 4px;
-    max-height: 128px;
     margin-top: 8px;
+  }
+
+  &__list--expanded {
+    max-height: 128px;
     overflow: hidden auto;
     overscroll-behavior-y: contain;
 

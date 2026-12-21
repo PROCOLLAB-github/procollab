@@ -19,11 +19,11 @@ const field = {
   options: [],
   allowOther: false,
 };
-function setup(authenticated = false, resume?: RegistrationPublic["resume"]) {
+function setup(authenticated = false, resume?: RegistrationPublic["resume"], mode?: "login") {
   const fragmentChanges = new Subject<string | null>();
   const snapshot = {
     paramMap: convertToParamMap({ id: "42" }),
-    queryParamMap: convertToParamMap({}),
+    queryParamMap: convertToParamMap(mode ? { mode } : {}),
     fragment: null as string | null,
   };
   const openLink = (fragment: string) => {
@@ -51,7 +51,7 @@ function setup(authenticated = false, resume?: RegistrationPublic["resume"]) {
     tokenAction: vi
       .fn<ProgramRegistrationUseCase["tokenAction"]>()
       .mockReturnValue(of({ confirmationRequired: true })),
-    resetPassword: vi.fn(),
+    resetPassword: vi.fn(() => of(undefined)),
   };
   const tokens = { getTokens: vi.fn(() => null), memTokens: vi.fn() };
   const login = { execute: vi.fn() };
@@ -63,7 +63,7 @@ function setup(authenticated = false, resume?: RegistrationPublic["resume"]) {
         provide: ActivatedRoute,
         useValue: {
           paramMap: of(convertToParamMap({ id: "42" })),
-          queryParamMap: of(convertToParamMap({})),
+          queryParamMap: of(snapshot.queryParamMap),
           fragment: fragmentChanges,
           snapshot,
         },
@@ -81,6 +81,21 @@ function setup(authenticated = false, resume?: RegistrationPublic["resume"]) {
   return { fixture, component: fixture.componentInstance, api, tokens, login, openLink };
 }
 describe("Публичная регистрация участника", () => {
+  it("при запросе нового пароля передает программу и показывает нейтральное сообщение", () => {
+    const { component, api } = setup();
+    component.changeMode("reset");
+    component.credentials.controls.email.setValue("member@example.test");
+    component.resetPassword();
+    expect(api.resetPassword).toHaveBeenCalledExactlyOnceWith(42, "member@example.test");
+    expect(component.notice()).toContain("Если аккаунт существует");
+  });
+
+  it("после сброса пароля открывает вход для той же анкеты", () => {
+    const { component, api } = setup(false, undefined, "login");
+    expect(api.publicForm).toHaveBeenCalledExactlyOnceWith(42);
+    expect(component.mode()).toBe("login");
+  });
+
   it("при открытии ссылки без доказательства проверяет состояние и требует явного подтверждения", () => {
     const { component, openLink, api, tokens } = setup();
     openLink("confirmation=email-proof");

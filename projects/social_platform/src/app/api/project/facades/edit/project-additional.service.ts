@@ -12,6 +12,7 @@ import {
   Subject,
   Subscription,
   switchMap,
+  take,
   takeUntil,
   tap,
 } from "rxjs";
@@ -281,7 +282,11 @@ export class ProjectAdditionalService {
   }
 
   /** PUT and optional submit use the same verified link, cancelled on route context changes. */
-  save(programLinkId: number, submit: boolean): Observable<Result<void, ProgramLinkFieldsError>> {
+  save(
+    programLinkId: number,
+    submit: boolean,
+    saveDraft?: () => Observable<unknown>,
+  ): Observable<Result<void, ProgramLinkFieldsError>> {
     return defer(() => {
       if (
         this.activeProgramLinkId() !== programLinkId ||
@@ -324,7 +329,11 @@ export class ProjectAdditionalService {
       this.saveError.set(null);
       this.caseError.set(null);
       this.isSend$.set(loading());
-      return this.updateFields.execute(programLinkId, this.valuesForSave()).pipe(
+      // Сдача блокирует редактирование. Все три запроса отменяются при смене связи.
+      const values = this.valuesForSave();
+      return (submit && saveDraft ? saveDraft() : of(undefined)).pipe(
+        take(1),
+        switchMap(() => this.updateFields.execute(programLinkId, values)),
         switchMap(result => {
           if (!result.ok || !submit) return of(result);
           return this.submitProject
@@ -333,7 +342,7 @@ export class ProjectAdditionalService {
               map(submission =>
                 submission.ok
                   ? ok(undefined)
-                  : fail(mapProgramLinkFieldsError(submission.error.cause)),
+                  : fail(mapProgramLinkFieldsError(submission.error.cause, "submit")),
               ),
             );
         }),
@@ -368,6 +377,11 @@ export class ProjectAdditionalService {
                 this.fieldsState.set(success({ ...snapshot, submitted: true, canSubmit: false }));
               this.additionalForm.disable({ emitEvent: false });
             }
+          }
+        }),
+        finalize(() => {
+          if (this.activeProgramLinkId() === programLinkId && this.isSend$().status === "loading") {
+            this.isSend$.set(initial());
           }
         }),
         takeUntil(this.contextChanges),

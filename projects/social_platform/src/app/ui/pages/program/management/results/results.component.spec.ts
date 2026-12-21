@@ -5,7 +5,12 @@ import { of, Subject, throwError } from "rxjs";
 import { GetSolutionResultsUseCase } from "@api/solution/use-cases/solution-evaluation.use-cases";
 import { EvaluationUseCase } from "@api/program/use-cases/evaluation.use-case";
 import { ProgramResults, ResultProject } from "@domain/program/program-results.model";
+import { SnackbarService } from "@domain/shared/snackbar.service";
+import { saveAs } from "file-saver";
 import { ManagementResultsComponent } from "./results.component";
+import { ResultProjectScoresComponent } from "./result-project-scores.component";
+
+vi.mock("file-saver", () => ({ saveAs: vi.fn() }));
 
 const project = (
   id: number,
@@ -49,15 +54,18 @@ const snapshot: ProgramResults = {
   ],
 };
 function setup() {
+  vi.mocked(saveAs).mockClear();
   const api = {
     results: vi.fn(() => of(structuredClone(snapshot))),
     exportResults: vi.fn(() => new Subject<Blob>()),
   };
+  const snackbar = { success: vi.fn(), error: vi.fn() };
   TestBed.configureTestingModule({
     imports: [ManagementResultsComponent],
     providers: [
       provideRouter([]),
       { provide: EvaluationUseCase, useValue: api },
+      { provide: SnackbarService, useValue: snackbar },
       {
         provide: GetSolutionResultsUseCase,
         useValue: {
@@ -69,9 +77,49 @@ function setup() {
   const fixture = TestBed.createComponent(ManagementResultsComponent);
   fixture.componentRef.setInput("programId", 42);
   fixture.detectChanges();
-  return { fixture, component: fixture.componentInstance, api };
+  return { fixture, component: fixture.componentInstance, api, snackbar };
 }
 describe("Результаты программы", () => {
+  it("открывает решение в текущей программе, а проект по его собственному адресу", () => {
+    TestBed.configureTestingModule({
+      imports: [ResultProjectScoresComponent],
+      providers: [provideRouter([])],
+    });
+    const fixture = TestBed.createComponent(ResultProjectScoresComponent);
+    fixture.componentRef.setInput("criteria", []);
+    fixture.componentRef.setInput("solutionProgramId", 29);
+    const row = snapshot.groups[0].projects[0];
+    fixture.componentRef.setInput("project", { ...row, solutionId: 301 });
+    fixture.detectChanges();
+    const link = () =>
+      fixture.nativeElement.querySelector(".results__detail-heading a") as HTMLAnchorElement;
+    expect(link().textContent?.trim()).toBe("Открыть решение");
+    expect(link().getAttribute("href")).toBe("/office/program/29/solutions/301");
+    fixture.componentRef.setInput("project", row);
+    fixture.detectChanges();
+    expect(link()).toBeNull();
+    fixture.componentRef.setInput("solutionProgramId", undefined);
+    fixture.detectChanges();
+    expect(link().textContent?.trim()).toBe("Открыть проект");
+    expect(link().getAttribute("href")).not.toContain("/solutions/");
+  });
+
+  it.each([
+    [1, "1 полной оценки"],
+    [2, "2 полных оценок"],
+    [5, "5 полных оценок"],
+    [11, "11 полных оценок"],
+    [21, "21 полной оценки"],
+  ] as const)("склоняет квоту %i в объяснении рейтинга", async (requiredEvaluators, label) => {
+    const { fixture, component } = setup();
+    component.snapshot.set({ ...snapshot, requiredEvaluators });
+    component.openModal("formula");
+    fixture.detectChanges();
+    await vi.waitFor(() =>
+      expect(document.body.textContent?.replace(/\s+/g, " ")).toContain("после получения " + label),
+    );
+  });
+
   it("различает пустой рейтинг проектов, решений и программу без сдачи", () => {
     const { fixture, component } = setup();
     component.snapshot.set({ ...snapshot, groups: [] });
@@ -88,16 +136,33 @@ describe("Результаты программы", () => {
     expect(text()).toContain("В этой программе материалы сохраняются без сдачи решения.");
     expect(text()).not.toContain("Оценено 0 из 0");
   });
-  it("показывает уведомление только после скачивания и скрывает при закрытии", () => {
-    const { fixture, component } = setup();
-    const notice = () => fixture.nativeElement.querySelector("app-transient-notice");
-    expect(notice()).toBeNull();
-    component.exportSuccess.set(true);
+  it("скачивает Excel, закрывает окно и показывает общее уведомление", () => {
+    const { component, snackbar, api } = setup();
+    const file = new Blob(["results"]);
+    const incoming = new Subject<Blob>();
+    api.exportResults.mockReturnValue(incoming);
+    component.openModal("export");
+    component.download();
+    expect(snackbar.success).not.toHaveBeenCalled();
+    incoming.next(file);
+    incoming.complete();
+    expect(saveAs).toHaveBeenCalledExactlyOnceWith(file, "program-42-results.xlsx");
+    expect(component.modal()).toBeNull();
+    expect(snackbar.success).toHaveBeenCalledExactlyOnceWith("Выгрузка Excel скачана.");
+  });
+  it("не скачивает файл и не показывает уведомление предыдущей программы", () => {
+    const { fixture, component, snackbar, api } = setup();
+    const incoming = new Subject<Blob>();
+    api.exportResults.mockReturnValue(incoming);
+    component.openModal("export");
+    component.download();
+    fixture.componentRef.setInput("programId", 43);
+    incoming.next(new Blob(["previous program"]));
+    incoming.complete();
     fixture.detectChanges();
-    expect(notice().textContent).toContain("Выгрузка Excel скачана");
-    notice().querySelector("button").click();
-    fixture.detectChanges();
-    expect(notice()).toBeNull();
+    expect(saveAs).not.toHaveBeenCalled();
+    expect(snackbar.success).not.toHaveBeenCalled();
+    expect(component.exporting()).toBe(false);
   });
   it("сохраняет раскрытие эксперта при закрытии и повторном открытии проекта", () => {
     const { fixture, component } = setup();
@@ -187,13 +252,16 @@ describe("Результаты программы", () => {
     expect(component.exporting()).toBe(true);
   });
   it("показывает ошибку выгрузки и разрешает повторить", () => {
-    const { component, api } = setup();
+    const { component, api, snackbar } = setup();
     api.exportResults.mockReturnValue(throwError(() => new Error("offline")));
     component.openModal("export");
     component.download();
     expect(component.exportError()).toBe(true);
     expect(component.exporting()).toBe(false);
     expect(component.modal()).toBe("export");
+    expect(snackbar.error).toHaveBeenCalledExactlyOnceWith(
+      "Не удалось подготовить файл. Попробуйте ещё раз.",
+    );
   });
   it("показывает сохраненные оценки только после раскрытия проекта", () => {
     const { fixture, component } = setup();

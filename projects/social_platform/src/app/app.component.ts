@@ -2,18 +2,9 @@
 
 import { ChangeDetectionStrategy, Component, inject, OnInit, DestroyRef } from "@angular/core";
 import { ResolveEnd, ResolveStart, Router, RouterOutlet } from "@angular/router";
-import {
-  debounceTime,
-  filter,
-  fromEvent,
-  map,
-  merge,
-  noop,
-  type Observable,
-  throttleTime,
-} from "rxjs";
+import { debounceTime, filter, fromEvent, map, merge, noop, type Observable } from "rxjs";
 import { MatProgressBarModule } from "@angular/material/progress-bar";
-import { AsyncPipe, NgIf } from "@angular/common";
+import { AsyncPipe } from "@angular/common";
 import { LoggerService, TokenService } from "@corelib";
 import { CookieConsentComponent } from "@ui/widgets/cookie-consent/cookie-consent.component";
 import { AuthRepositoryPort } from "@domain/auth/ports/auth.repository.port";
@@ -83,7 +74,7 @@ export class AppComponent implements OnInit {
     }
 
     const loadEvent = fromEvent(window, "load");
-    const resizeEvent = fromEvent(window, "resize").pipe(throttleTime(500));
+    const resizeEvent = fromEvent(window, "resize");
 
     // visualViewport shrinks when the mobile keyboard opens; overlays must follow it.
     const updateViewport = () => {
@@ -106,10 +97,7 @@ export class AppComponent implements OnInit {
 
     merge(loadEvent, resizeEvent)
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
-        document.documentElement.style.setProperty("--app-height", `${window.innerHeight}px`);
-        updateViewport();
-      });
+      .subscribe(updateViewport);
   }
 
   isLoading$?: Observable<boolean>;

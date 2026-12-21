@@ -65,7 +65,9 @@ const setup = (currentWorkspace = workspace) => {
         shortages: [],
         unavailableProjects: [],
         canReroll: true,
-        load: [],
+        load: [
+          { expertId: 5, name: "Ольга", before: 1, after: 2, assignedBefore: 3, assignedAfter: 4 },
+        ],
       }),
     ),
     applyExpertAllocation: vi.fn(() => of(workspace)),
@@ -119,6 +121,12 @@ describe("Распределение экспертов", () => {
     expect(
       document.querySelector('[data-program-guide="allocation-preview"]')?.textContent,
     ).toContain("Проект");
+    const workload = document.querySelector('[aria-label="Нагрузка эксперта Ольга"]')!;
+    expect(workload.querySelector("header")?.textContent).toContain("+1");
+    expect(Array.from(workload.querySelectorAll("dd"), row => row.textContent?.trim())).toEqual([
+      "4",
+      "2",
+    ]);
     expect(calls.previewExpertAllocation).toHaveBeenLastCalledWith(
       42,
       expect.objectContaining({
@@ -141,21 +149,60 @@ describe("Распределение экспертов", () => {
     expect(updated).toHaveBeenCalledWith(workspace);
   });
 
+  it("в плане объясняет недоступные назначения и не добавляет их в выбор", async () => {
+    const { fixture, click, calls } = setup();
+    await vi.waitFor(() => expect(document.querySelector("#expert-allocation-title")).toBeTruthy());
+    click("Распределить автоматически");
+    document.querySelector<HTMLButtonElement>('[aria-label="Изменить экспертов: Проект"]')!.click();
+    fixture.detectChanges();
+    const roster = document.querySelector<HTMLElement>('fieldset[aria-label="Эксперты"]')!;
+    expect(roster.textContent).toContain("Приглашение еще не принято");
+    expect(roster.textContent).toContain("Организатора можно назначить вручную");
+    expect(roster.querySelectorAll("input:disabled")).toHaveLength(2);
+    expect(roster.querySelectorAll("input:checked")).toHaveLength(1);
+    expect(calls.applyExpertAllocation).not.toHaveBeenCalled();
+  });
+
+  it("подписывает кейс в предпросмотре, если распределяется несколько кейсов", async () => {
+    const { click } = setup({
+      ...workspace,
+      projects: [
+        ...workspace.projects!,
+        { ...workspace.projects![0], id: 13, caseName: "Второй кейс" },
+      ],
+    });
+    await vi.waitFor(() => expect(document.querySelector("#expert-allocation-title")).toBeTruthy());
+    click("Распределить автоматически");
+    expect(document.querySelector(".allocation-modal__project header p")?.textContent).toBe("Кейс");
+  });
+
   it("позволяет проверить выбранных экспертов кейса без применения назначений", async () => {
     const { fixture, click, calls } = setup();
     await vi.waitFor(() => expect(document.querySelector("#expert-allocation-title")).toBeTruthy());
     click("Распределить автоматически");
+    const modalText = () =>
+      document.querySelector(".allocation-modal")!.textContent!.replace(/\s+/g, " ");
+    expect(modalText()).toContain("По 2 эксперта на проект");
+    expect(document.querySelector(".allocation-modal__project header p")).toBeNull();
     click("Настроить экспертов");
+    expect(modalText()).toContain("По 2 эксперта на проект");
+    expect(modalText()).toContain("Кейс");
     document.querySelector<HTMLButtonElement>('[aria-label="Эксперты для кейса «Кейс»"]')!.click();
     fixture.detectChanges();
     expect(document.querySelector("#expert-allocation-title")?.textContent).toContain(
       "Эксперты для кейса «Кейс»",
     );
+    const roster = document.querySelector<HTMLElement>(
+      'fieldset[aria-label="Доступные эксперты"]',
+    )!;
+    expect(roster.textContent).toContain(workspace.experts[0].email);
+    expect(roster.textContent).toContain("Осталось оценить:");
+    expect(roster.querySelector("app-avatar")).not.toBeNull();
     click("Применить");
     expect(
       document.querySelector('[data-program-guide="allocation-review"]')?.textContent,
-    ).toContain("Проверить назначения");
-    click("Проверить назначения");
+    ).toContain("Посмотреть результат");
+    click("Посмотреть результат");
     expect(calls.previewExpertAllocation).toHaveBeenLastCalledWith(
       42,
       expect.objectContaining({ casePools: [{ caseName: "Кейс", expertIds: [5] }] }),
@@ -174,6 +221,27 @@ describe("Распределение экспертов", () => {
     expect(dialog?.textContent).toContain("Пока нет проектов для распределения.");
     expect(dialog?.textContent).not.toContain("Все проекты уже распределены.");
     expect(calls.previewExpertAllocation).not.toHaveBeenCalled();
+  });
+
+  it("открывает кейсы без подходящих экспертов и не отправляет пустой автоплан", async () => {
+    const { button, click, calls } = setup({
+      ...workspace,
+      experts: workspace.experts.filter(expert => expert.id !== 5),
+    });
+    await vi.waitFor(() => expect(document.querySelector("#expert-allocation-title")).toBeTruthy());
+
+    click("Распределить автоматически");
+
+    expect(document.querySelector("#expert-allocation-title")?.textContent).toContain(
+      "Эксперты по кейсам",
+    );
+    expect(document.querySelector(".allocation-modal__pool")?.textContent).toContain(
+      "Не все эксперты назначены в 1 проекте",
+    );
+    expect(button("Посмотреть результат").disabled).toBe(true);
+    expect(calls.previewExpertAllocation).not.toHaveBeenCalled();
+    click("Назад");
+    expect(button("Распределить автоматически").disabled).toBe(false);
   });
 
   it("требует свежий предпросмотр квоты и блокирует автоподбор до её сохранения", async () => {
