@@ -501,10 +501,10 @@ export class ProjectsEditInfoService {
 
   /** Проверка до запросов и повторно после асинхронного сохранения полей программы. */
   private validateProjectForms(isDraft: boolean): boolean {
-    // В конкурсной заявке состав обязательных ответов задаёт проверенная форма программы.
-    // При смене контекста возвращаем обычные правила редактора.
+    // В редакторе конкретной заявки обязательные ответы задаёт форма программы.
+    // Одного параметра в адресе недостаточно — связь с проектом должен подтвердить API.
     const linked = !!this.activeProgramLinkId();
-    const competition = linked && this.isCompetitive();
+    const application = linked && (this.isCompetitive() || this.explicitLink());
     // В обоих режимах описание из анкеты заменяет скрытое общее поле.
     const programDescription = linked && !!this.additionalForm.get("project_description");
     for (const key of [
@@ -517,7 +517,7 @@ export class ProjectsEditInfoService {
     ]) {
       const field = this.projectForm.get(key);
       if (!field) continue;
-      const relaxed = competition || (key === "description" && programDescription);
+      const relaxed = application || (key === "description" && programDescription);
       if (relaxed && field.hasValidator(Validators.required)) {
         this.relaxedRequiredFields.add(key);
         field.removeValidators(Validators.required);

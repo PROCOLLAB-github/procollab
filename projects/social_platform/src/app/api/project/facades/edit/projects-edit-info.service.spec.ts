@@ -6,6 +6,7 @@ import { FormBuilder, FormControl, Validators } from "@angular/forms";
 import { ActivatedRoute, provideRouter, Router } from "@angular/router";
 import { BehaviorSubject, of, Subject, throwError } from "rxjs";
 import { HttpErrorResponse } from "@angular/common/http";
+import { stripNullish } from "@utils/stripNull";
 import { NavService } from "@api/shared/nav.service";
 import { SearchesService } from "@api/searches/searches.service";
 import { ProjectStepService } from "@api/project/project-step.service";
@@ -440,12 +441,14 @@ describe("ProjectsEditInfoService canonical relation integration", () => {
     expect(update.execute.mock.calls[0][0].data).not.toHaveProperty("description");
     expect(programRepo.submitCompettetiveProject).not.toHaveBeenCalled();
     service.additionalForm.removeControl("project_description");
+    data.next({ data: [{ ...project(), partnerProgram: null }, [], [], [], []] });
+    query.next({});
     service.saveProjectAsPublished();
     expect(description.hasError("required")).toBe(true);
     expect(update.execute).toHaveBeenCalledOnce();
   });
 
-  it("обязательность общих полей меняется только для конкурсной заявки", () => {
+  it("проверяет анкету конкретной заявки и возвращает общие требования вне программы", () => {
     const region = new FormControl("", Validators.required);
     service.projectForm.addControl("region", region);
     service.loadProgramTagsAndProject();
@@ -458,7 +461,39 @@ describe("ProjectsEditInfoService canonical relation integration", () => {
     );
     query.next({ programLinkId: "900" });
     service.saveProjectAsPublished();
+    expect(region.valid).toBe(true);
+    data.next({ data: [{ ...project(), partnerProgram: null }, [], [], [], []] });
+    query.next({});
+    service.saveProjectAsPublished();
     expect(region.hasError("required")).toBe(true);
+  });
+
+  it("сохраняет неконкурсную заявку без пустых общих полей, но проверяет длину ответа", () => {
+    repo.getProgramLinkFields.mockReturnValue(of(programLinkFields({ isCompetitive: false })));
+    service.loadProgramTagsAndProject();
+    // У новой заявки обложки ещё не было. Пустое поле не является командой удалить файл.
+    vi.spyOn(TestBed.inject(ProjectFormService), "getFormValue").mockImplementation(() =>
+      stripNullish(service.projectForm.value),
+    );
+    for (const key of ["region", "industryId", "coverImageAddress", "targetAudience", "problem"]) {
+      service.projectForm.addControl(key, new FormControl("", Validators.required));
+    }
+    service.additionalForm.get("case")!.setValue("B");
+    const problem = service.projectForm.get("problem")!;
+    problem.addValidators(Validators.maxLength(400));
+    problem.setValue("x".repeat(401));
+    service.saveProjectAsPublished();
+    expect(problem.hasError("maxlength")).toBe(true);
+    expect(repo.updateProgramLinkFields).not.toHaveBeenCalled();
+    expect(update.execute).not.toHaveBeenCalled();
+    problem.setValue("");
+    service.saveProjectAsPublished();
+    expect(repo.updateProgramLinkFields).toHaveBeenCalledOnce();
+    expect(update.execute).toHaveBeenCalledExactlyOnceWith({
+      id: 55,
+      data: { name: "Project", draft: false },
+    });
+    expect(programRepo.submitCompettetiveProject).not.toHaveBeenCalled();
   });
 
   it("mismatched GET project blocks draft PUT and main save", () => {
