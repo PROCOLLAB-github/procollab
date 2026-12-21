@@ -33,6 +33,10 @@
     @if (preview(); as impact) {
       <div class="participant-removal__details">
         @if (impact.teamChanges.length) {
+          <p>
+            Участники будут удалены из команд проектов-заявок этой программы. Если заявка создана
+            как копия, команда исходного проекта на платформе сохранится.
+          </p>
           <h3>Изменятся команды заявок</h3>
           <ul>
             @for (team of impact.teamChanges; track $index) {
@@ -49,7 +53,7 @@
                   <p>Участников к удалению — {{ team.membersCount }}.</p>
                 }
                 @if (team.invitationsCount) {
-                  <p>Приглашений к удалению: {{ team.invitationsCount }}.</p>
+                  <p>Приглашений в заявку к отзыву: {{ team.invitationsCount }}.</p>
                 }
                 @if (team.submitted) {
                   <p>Заявка уже сдана. Сохраненные оценки не изменятся.</p>

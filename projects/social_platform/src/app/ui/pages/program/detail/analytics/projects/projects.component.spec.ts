@@ -230,6 +230,8 @@ describe("Список проектов программы", () => {
         'thead input[aria-label="Выбрать все проекты по фильтрам"]',
       )!;
     const rowChoice = () => host().querySelector<HTMLInputElement>('tbody input[type="checkbox"]')!;
+    expect(rowChoice().getAttribute("aria-label")).toBe("Выбрать проект: Умный город");
+    expect(host().querySelector("caption")?.textContent?.trim()).toBe("Проекты программы.");
     rowChoice().click();
     harness.detectChanges();
     expect(header().indeterminate).toBe(true);

@@ -106,7 +106,7 @@
           </label>
           <table appTable class="program-projects__table">
             <caption class="program-projects__sr">
-              Проекты программы
+              Проекты программы.
             </caption>
             <colgroup>
               <col class="program-projects__col-select" />
@@ -159,7 +159,7 @@
                       #rowBulk
                       appChoice
                       type="checkbox"
-                      [attr.aria-label]="'Выбрать проект «' + name + '»'"
+                      [attr.aria-label]="'Выбрать проект: ' + name"
                       [checked]="bulkSelection().has(row.programProjectId)"
                       [disabled]="bulkSelecting()"
                       (change)="toggleBulkRow(row, rowBulk.checked)"
