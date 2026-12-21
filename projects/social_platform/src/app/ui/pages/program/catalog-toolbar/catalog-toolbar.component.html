@@ -22,3 +22,9 @@
     }
   </div>
 </div>
+@if (canCreate() && reloadUrl(); as url) {
+  <p class="creation-error text-body-12" role="alert">
+    Не удалось загрузить форму создания программы. Проверьте соединение и
+    <a [href]="url">обновите страницу</a>.
+  </p>
+}

@@ -43,6 +43,17 @@
   }
 }
 
+.creation-error {
+  margin-top: var(--ui-space-sm);
+  color: var(--ui-text);
+
+  a {
+    color: var(--accent-text);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+}
+
 .creation-help {
   display: grid;
   gap: var(--ui-space-sm);
