@@ -347,6 +347,22 @@ describe("Program release settings", () => {
     }
   });
 
+  it("открывает редактор обложки в одном диалоге и закрывает его без пустого окна", async () => {
+    const { component, fixture } = setup("basic");
+    component.basic.controls.coverImageAddress.setValue("https://event.example/cover.png");
+    component.openCrop(component.brandAssets[0]);
+    fixture.detectChanges();
+
+    const dialogs = () => document.querySelectorAll('[role="dialog"]');
+    await vi.waitFor(() => expect(dialogs()).toHaveLength(1));
+    expect(dialogs()[0].getAttribute("aria-labelledby")).toBe("program-crop-title");
+    expect(dialogs()[0].classList.contains("program-crop-modal")).toBe(true);
+
+    component.closeCrop();
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(dialogs()).toHaveLength(0));
+  });
+
   it("предупреждает об обновлении страницы только после изменения кадра", () => {
     const { component } = setup("basic");
     component.basic.controls.coverImageAddress.setValue("https://event.example/cover.png");

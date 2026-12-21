@@ -484,6 +484,7 @@
 </app-modal>
 <app-modal
   [open]="crop() !== null"
+  bodyClass="program-crop-modal"
   labelledBy="program-crop-title"
   (openChange)="!$event && closeCrop()"
 >

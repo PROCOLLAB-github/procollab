@@ -93,6 +93,15 @@ fieldset {
   }
 }
 
+// На Dev за редактором открывается ещё одно окно. Сохраняем затемнение с одним диалогом.
+::ng-deep .modal .modal__body.program-crop-modal {
+  box-shadow: 0 0 0 100vmax rgb(51 46 45 / 50%);
+
+  @media (max-width: 999px) {
+    box-shadow: 0 0 0 100vmax var(--ui-backdrop);
+  }
+}
+
 .settings__framing {
   box-sizing: border-box;
   width: min(760px, calc(100vw - 32px));
