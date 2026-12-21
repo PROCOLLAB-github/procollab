@@ -51,13 +51,19 @@
         (allocationExpertChange)="updateAllocationExpert($event)"
       />
     }
+  } @else if (accessError()) {
+    <section class="evaluation-management__access" appAlert="error" role="alert">
+      <h2>
+        {{
+          currentProgram()?.id
+            ? "У вас нет доступа к управлению этой программой."
+            : "Не удалось проверить доступ к программе."
+        }}
+      </h2>
+      <button type="button" appButton="secondary" (click)="retryAccess()">Повторить</button>
+    </section>
   } @else {
-    <h1 class="text-heading-3" id="evaluation-management-title">Оценивание</h1>
-    @if (accessError()) {
-      <app-state kind="error" title="Оценивание доступно организаторам программы." />
-    } @else {
-      <p role="status">Загружаем программу…</p>
-    }
+    <p role="status">Загружаем программу…</p>
   }
 </main>
 

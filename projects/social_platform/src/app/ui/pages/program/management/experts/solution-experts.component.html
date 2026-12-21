@@ -55,6 +55,19 @@
         </button>
       </div>
     </app-section-header>
+    @if (tab() === "experts" && deliveryRefreshPaused()) {
+      <p appAlert="warning" role="status">
+        Отправка занимает больше времени.
+        <button
+          appButton="text"
+          type="button"
+          [disabled]="!canRefreshDelivery() || deliveryRefreshing()"
+          (click)="refreshDeliveryStatus()"
+        >
+          Обновить статус
+        </button>
+      </p>
+    }
     <div class="experts__toolbar">
       <label class="experts__search"
         ><span class="experts__sr">{{

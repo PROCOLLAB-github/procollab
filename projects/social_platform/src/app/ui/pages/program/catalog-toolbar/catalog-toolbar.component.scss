@@ -18,6 +18,12 @@
   &__action {
     display: flex;
     align-items: center;
+
+    @media (max-width: 999px) {
+      app-button ::ng-deep .button--medium {
+        width: auto;
+      }
+    }
   }
 
   @media (max-width: 479px) {

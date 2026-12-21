@@ -37,7 +37,9 @@ import {
   merge,
   Observable,
   Subject,
+  take,
   takeUntil,
+  timeout,
   timer,
 } from "rxjs";
 import { A11yModule } from "@angular/cdk/a11y";
@@ -155,6 +157,13 @@ export class SolutionExpertsComponent {
   readonly pageSize = 20;
   readonly distributionSelection = signal(new Set<number>());
   readonly tab = input<"experts" | "distribution">("experts");
+  readonly deliveryRefreshPaused = signal(false);
+  readonly deliveryRefreshing = signal(false);
+  private readonly hasQueuedInvitations = computed(() =>
+    this.experts().some(
+      expert => expert.status === "pending" && expert.deliveryStatus === "queued",
+    ),
+  );
   readonly allocationExpertId = input<number | null>(null);
   readonly allocationExpertChange = output<string>();
   readonly modal = signal<"invite" | "scope" | "assignments" | "method" | null>(null);
@@ -449,42 +458,21 @@ export class SolutionExpertsComponent {
       this.tab();
       this.filtersOpen.set(false);
     });
-    timer(4000, 4000)
-      .pipe(
-        filter(
-          () =>
-            !this.busy() &&
-            !this.loading() &&
-            this.experts().some(e => e.status === "pending" && e.deliveryStatus === "queued"),
-        ),
-        exhaustMap(() => {
-          const id = this.programId();
-          return this.roster.workspace(id).pipe(
-            map(data => ({ id, data })),
-            catchError(() => EMPTY),
-          );
-        }),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe(({ id, data }) => {
-        if (id !== this.programId() || this.busy()) return;
-        this.selectedExperts.update(
-          ids => new Set([...ids].filter(id => data.experts.some(expert => expert.id === id))),
-        );
-        this.experts.update(rows =>
-          data.experts.map(expert => {
-            const counts = rows.find(e => e.id === expert.id);
-            return expert.status === "joined"
-              ? {
-                  ...expert,
-                  assigned: counts?.assigned ?? 0,
-                  completed: counts?.completed ?? 0,
-                  remaining: counts?.remaining ?? 0,
-                }
-              : expert;
-          }),
-        );
-      });
+    effect(cleanup => {
+      const id = this.programId();
+      this.deliveryRefreshPaused.set(false);
+      if (this.tab() !== "experts" || this.loading() || !this.hasQueuedInvitations()) return;
+      const refresh = timer(3000, 5000)
+        .pipe(
+          take(24),
+          filter(() => this.canRefreshDelivery()),
+          exhaustMap(() => this.readDeliveryStatus(id)),
+        )
+        .subscribe({
+          complete: () => this.deliveryRefreshPaused.set(this.hasQueuedInvitations()),
+        });
+      cleanup(() => refresh.unsubscribe());
+    });
     effect(() => {
       this.programId();
       untracked(() => {
@@ -499,6 +487,48 @@ export class SolutionExpertsComponent {
     this.quota.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
       this.quotaPreview.set(null);
     });
+  }
+  canRefreshDelivery(): boolean {
+    return !this.busy() && !this.allocationBusy() && !this.loading() && !this.modal();
+  }
+  refreshDeliveryStatus(): void {
+    if (!this.deliveryRefreshPaused() || this.deliveryRefreshing() || !this.canRefreshDelivery())
+      return;
+    this.deliveryRefreshing.set(true);
+    this.readDeliveryStatus(this.programId())
+      .pipe(
+        takeUntil(this.cancel),
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.deliveryRefreshing.set(false)),
+      )
+      .subscribe();
+  }
+  private readDeliveryStatus(id: number): Observable<unknown> {
+    const previous = this.experts();
+    return this.roster.workspace(id).pipe(
+      timeout(10000),
+      map(data => {
+        if (id !== this.programId() || previous !== this.experts() || !this.canRefreshDelivery())
+          return;
+        this.selectedExperts.update(
+          ids => new Set([...ids].filter(id => data.experts.some(expert => expert.id === id))),
+        );
+        this.experts.set(
+          data.experts.map(expert => {
+            const counts = previous.find(row => row.id === expert.id);
+            return expert.status === "joined"
+              ? {
+                  ...expert,
+                  assigned: counts?.assigned ?? 0,
+                  completed: counts?.completed ?? 0,
+                  remaining: counts?.remaining ?? 0,
+                }
+              : expert;
+          }),
+        );
+      }),
+      catchError(() => EMPTY),
+    );
   }
   load(): void {
     if (this.busy() || this.allocationBusy()) return;
@@ -886,6 +916,7 @@ export class SolutionExpertsComponent {
   discard(): void {
     this.cancelDialog.next();
     this.modal.set(null);
+    this.bulkScope.set(false);
     this.options.set(null);
     this.quotaPreview.set(null);
     this.selected.set(null);

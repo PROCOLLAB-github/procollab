@@ -2,7 +2,7 @@
 import { provideRouter } from "@angular/router";
 import { TestBed } from "@angular/core/testing";
 import { HttpErrorResponse } from "@angular/common/http";
-import { of, Subject, throwError } from "rxjs";
+import { NEVER, of, Subject, throwError } from "rxjs";
 import { saveAs } from "file-saver";
 import { ProgramProjectAssignmentSelection } from "@api/program/facades/detail/program-project-assignment-selection.service";
 import { EvaluationUseCase } from "@api/program/use-cases/evaluation.use-case";
@@ -403,6 +403,36 @@ it("не переносит запоздавший статус письма в 
     expect(api.workspace).toHaveBeenLastCalledWith(13);
     expect(element.textContent).toContain("Защищённый");
     expect(element.textContent).not.toContain("Письмо отправлено");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("после зависших запросов статуса завершает опрос и позволяет проверить письмо вручную", async () => {
+  vi.useFakeTimers();
+  try {
+    const queued: ExpertWorkspace = {
+      ...workspace,
+      experts: [{ ...invitation, deliveryStatus: "queued" }],
+    };
+    const { api, click, element, fixture } = await setupRoster("experts", queued);
+    api.workspace.mockReturnValue(NEVER);
+    await vi.advanceTimersByTimeAsync(130_000);
+    fixture.detectChanges();
+
+    expect(api.workspace.mock.calls.length).toBeGreaterThan(2);
+    expect(element.textContent).toContain("Отправка занимает больше времени.");
+    const requestsAfterTimeout = api.workspace.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(api.workspace).toHaveBeenCalledTimes(requestsAfterTimeout);
+
+    api.workspace.mockReturnValueOnce(
+      of({ ...queued, experts: [{ ...invitation, deliveryStatus: "sent" }] }),
+    );
+    click("Обновить статус", element);
+    expect(api.workspace).toHaveBeenCalledTimes(requestsAfterTimeout + 1);
+    expect(element.textContent).toContain("Письмо отправлено");
+    expect(api.invite).not.toHaveBeenCalled();
   } finally {
     vi.useRealTimers();
   }

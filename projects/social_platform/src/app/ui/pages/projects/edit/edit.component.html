@@ -107,11 +107,11 @@
               <app-project-vacancy-step style="width: 100%"></app-project-vacancy-step>
             }
           } @else if (editingStep() === "team") {
-            @defer {
+            @defer (on immediate) {
               <app-project-team-step style="width: 100%"></app-project-team-step>
             }
           } @else if (editingStep() === "additional") {
-            @defer {
+            @defer (on immediate) {
               <app-project-additional-step
                 [linkedApplication]="!!activeProgramLinkId()"
                 [submissionAttempt]="projSubmitInitiated()"
@@ -249,11 +249,11 @@
               <app-project-vacancy-step style="width: 100%"></app-project-vacancy-step>
             }
           } @else if (editingStep() === "team") {
-            @defer {
+            @defer (on immediate) {
               <app-project-team-step style="width: 100%"></app-project-team-step>
             }
           } @else if (editingStep() === "additional") {
-            @defer {
+            @defer (on immediate) {
               <app-project-additional-step
                 [linkedApplication]="!!activeProgramLinkId()"
                 [submissionAttempt]="projSubmitInitiated()"

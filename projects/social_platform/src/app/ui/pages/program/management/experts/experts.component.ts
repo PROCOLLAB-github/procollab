@@ -16,7 +16,18 @@ import {
 } from "@angular/core";
 import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from "@angular/forms";
-import { Observable, catchError, exhaustMap, filter, finalize, map, of, take, timer } from "rxjs";
+import {
+  Observable,
+  catchError,
+  exhaustMap,
+  filter,
+  finalize,
+  map,
+  of,
+  take,
+  timeout,
+  timer,
+} from "rxjs";
 import { saveAs } from "file-saver";
 import { ProgramProjectAssignmentSelection } from "@api/program/facades/detail/program-project-assignment-selection.service";
 import { EvaluationUseCase } from "@api/program/use-cases/evaluation.use-case";
@@ -400,15 +411,16 @@ export class ManagementExpertsComponent {
       if (this.tab() !== "experts" || this.loading() || !this.hasQueuedInvitations()) return;
       const refresh = timer(3000, 5000)
         .pipe(
+          take(24),
           filter(() => this.canRefreshDelivery()),
           exhaustMap(() => {
             const previous = this.workspace();
             return this.api.workspace(id).pipe(
+              timeout(10000),
               map(updated => ({ previous, updated })),
               catchError(() => of(null)),
             );
           }),
-          take(24),
         )
         .subscribe({
           next: result => {
