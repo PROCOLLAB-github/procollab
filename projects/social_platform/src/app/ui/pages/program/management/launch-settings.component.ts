@@ -379,14 +379,9 @@ export class ProgramLaunchSettingsComponent {
     }
   }
 
-  readonly confirmDiscardInvitation = async () =>
-    (await this.requestConfirm("Изменения приглашения не будут отправлены.")) === "discard";
-
-  readonly confirmDiscardRegistrationField = async (message?: string) =>
+  readonly confirmDiscardChanges = async (message?: string) =>
     (await this.requestConfirm(message)) === "discard";
 
-  readonly confirmDiscardProjectField = async () =>
-    (await this.requestConfirm("Изменения поля будут потеряны.")) === "discard";
   leaveOrganizers(): void {
     const program = this.program();
     this.program.set(null);

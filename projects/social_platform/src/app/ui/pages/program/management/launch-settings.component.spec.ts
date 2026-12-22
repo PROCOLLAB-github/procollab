@@ -126,6 +126,19 @@ describe("Program release settings", () => {
     };
   }
 
+  it("при закрытии редактора предлагает остаться или выйти без сохранения", async () => {
+    const { component } = setup("registration");
+    const stay = component.confirmDiscardChanges();
+    expect(component.confirmText()).toBe("При выходе изменения будут потеряны.");
+    component.resolveConfirm("stay");
+    expect(await stay).toBe(false);
+
+    const discard = component.confirmDiscardChanges();
+    component.resolveConfirm("discard");
+    expect(await discard).toBe(true);
+    expect(component.confirmText()).toBeNull();
+  });
+
   it.each(["basic", "dates"])("показывает действия только в активной форме %s", tab => {
     const { fixture } = setup(tab);
     const root: HTMLElement = fixture.nativeElement;
