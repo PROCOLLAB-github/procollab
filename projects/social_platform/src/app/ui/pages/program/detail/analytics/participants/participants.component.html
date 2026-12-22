@@ -110,7 +110,12 @@
             <span class="participants__order-compact" aria-hidden="true">
               {{ query().order === "activity_desc" ? "Активные ↑" : "Неактивные ↑" }}
             </span>
-            <span class="participants__order-chevron" aria-hidden="true"></span>
+            <i
+              appIcon
+              icon="chevron-down"
+              class="participants__order-chevron"
+              aria-hidden="true"
+            ></i>
           </button>
         </div>
       </div>

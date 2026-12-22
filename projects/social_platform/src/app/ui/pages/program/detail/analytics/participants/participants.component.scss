@@ -144,12 +144,9 @@ app-program-management-participants {
 
   &__order-chevron {
     display: block;
-    flex: 0 0 6px;
-    height: 6px;
-    margin: -3px 5px 0;
-    border-right: 1px solid currentcolor;
-    border-bottom: 1px solid currentcolor;
-    transform: rotate(45deg);
+    flex: 0 0 16px;
+    width: 16px;
+    height: 16px;
   }
 
   &__order-compact,
@@ -214,7 +211,17 @@ app-program-management-participants {
   }
 
   &__row-selected {
-    background: var(--accent-light);
+    background: var(--light-gray);
+  }
+
+  &__row-actions .row-actions__trigger.ui-button.ui-button {
+    color: var(--black);
+
+    @media (min-width: 1000px) and (pointer: fine) {
+      width: 36px;
+      min-width: 36px;
+      padding: 6px;
+    }
   }
 
   &__bulk {
