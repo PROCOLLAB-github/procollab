@@ -31,6 +31,7 @@ import {
 import { saveAs } from "file-saver";
 import { ProgramProjectAssignmentSelection } from "@api/program/facades/detail/program-project-assignment-selection.service";
 import { EvaluationUseCase } from "@api/program/use-cases/evaluation.use-case";
+import { SnackbarService } from "@domain/shared/snackbar.service";
 import {
   DistributionProject,
   ExpertRow,
@@ -99,6 +100,7 @@ export class ManagementExpertsComponent {
   readonly allocationExpertChange = output<string>();
   readonly confirmDiscard = input.required<() => Promise<boolean>>();
   private readonly api = inject(EvaluationUseCase);
+  private readonly snackbar = inject(SnackbarService);
   private readonly incomingAssignment = inject(ProgramProjectAssignmentSelection);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -109,7 +111,6 @@ export class ManagementExpertsComponent {
   protected readonly busy = signal(false);
   protected readonly stale = signal(false);
   protected readonly error = signal("");
-  protected readonly success = signal("");
   protected readonly exporting = signal(false);
   protected readonly email = new FormControl("", {
     nonNullable: true,
@@ -138,6 +139,9 @@ export class ManagementExpertsComponent {
   );
   protected readonly caseScope = signal("all");
   protected readonly distributionFilter = signal("all");
+  protected readonly distributionHasFilters = computed(
+    () => !!this.query().trim() || this.filterCount() > 0,
+  );
   protected readonly unassignedOnly = signal(false);
   protected readonly missingOnly = computed(() => this.distributionFilter() === "missing");
   protected readonly modal = signal<ExpertDialog | null>(null);
@@ -508,7 +512,7 @@ export class ManagementExpertsComponent {
   protected acceptAllocation(value: ExpertWorkspace): void {
     this.workspace.set(value);
     this.clearProjectSelection();
-    this.success.set("Изменения распределения сохранены.");
+    this.snackbar.success("Изменения распределения сохранены.");
   }
 
   protected openModal(modal: ExpertDialog): void {
@@ -1011,7 +1015,6 @@ export class ManagementExpertsComponent {
     this.busy.set(true);
     this.error.set("");
     this.modalError.set("");
-    this.success.set("");
     request
       .pipe(
         takeUntilDestroyed(this.destroyRef),
@@ -1020,7 +1023,7 @@ export class ManagementExpertsComponent {
       .subscribe({
         next: response => {
           if (id !== this.programId()) return;
-          this.success.set(message);
+          this.snackbar.success(message);
           apply(response);
         },
         error: error => {

@@ -9,9 +9,9 @@
   >
     <img
       class="avatar__framed-image"
-      [src]="imageFailed() ? '/assets/images/shared/avatar-placeholder.svg' : url()"
+      [src]="imageUrl()"
       [appImageFraming]="imageFailed() ? null : imageFraming()"
-      (error)="failedImage.set(url())"
+      (error)="showFallback()"
       alt="Аватар"
     />
   </div>
@@ -28,11 +28,12 @@
       }
 
       <img
-        [src]="url() || placeholderUrl"
+        [src]="imageUrl()"
+        (error)="showFallback()"
         [style.width]="size() + 'px'"
         [style.height]="size() + 'px'"
         [style.border-color]="'var(--' + borderColor() + ')'"
-        alt="avatar"
+        alt="Аватар"
       />
 
       @if (isOnline()) {
@@ -61,11 +62,12 @@
         }
 
         <img
-          [src]="url() || placeholderUrl"
+          [src]="imageUrl()"
+          (error)="showFallback()"
           [style.width]="size() + 'px'"
           [style.height]="size() + 'px'"
           [style.border-color]="'var(--' + borderColor() + ')'"
-          alt="avatar"
+          alt="Аватар"
         />
 
         @if (isOnline()) {
@@ -98,11 +100,12 @@
         }
 
         <img
-          [src]="url() || placeholderUrl"
+          [src]="imageUrl()"
+          (error)="showFallback()"
           [style.width]="size() + 'px'"
           [style.height]="size() + 'px'"
           [style.border-color]="'var(--' + borderColor() + ')'"
-          alt="avatar"
+          alt="Аватар"
         />
 
         @if (isOnline()) {

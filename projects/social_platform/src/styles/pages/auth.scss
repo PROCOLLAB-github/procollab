@@ -2,6 +2,10 @@
 @use "styles/responsive";
 @use "styles/typography";
 
+.set-password .auth__password-input:not(:focus-within):has(input:placeholder-shown) .field__right-icon {
+  visibility: hidden;
+}
+
 .auth {
   padding: 100px 0;
 

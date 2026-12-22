@@ -278,6 +278,18 @@
       line-height: 1.3;
     }
 
+    .project__top--program {
+      grid-template-columns: 44px minmax(0, 1fr);
+
+      .project__back {
+        justify-content: center;
+      }
+
+      .project__title {
+        display: none;
+      }
+    }
+
     .project__wrapper--settings {
       min-width: 0;
     }

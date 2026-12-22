@@ -724,7 +724,10 @@
   <div class="detail">
     <div class="detail__body">
       @if (info()) {
-        <div class="info detail__section detail__info">
+        <div
+          class="info detail__section detail__info"
+          [class.info--program-project]="listType() === 'project' && !!info().partnerProgram"
+        >
           <div class="info__cover">
             <img
               class="info__cover"
