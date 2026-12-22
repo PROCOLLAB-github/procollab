@@ -10,9 +10,6 @@
       }
     </p>
   }
-  @if (success()) {
-    <p appAlert="success" role="status">{{ success() }}</p>
-  }
   <section class="experts__card" [attr.aria-busy]="loading()">
     <app-section-header
       [title]="
@@ -61,19 +58,6 @@
         </button>
       }
     </app-section-header>
-    @if (tab() === "experts" && deliveryRefreshPaused()) {
-      <p appAlert="warning" role="status">
-        Отправка занимает больше времени.
-        <button
-          appButton="text"
-          type="button"
-          [disabled]="!canRefreshDelivery()"
-          (click)="refreshDeliveryStatus()"
-        >
-          Обновить статус
-        </button>
-      </p>
-    }
     @if (loading()) {
       <p role="status">
         {{ tab() === "experts" ? "Загружаем экспертов…" : "Загружаем распределение…" }}
@@ -119,6 +103,19 @@
         </button>
       </div>
       @if (tab() === "experts") {
+        @if (deliveryRefreshPaused()) {
+          <p appAlert="warning" role="status">
+            Отправка занимает больше времени.
+            <button
+              appButton="text"
+              type="button"
+              [disabled]="!canRefreshDelivery()"
+              (click)="refreshDeliveryStatus()"
+            >
+              Обновить статус
+            </button>
+          </p>
+        }
         <app-expert-roster
           [rows]="pageRows(visibleExperts())"
           [selectedIds]="selectedRosterIds()"
@@ -226,11 +223,12 @@
         </table>
       } @else {
         <app-state
+          [icon]="distributionHasFilters() ? 'search' : 'empty-chat'"
           [title]="
-            data.projects?.length ? 'Проекты не найдены' : 'Пока нет проектов для распределения'
+            distributionHasFilters() ? 'Проекты не найдены' : 'Пока нет проектов для распределения'
           "
           [description]="
-            data.projects?.length
+            distributionHasFilters()
               ? 'Попробуйте изменить поиск или фильтры.'
               : 'Проекты появятся после сдачи решения и публикации автором.'
           "

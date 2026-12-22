@@ -69,7 +69,7 @@
           [class.project__inner--program-fields]="editingStep() === 'main' && programFieldsInMain()"
         >
           @if (editingStep() === "main") {
-            @defer {
+            @defer (on immediate) {
               <app-project-main-step
                 style="width: 100%"
                 [class.program-application]="!!activeProgramLinkId()"
@@ -90,28 +90,28 @@
               />
             }
           } @else if (editingStep() === "contacts") {
-            @defer {
+            @defer (on immediate) {
               <app-project-partner-resources-step
                 style="width: 100%"
               ></app-project-partner-resources-step>
             }
           } @else if (editingStep() === "achievements") {
-            @defer {
+            @defer (on immediate) {
               <app-project-achievement-step
                 style="width: 100%"
                 [projSubmitInitiated]="projSubmitInitiated()"
               ></app-project-achievement-step>
             }
           } @else if (editingStep() === "vacancies") {
-            @defer {
+            @defer (on immediate) {
               <app-project-vacancy-step style="width: 100%"></app-project-vacancy-step>
             }
           } @else if (editingStep() === "team") {
-            @defer {
+            @defer (on immediate) {
               <app-project-team-step style="width: 100%"></app-project-team-step>
             }
           } @else if (editingStep() === "additional") {
-            @defer {
+            @defer (on immediate) {
               <app-project-additional-step
                 [linkedApplication]="!!activeProgramLinkId()"
                 [submissionAttempt]="projSubmitInitiated()"
@@ -157,9 +157,11 @@
   </div>
 } @else {
   <div>
-    <div class="project__top">
+    @let programEditor = !!activeProgramLinkId() || !!fromProgram();
+    <div class="project__top" [class.project__top--program]="programEditor">
       <a
         class="project__back"
+        aria-label="Вернуться к проекту"
         [routerLink]="AppRoutes.projects.detail(profileId())"
         [queryParams]="projectLinkQuery()"
       >
@@ -167,6 +169,19 @@
         <h1 class="project__title">редактировать проект</h1>
       </a>
       <div class="project__save">
+        <ng-template #deleteAction>
+          <app-button
+            size="medium"
+            customTypographyClass="text-body-12"
+            color="red"
+            (click)="deleteProject()"
+          >
+            удалить проект
+          </app-button>
+        </ng-template>
+        @if (programEditor) {
+          <ng-container *ngTemplateOutlet="deleteAction" />
+        }
         <app-button
           size="medium"
           customTypographyClass="text-body-12"
@@ -187,14 +202,9 @@
         >
           {{ isCompetitive() && !submitted() ? "сдать проект" : "сохранить" }}
         </app-button>
-        <app-button
-          size="medium"
-          customTypographyClass="text-body-12"
-          color="red"
-          (click)="deleteProject()"
-        >
-          удалить проект
-        </app-button>
+        @if (!programEditor) {
+          <ng-container *ngTemplateOutlet="deleteAction" />
+        }
       </div>
     </div>
 
@@ -211,7 +221,7 @@
           [class.project__inner--program-fields]="editingStep() === 'main' && programFieldsInMain()"
         >
           @if (editingStep() === "main") {
-            @defer {
+            @defer (on immediate) {
               <app-project-main-step
                 style="width: 100%"
                 [class.program-application]="!!activeProgramLinkId()"
@@ -232,28 +242,28 @@
               />
             }
           } @else if (editingStep() === "contacts") {
-            @defer {
+            @defer (on immediate) {
               <app-project-partner-resources-step
                 style="width: 100%"
               ></app-project-partner-resources-step>
             }
           } @else if (editingStep() === "achievements") {
-            @defer {
+            @defer (on immediate) {
               <app-project-achievement-step
                 style="width: 100%"
                 [projSubmitInitiated]="projSubmitInitiated()"
               ></app-project-achievement-step>
             }
           } @else if (editingStep() === "vacancies") {
-            @defer {
+            @defer (on immediate) {
               <app-project-vacancy-step style="width: 100%"></app-project-vacancy-step>
             }
           } @else if (editingStep() === "team") {
-            @defer {
+            @defer (on immediate) {
               <app-project-team-step style="width: 100%"></app-project-team-step>
             }
           } @else if (editingStep() === "additional") {
-            @defer {
+            @defer (on immediate) {
               <app-project-additional-step
                 [linkedApplication]="!!activeProgramLinkId()"
                 [submissionAttempt]="projSubmitInitiated()"

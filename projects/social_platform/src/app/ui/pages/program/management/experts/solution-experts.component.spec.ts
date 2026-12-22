@@ -2,7 +2,7 @@
 
 import { SnackbarService } from "@domain/shared/snackbar.service";
 import { TestBed } from "@angular/core/testing";
-import { of, Subject } from "rxjs";
+import { NEVER, of, Subject } from "rxjs";
 import { ok, fail } from "@domain/shared/result.type";
 import { SolutionExpertsComponent } from "./solution-experts.component";
 import { EvaluationUseCase } from "@api/program/use-cases/evaluation.use-case";
@@ -123,6 +123,50 @@ function setup() {
   };
 }
 describe("Solution expert management", () => {
+  it("останавливает зависшее обновление статуса приглашения и сохраняет счетчики решений при ручном повторе", async () => {
+    vi.useFakeTimers();
+    try {
+      const { c, fixture, expert, roster } = setup();
+      const invitation = {
+        ...expert,
+        id: 12,
+        status: "pending" as const,
+        deliveryStatus: "queued" as const,
+      };
+      c.experts.set([expert, invitation]);
+      roster.workspace.mockReturnValue(NEVER);
+      fixture.detectChanges();
+
+      await vi.advanceTimersByTimeAsync(130_000);
+      fixture.detectChanges();
+      expect(c.deliveryRefreshPaused()).toBe(true);
+      expect(roster.workspace.mock.calls.length).toBeGreaterThan(2);
+      const requestsAfterTimeout = roster.workspace.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(roster.workspace).toHaveBeenCalledTimes(requestsAfterTimeout);
+
+      roster.workspace.mockReturnValueOnce(
+        of({
+          revision: "r1",
+          experts: [
+            { ...expert, assigned: 99 },
+            { ...invitation, deliveryStatus: "sent" as const },
+          ],
+          cases: ["Город"],
+          requiredEvaluators: 1,
+        }),
+      );
+      c.refreshDeliveryStatus();
+      fixture.detectChanges();
+      expect(roster.workspace).toHaveBeenCalledTimes(requestsAfterTimeout + 1);
+      expect(c.experts()[0].assigned).toBe(1);
+      expect(c.experts()[1].deliveryStatus).toBe("sent");
+      expect(c.deliveryRefreshPaused()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("разделяет ID экспертов и приглашений в массовом действии и запрещает повтор для смешанного выбора", () => {
     const { c, expert, roster } = setup();
     c.experts.set([
@@ -171,6 +215,26 @@ describe("Solution expert management", () => {
     expect(c.scopeAll()).toBe(false);
     expect(c.dirty()).toBe(false);
     c.bulk("cases");
+    expect(roster.bulkExperts).not.toHaveBeenCalled();
+  });
+
+  it("после отмены открывает новое окно кейсов без отправки предыдущего черновика", async () => {
+    const { c, expert, roster } = setup();
+    c.experts.set([expert, { ...expert, id: 12 }, { ...expert, id: 13, allCases: false }]);
+    c.toggleExpert(11);
+    c.toggleExpert(12);
+    c.bulk("cases");
+    c.toggleScope("Город");
+    await c.close();
+    expect(c.modal()).toBeNull();
+
+    c.toggleExpert(12);
+    c.toggleExpert(13);
+    c.bulk("cases");
+    expect(c.modal()).toBe("scope");
+    expect(c.scopeAll()).toBe(false);
+    expect(c.scopeCases().size).toBe(0);
+    expect(c.dirty()).toBe(false);
     expect(roster.bulkExperts).not.toHaveBeenCalled();
   });
 

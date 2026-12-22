@@ -72,6 +72,37 @@ describe("Назначения из выбранных заявок решени
     expect(component.plan()).toBeNull();
     expect(apply.execute).not.toHaveBeenCalled();
   });
+  it("оставляет фокус внутри окна после предпросмотра, чтобы его можно было закрыть по Escape", async () => {
+    const pending = new Subject<ReturnType<typeof ok<SolutionAllocationPlan>>>();
+    preview.execute.mockReturnValue(pending);
+    const fixture = TestBed.createComponent(SolutionAllocationComponent);
+    const component = fixture.componentInstance;
+    const closed = vi.fn();
+    component.closed.subscribe(closed);
+    fixture.componentRef.setInput("request", { programId: 12, ids: [301] });
+    fixture.detectChanges();
+
+    const review = () =>
+      document.querySelector<HTMLButtonElement>('[data-program-guide="allocation-review"]')!;
+    await vi.waitFor(() => expect(review()).toBeTruthy());
+    component.toggle(11);
+    fixture.detectChanges();
+    review().focus();
+    review().click();
+    fixture.detectChanges();
+
+    const title = document.querySelector<HTMLHeadingElement>("#solution-allocation-title")!;
+    expect(document.activeElement).toBe(title);
+    pending.next(ok(plan));
+    pending.complete();
+    fixture.detectChanges();
+    expect(review()).toBeNull();
+    expect(document.activeElement).toBe(title);
+
+    title.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(closed).toHaveBeenCalledOnce();
+    expect(apply.execute).not.toHaveBeenCalled();
+  });
   it("запись применяет только server plan token и блокирует повтор/закрытие", async () => {
     const component = await setup(),
       pending = new Subject<ReturnType<typeof ok>>();

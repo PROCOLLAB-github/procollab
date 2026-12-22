@@ -1,8 +1,5 @@
 /** @format */
 
-import { inject as injectReleaseLayout } from "@angular/core";
-import { DesktopLayoutService as ReleaseDesktopLayoutService } from "../../../../../../../ui/src/lib/services/desktop-layout.service";
-
 import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
@@ -41,8 +38,6 @@ import { IconComponent, AlertDirective } from "@uilib";
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SnackbarComponent implements OnInit, OnDestroy {
-  protected readonly releaseDesktop = injectReleaseLayout(ReleaseDesktopLayoutService).desktop;
-
   private readonly destroyRef = inject(DestroyRef);
   private readonly cdr = inject(ChangeDetectorRef);
 

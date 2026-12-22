@@ -30,6 +30,19 @@ describe("AvatarComponent", () => {
     expect(img.src).toContain(component.placeholderUrl);
   });
 
+  it("при сбое загрузки показывает локальную заглушку, затем принимает новый адрес", () => {
+    fixture = TestBed.createComponent(AvatarComponent);
+    fixture.componentRef.setInput("url", "/missing.png");
+    fixture.detectChanges();
+    const img = fixture.nativeElement.querySelector("img") as HTMLImageElement;
+    img.dispatchEvent(new Event("error"));
+    fixture.detectChanges();
+    expect(img.getAttribute("src")).toBe("/assets/images/shared/avatar-placeholder.svg");
+    fixture.componentRef.setInput("url", "/new.png");
+    fixture.detectChanges();
+    expect(img.getAttribute("src")).toBe("/new.png");
+  });
+
   it("should display provided image if URL is provided", () => {
     fixture = TestBed.createComponent(AvatarComponent);
     component = fixture.componentInstance;

@@ -1,6 +1,15 @@
 /** @format */
 
-import { Component, inject, ChangeDetectionStrategy, input, computed, output } from "@angular/core";
+import {
+  afterEveryRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  input,
+  output,
+} from "@angular/core";
 import { ProjectStepService } from "@api/project/project-step.service";
 import { DesktopLayoutService, IconComponent, TabsComponent } from "@uilib";
 import { CommonModule } from "@angular/common";
@@ -27,8 +36,31 @@ export class ProjectNavigationComponent {
   }
 
   private stepService = inject(ProjectStepService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private lastActiveTab?: HTMLElement;
+  private lastTabListWidth = 0;
 
   protected readonly currentStep = this.stepService.currentStep;
+
+  constructor() {
+    afterEveryRender(() => {
+      const tabList = this.host.nativeElement.querySelector<HTMLElement>("app-tabs nav");
+      const activeTab = tabList?.querySelector<HTMLElement>('button[aria-pressed="true"]');
+      if (!tabList || !activeTab || !tabList.clientWidth) return;
+      if (activeTab === this.lastActiveTab && tabList.clientWidth === this.lastTabListWidth) return;
+
+      this.lastActiveTab = activeTab;
+      this.lastTabListWidth = tabList.clientWidth;
+      const listBounds = tabList.getBoundingClientRect();
+      const tabBounds = activeTab.getBoundingClientRect();
+
+      if (tabBounds.left < listBounds.left) {
+        tabList.scrollLeft += tabBounds.left - listBounds.left;
+      } else if (tabBounds.right > listBounds.right) {
+        tabList.scrollLeft += tabBounds.right - listBounds.right;
+      }
+    });
+  }
 
   onStepClick(step: EditStep): void {
     this.stepChange.emit(step);

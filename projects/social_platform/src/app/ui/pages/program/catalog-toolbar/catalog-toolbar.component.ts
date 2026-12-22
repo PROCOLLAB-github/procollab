@@ -18,6 +18,7 @@ import { InteractiveTooltipComponent } from "@ui/primitives/tooltip/interactive-
 export class ProgramCatalogToolbarComponent {
   private readonly router = inject(Router);
   protected readonly canCreate = signal<boolean | null>(null);
+  protected readonly reloadUrl = signal<string | null>(null);
 
   constructor() {
     inject(ProgramLaunchUseCase)
@@ -29,10 +30,15 @@ export class ProgramCatalogToolbarComponent {
       });
   }
 
-  protected createProgram(): void {
-    if (this.canCreate() === true)
-      void this.router.navigateByUrl(AppRoutes.program.create(), {
-        state: { returnUrl: this.router.url },
-      });
+  protected async createProgram(): Promise<void> {
+    if (this.canCreate() !== true) return;
+    this.reloadUrl.set(null);
+    const returnUrl = this.router.url;
+    try {
+      await this.router.navigateByUrl(AppRoutes.program.create(), { state: { returnUrl } });
+    } catch {
+      // A failed lazy import can stay cached until the document is reloaded.
+      this.reloadUrl.set(returnUrl);
+    }
   }
 }

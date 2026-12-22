@@ -499,6 +499,7 @@ $detail-bar-mb: 12px;
       transform: translateX(-50%);
     }
 
+    .info--program-project .info__avatar,
     .info__avatar--program {
       left: 16px;
       transform: none;
@@ -518,6 +519,7 @@ $detail-bar-mb: 12px;
       }
     }
 
+    .info--program-project .info__page-header,
     .info__body--program .info__page-header {
       @media (max-width: 749px) {
         --ui-font-h1: 18px;

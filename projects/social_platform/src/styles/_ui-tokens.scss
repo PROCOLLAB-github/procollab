@@ -11,6 +11,20 @@
   --ui-nav-gradient-end: #4d3780;
 }
 
+:root:not([data-theme="dark"]) :is(app-cookie-consent, .set-password) {
+  --accent-text: #744bc6;
+  --ui-primary: var(--accent-text);
+  --dark-grey: #655f74;
+
+  .button--inline:not(:hover) {
+    background-color: var(--ui-primary);
+  }
+
+  .button--outline:not(:hover) {
+    color: var(--accent-text);
+  }
+}
+
 // Адаптив из dev применяется только ниже desktop breakpoint.
 @media screen and (max-width: 999px) {
   :root {
@@ -92,6 +106,7 @@
 
 :root:has(
 app-program,
+app-public-program-registration,
 .program-application-editor,
 .info__body--program,
 app-program-management-projects-overview,
@@ -209,6 +224,7 @@ app-program-preview-toolbar
 @media (max-width: 999px) {
   :root:has(
   app-program,
+  app-public-program-registration,
   .program-application-editor,
   .info__body--program,
   app-program-management-projects-overview,

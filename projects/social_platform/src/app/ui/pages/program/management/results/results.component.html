@@ -393,7 +393,11 @@
         type="button"
         appButton="primary"
         class="results__download"
-        [disabled]="exporting() || (exportScope() === 'current' && !projectCount())"
+        [disabled]="exportScope() === 'current' && !projectCount()"
+        [attr.aria-busy]="exporting() || null"
+        [attr.aria-disabled]="
+          exporting() || (exportScope() === 'current' && !projectCount()) || null
+        "
         (click)="download()"
       >
         {{ exporting() ? "Готовим файл…" : exportError() ? "Повторить выгрузку" : "Скачать .xlsx" }}

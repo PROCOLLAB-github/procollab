@@ -18,11 +18,11 @@
       >
     } @else {
       <img
-        [src]="url() || placeholderUrl"
+        [src]="imageUrl()"
         [style.width]="size() + 'px'"
         [style.height]="size() + 'px'"
         (error)="showFallback()"
-        alt="avatar"
+        alt="Аватар"
       />
     }
     @if (isOnline()) {
@@ -64,12 +64,12 @@
         >
       } @else {
         <img
-          [src]="url() || placeholderUrl"
+          [src]="imageUrl()"
           [style.width]="size() + 'px'"
           [style.height]="size() + 'px'"
           [style.border-color]="'var(--' + borderColor() + ')'"
           (error)="showFallback()"
-          alt="avatar"
+          alt="Аватар"
         />
       }
 

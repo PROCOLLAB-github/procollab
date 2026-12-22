@@ -9,7 +9,7 @@ import { ButtonDirective, FieldDirective } from "@uilib";
   imports: [ButtonDirective, FieldDirective, ReactiveFormsModule],
   template: `
     <div class="quota">
-      <label for="evaluation-quota">{{ label() }}</label>
+      <label #quotaLabel for="evaluation-quota" tabindex="-1">{{ label() }}</label>
       <div class="quota__stepper">
         <input
           #field
@@ -48,11 +48,21 @@ import { ButtonDirective, FieldDirective } from "@uilib";
       }
       <ng-content />
       <div class="quota__actions">
-        <button type="button" appButton="secondary" [disabled]="busy()" (click)="resetQuota.emit()">
+        <button
+          type="button"
+          appButton="secondary"
+          [disabled]="busy()"
+          (click)="quotaLabel.focus({ preventScroll: true }); resetQuota.emit()"
+        >
           Сбросить
         </button>
         @if (previewReady()) {
-          <button type="button" appButton="primary" [disabled]="busy()" (click)="save.emit()">
+          <button
+            type="button"
+            appButton="primary"
+            [disabled]="busy()"
+            (click)="quotaLabel.focus({ preventScroll: true }); save.emit()"
+          >
             Сохранить и пересчитать
           </button>
         } @else {
@@ -60,7 +70,7 @@ import { ButtonDirective, FieldDirective } from "@uilib";
             type="button"
             appButton="secondary"
             [disabled]="busy() || control().invalid"
-            (click)="preview.emit()"
+            (click)="quotaLabel.focus({ preventScroll: true }); preview.emit()"
           >
             Посмотреть изменения
           </button>

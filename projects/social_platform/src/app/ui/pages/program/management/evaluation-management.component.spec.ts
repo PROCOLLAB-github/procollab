@@ -19,6 +19,7 @@ const criteriaPath = base + "/settings?tab=criteria";
 const expertsPath = base + "/experts";
 
 async function setup(manager = true) {
+  const invalidate = vi.fn();
   const api = {
     criteria: vi.fn(() =>
       of({
@@ -63,6 +64,7 @@ async function setup(manager = true) {
       {
         provide: GetProgramUseCase,
         useValue: {
+          invalidate,
           execute: () =>
             of({
               ok: true,
@@ -83,7 +85,7 @@ async function setup(manager = true) {
   });
   const harness = await RouterTestingHarness.create();
   const router = TestBed.inject(Router);
-  return { api, harness, router };
+  return { api, harness, router, invalidate, grantAccess: () => (manager = true) };
 }
 
 describe("Навигация по оцениванию", () => {
@@ -231,11 +233,30 @@ describe("Навигация по оцениванию", () => {
     const { api, harness } = await setup(false);
     await harness.navigateByUrl(base + "/results", EvaluationManagementComponent);
     expect(harness.routeNativeElement?.textContent).toContain(
-      "Оценивание доступно организаторам программы.",
+      "У вас нет доступа к управлению этой программой.",
     );
     expect(harness.routeNativeElement?.querySelector("app-program-management-header")).toBeNull();
     expect(api.criteria).not.toHaveBeenCalled();
     expect(api.workspace).not.toHaveBeenCalled();
     expect(api.results).not.toHaveBeenCalled();
+  });
+
+  it("при повторе проверяет права заново и сохраняет адрес распределения с фильтрами", async () => {
+    const { api, harness, router, invalidate, grantAccess } = await setup(false);
+    const url = base + "/projects?tab=allocation&expert=6#project";
+    await harness.navigateByUrl(url, EvaluationManagementComponent);
+    const retry =
+      harness.routeNativeElement!.querySelector<HTMLButtonElement>('[role="alert"] button');
+    expect(retry?.textContent?.trim()).toBe("Повторить");
+    expect(api.workspace).not.toHaveBeenCalled();
+    grantAccess();
+    retry!.click();
+    await vi.waitFor(() => {
+      harness.detectChanges();
+      expect(api.workspace).toHaveBeenCalledExactlyOnceWith(12);
+    });
+    expect(invalidate).toHaveBeenCalledExactlyOnceWith(12);
+    expect(router.url).toBe(url);
+    expect(harness.routeNativeElement?.querySelector("app-program-management-header")).toBeTruthy();
   });
 });

@@ -31,3 +31,17 @@
 .program-launch-controls .ui-alert {
   @include program-management-controls.status-notice;
 }
+
+:is(.participants, .program-projects) app-pagination .ui-button.ui-button {
+  @include program-management-controls.compact-action($mobile-padding: 12px);
+
+  color: inherit;
+  background: transparent;
+  border: 0;
+
+  &:disabled {
+    color: inherit;
+    cursor: not-allowed;
+    opacity: 1;
+  }
+}

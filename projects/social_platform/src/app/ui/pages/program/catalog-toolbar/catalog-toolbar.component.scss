@@ -18,6 +18,12 @@
   &__action {
     display: flex;
     align-items: center;
+
+    @media (max-width: 999px) {
+      app-button ::ng-deep .button--medium {
+        width: auto;
+      }
+    }
   }
 
   @media (max-width: 479px) {
@@ -34,6 +40,17 @@
       top: 0;
       right: 0;
     }
+  }
+}
+
+.creation-error {
+  margin-top: var(--ui-space-sm);
+  color: var(--ui-text);
+
+  a {
+    color: var(--accent-text);
+    text-decoration: underline;
+    text-underline-offset: 2px;
   }
 }
 

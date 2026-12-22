@@ -42,7 +42,8 @@ function evaluationRoute(path: string, section: EvaluationSection, canMatch?: Ca
         m => m.EvaluationManagementComponent,
       ),
     canDeactivate: [component => component.canLeave()],
-    runGuardsAndResolvers: "paramsOrQueryParamsChange",
+    // «Повторить» после отказа заново проверяет права на том же адресе.
+    runGuardsAndResolvers: "always",
   };
 }
 

@@ -110,7 +110,13 @@
             <span class="participants__order-compact" aria-hidden="true">
               {{ query().order === "activity_desc" ? "Активные ↑" : "Неактивные ↑" }}
             </span>
-            <span class="participants__order-chevron" aria-hidden="true"></span>
+            <i
+              appIcon
+              icon="chevron-down"
+              class="participants__order-chevron"
+              appSquare="16"
+              aria-hidden="true"
+            ></i>
           </button>
         </div>
       </div>
@@ -175,16 +181,17 @@
             <thead>
               <tr>
                 <th scope="col" class="participants__selection">
-                  <input
-                    #selectAll
-                    appChoice
-                    type="checkbox"
-                    aria-label="Выбрать всех участников по фильтрам"
-                    [checked]="allSelected"
-                    [indeterminate]="count > 0 && !allSelected"
-                    [disabled]="removalBusy()"
-                    (change)="selectAllMatching(selectAll.checked)"
-                  />
+                  <label
+                    ><input
+                      #selectAll
+                      appChoice
+                      type="checkbox"
+                      aria-label="Выбрать всех участников по фильтрам"
+                      [checked]="allSelected"
+                      [indeterminate]="count > 0 && !allSelected"
+                      [disabled]="removalBusy()"
+                      (change)="selectAllMatching(selectAll.checked)"
+                  /></label>
                 </th>
                 <th scope="col">№</th>
                 <th scope="col">Участник</th>
@@ -207,15 +214,16 @@
                 @let selected = isSelected(person.id);
                 <tr [class.participants__row-selected]="selected">
                   <td class="participants__row-pick">
-                    <input
-                      #selectRegistration
-                      appChoice
-                      type="checkbox"
-                      [checked]="selected"
-                      [attr.aria-label]="'Выбрать участника: ' + name"
-                      [disabled]="removalBusy()"
-                      (change)="toggleSelection(person.id, selectRegistration.checked)"
-                    />
+                    <label
+                      ><input
+                        #selectRegistration
+                        appChoice
+                        type="checkbox"
+                        [checked]="selected"
+                        [attr.aria-label]="'Выбрать участника: ' + name"
+                        [disabled]="removalBusy()"
+                        (change)="toggleSelection(person.id, selectRegistration.checked)"
+                    /></label>
                   </td>
                   <td data-label="№">{{ query().offset + i + 1 }}</td>
                   <td class="participants__name" data-label="Участник">

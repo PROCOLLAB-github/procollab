@@ -17,7 +17,8 @@ import { map } from "rxjs";
 import { AppRoutes } from "@api/paths/app-routes";
 import { programManagementStatus } from "@utils/program-deadlines";
 import { ProgramDetailMainUIInfoService } from "@api/program/facades/detail/ui/program-detail-main-ui-info.service";
-import { ButtonDirective, DialogHeaderComponent, StateComponent } from "@uilib";
+import { AlertDirective, ButtonDirective, DialogHeaderComponent } from "@uilib";
+import { GetProgramUseCase } from "@api/program/use-cases/get-program.use-case";
 import { ModalComponent } from "@ui/primitives/modal/modal.component";
 import { ManagementCriteriaComponent } from "./criteria/criteria.component";
 import { ManagementResultsComponent } from "./results/results.component";
@@ -32,7 +33,7 @@ import { EVALUATION_SECTIONS } from "./evaluation-sections";
     RouterLink,
     ButtonDirective,
     DialogHeaderComponent,
-    StateComponent,
+    AlertDirective,
     ModalComponent,
     ProgramManagementHeaderComponent,
     ManagementCriteriaComponent,
@@ -47,7 +48,8 @@ import { EVALUATION_SECTIONS } from "./evaluation-sections";
 export class EvaluationManagementComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly currentProgram = inject(ProgramDetailMainUIInfoService).program;
+  private readonly getProgram = inject(GetProgramUseCase);
+  protected readonly currentProgram = inject(ProgramDetailMainUIInfoService).program;
   private readonly routeProgramId = toSignal(
     this.route.paramMap.pipe(map(params => Number(params.get("programId")))),
   );
@@ -132,6 +134,16 @@ export class EvaluationManagementComponent {
     this.discardPending = new Promise(resolve => (this.finishDiscard = resolve));
     return this.discardPending;
   };
+
+  protected retryAccess(): void {
+    const id = this.routeProgramId();
+    if (!id || !Number.isSafeInteger(id) || id < 1) return;
+    this.getProgram.invalidate(id);
+    void this.router.navigateByUrl(this.router.url, {
+      onSameUrlNavigation: "reload",
+      replaceUrl: true,
+    });
+  }
 
   protected openSolutionExperts(programId: number): void {
     void this.router.navigateByUrl(AppRoutes.program.management(programId, "experts"));

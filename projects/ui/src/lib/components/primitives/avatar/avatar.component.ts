@@ -38,12 +38,14 @@ export class AvatarComponent {
   url = input.required<string | undefined>();
   readonly fallbackLabel = input<string>();
   private readonly failedUrl = signal<string | undefined>(undefined);
-  protected readonly showInitials = computed(
-    () => !!this.fallbackLabel() && (!this.url() || this.failedUrl() === this.url()),
+  protected readonly imageFailed = computed(() => !this.url() || this.failedUrl() === this.url());
+  protected readonly imageUrl = computed(() =>
+    this.imageFailed() ? this.placeholderUrl : this.url(),
   );
+  protected readonly showInitials = computed(() => !!this.fallbackLabel() && this.imageFailed());
 
   protected showFallback(): void {
-    if (this.fallbackLabel()) this.failedUrl.set(this.url());
+    this.failedUrl.set(this.url());
   }
 
   /** Размер аватара в пикселях */
@@ -70,5 +72,5 @@ export class AvatarComponent {
   onlineBadgeOffset = input(0);
 
   /** URL placeholder изображения по умолчанию */
-  placeholderUrl = "https://hwchamber.co.uk/wp-content/uploads/2022/04/avatar-placeholder.gif";
+  readonly placeholderUrl = "/assets/images/shared/avatar-placeholder.svg";
 }

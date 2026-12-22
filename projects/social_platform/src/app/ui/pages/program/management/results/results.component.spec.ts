@@ -263,6 +263,38 @@ describe("Результаты программы", () => {
       "Не удалось подготовить файл. Попробуйте ещё раз.",
     );
   });
+
+  it("сохраняет фокус на кнопке выгрузки до ошибки и закрывает окно по Escape", async () => {
+    const { fixture, component, api } = setup();
+    const incoming = new Subject<Blob>();
+    api.exportResults.mockReturnValue(incoming);
+    const trigger = fixture.nativeElement.querySelector(
+      'button[aria-label="Выгрузить результаты в Excel"]',
+    ) as HTMLButtonElement;
+    trigger.focus();
+    trigger.click();
+    fixture.detectChanges();
+
+    const download = () => document.querySelector<HTMLButtonElement>(".results__download")!;
+    await vi.waitFor(() => expect(download()).toBeTruthy());
+    download().focus();
+    download().click();
+    fixture.detectChanges();
+    expect(download().disabled).toBe(false);
+    expect(download().getAttribute("aria-disabled")).toBe("true");
+    download().click();
+    expect(api.exportResults).toHaveBeenCalledTimes(1);
+
+    incoming.error(new Error("offline"));
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(download());
+    expect(download().getAttribute("aria-disabled")).toBeNull();
+    expect(download().textContent?.trim()).toBe("Повторить выгрузку");
+    download().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    fixture.detectChanges();
+    expect(component.modal()).toBeNull();
+    await vi.waitFor(() => expect(document.activeElement).toBe(trigger));
+  });
   it("показывает сохраненные оценки только после раскрытия проекта", () => {
     const { fixture, component } = setup();
     component.toggle(1);

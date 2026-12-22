@@ -38,6 +38,31 @@ describe("ManagedProgramsComponent", () => {
       expect(router.parseUrl(router.url).queryParams).toEqual({ search: "новый", offset: "10" }),
     );
   });
+  it("offers a full reload of the filtered catalog if the creation page fails to load", async () => {
+    api.capabilities.mockReturnValueOnce(of({ canCreateProgram: true }));
+    const harness = await RouterTestingHarness.create();
+    const url = "/managed?search=QA&offset=10";
+    await harness.navigateByUrl(url, ManagedProgramsComponent);
+    const page = harness.routeNativeElement!;
+    const navigate = vi
+      .spyOn(TestBed.inject(Router), "navigateByUrl")
+      .mockRejectedValueOnce(new TypeError("Failed to fetch dynamically imported module"))
+      .mockResolvedValueOnce(true);
+    const create = page.querySelector<HTMLButtonElement>(".catalog-toolbar app-button button")!;
+    create.click();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    const alert = page.querySelector('[role="alert"]')!;
+    expect(alert.textContent).toContain("Не удалось загрузить форму создания программы");
+    expect(alert.querySelector("a")?.getAttribute("href")).toBe(url);
+    expect(navigate).toHaveBeenCalledExactlyOnceWith("/office/program/create", {
+      state: { returnUrl: url },
+    });
+    create.click();
+    harness.detectChanges();
+    expect(page.querySelector('[role="alert"]')).toBeNull();
+    expect(navigate).toHaveBeenCalledTimes(2);
+  });
   it("does not offer creation when the separate permission is absent", async () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl("/managed", ManagedProgramsComponent);
