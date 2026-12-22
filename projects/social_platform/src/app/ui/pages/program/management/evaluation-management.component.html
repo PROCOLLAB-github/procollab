@@ -1,5 +1,10 @@
 <!-- @format -->
-<main #layout class="evaluation-management" aria-label="Оценивание">
+<main
+  #layout
+  class="evaluation-management"
+  [class.program-launch-controls]="!program()"
+  aria-label="Оценивание"
+>
   @if (program(); as program) {
     <app-program-management-header
       [programId]="program.id"

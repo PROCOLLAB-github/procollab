@@ -69,7 +69,7 @@
           [class.project__inner--program-fields]="editingStep() === 'main' && programFieldsInMain()"
         >
           @if (editingStep() === "main") {
-            @defer {
+            @defer (on immediate) {
               <app-project-main-step
                 style="width: 100%"
                 [class.program-application]="!!activeProgramLinkId()"
@@ -90,20 +90,20 @@
               />
             }
           } @else if (editingStep() === "contacts") {
-            @defer {
+            @defer (on immediate) {
               <app-project-partner-resources-step
                 style="width: 100%"
               ></app-project-partner-resources-step>
             }
           } @else if (editingStep() === "achievements") {
-            @defer {
+            @defer (on immediate) {
               <app-project-achievement-step
                 style="width: 100%"
                 [projSubmitInitiated]="projSubmitInitiated()"
               ></app-project-achievement-step>
             }
           } @else if (editingStep() === "vacancies") {
-            @defer {
+            @defer (on immediate) {
               <app-project-vacancy-step style="width: 100%"></app-project-vacancy-step>
             }
           } @else if (editingStep() === "team") {
@@ -211,7 +211,7 @@
           [class.project__inner--program-fields]="editingStep() === 'main' && programFieldsInMain()"
         >
           @if (editingStep() === "main") {
-            @defer {
+            @defer (on immediate) {
               <app-project-main-step
                 style="width: 100%"
                 [class.program-application]="!!activeProgramLinkId()"
@@ -232,20 +232,20 @@
               />
             }
           } @else if (editingStep() === "contacts") {
-            @defer {
+            @defer (on immediate) {
               <app-project-partner-resources-step
                 style="width: 100%"
               ></app-project-partner-resources-step>
             }
           } @else if (editingStep() === "achievements") {
-            @defer {
+            @defer (on immediate) {
               <app-project-achievement-step
                 style="width: 100%"
                 [projSubmitInitiated]="projSubmitInitiated()"
               ></app-project-achievement-step>
             }
           } @else if (editingStep() === "vacancies") {
-            @defer {
+            @defer (on immediate) {
               <app-project-vacancy-step style="width: 100%"></app-project-vacancy-step>
             }
           } @else if (editingStep() === "team") {

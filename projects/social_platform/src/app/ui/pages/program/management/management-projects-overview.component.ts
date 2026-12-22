@@ -27,7 +27,7 @@ import { SolutionApplicationsComponent } from "./solution-applications/solution-
   ],
   template: `
     @if (accessDenied()) {
-      <main class="solution-management">
+      <main class="solution-management program-launch-controls">
         <section appAlert="error" role="alert">
           <h2>
             {{

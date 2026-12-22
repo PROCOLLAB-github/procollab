@@ -129,6 +129,16 @@
     text-align: right;
   }
 
+  @media (min-width: 1000px) {
+    &__table .program-projects__pick {
+      @include program-management-controls.row-choice;
+    }
+
+    &__table .program-projects__name {
+      padding-block: 8px;
+    }
+  }
+
   &__selected {
     background: var(--light-gray);
   }

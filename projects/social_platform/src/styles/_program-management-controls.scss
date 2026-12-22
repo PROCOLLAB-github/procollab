@@ -22,6 +22,23 @@
   font-size: var(--program-type-field-size);
 }
 
+@mixin row-choice {
+  padding: 0;
+
+  label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    cursor: pointer;
+  }
+
+  input {
+    margin: 0;
+    accent-color: var(--accent);
+  }
+}
+
 @mixin export-trigger {
   display: inline-flex;
   flex-shrink: 0;

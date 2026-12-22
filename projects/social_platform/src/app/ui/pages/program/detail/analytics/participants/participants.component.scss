@@ -193,6 +193,16 @@ app-program-management-participants {
   }
 
   @media (min-width: 1000px) {
+    &__table .participants__selection,
+    &__table .participants__row-pick {
+      @include program-management-controls.row-choice;
+    }
+
+    &__name a {
+      display: inline-block;
+      padding-block: 4px;
+    }
+
     &__table td.participants__row-actions {
       padding: 4px;
       text-align: right;

@@ -92,6 +92,7 @@
 
 :root:has(
 app-program,
+app-public-program-registration,
 .program-application-editor,
 .info__body--program,
 app-program-management-projects-overview,
@@ -209,6 +210,7 @@ app-program-preview-toolbar
 @media (max-width: 999px) {
   :root:has(
   app-program,
+  app-public-program-registration,
   .program-application-editor,
   .info__body--program,
   app-program-management-projects-overview,
