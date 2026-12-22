@@ -302,6 +302,13 @@ small {
 .results__download {
   justify-self: end;
   min-width: 180px;
+
+  &.ui-button.ui-button[aria-busy="true"] {
+    cursor: not-allowed;
+    background: var(--button-color);
+    border-color: var(--button-color);
+    opacity: var(--ui-disabled-opacity);
+  }
 }
 
 .results__filter-label {

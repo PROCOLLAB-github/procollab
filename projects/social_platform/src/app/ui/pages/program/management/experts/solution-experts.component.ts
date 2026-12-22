@@ -112,6 +112,7 @@ import { ExpertQuotaComponent } from "./expert-quota.component";
     "../program-native-choice.scss",
     "./expert-table.scss",
     "./experts.component.scss",
+    "./solution-experts.component.scss",
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

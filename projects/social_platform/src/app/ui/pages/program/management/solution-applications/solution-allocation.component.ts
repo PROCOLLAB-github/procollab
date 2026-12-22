@@ -34,7 +34,7 @@ import { ModalComponent } from "@ui/primitives/modal/modal.component";
     (openChange)="!$event && close()"
     ><section class="solution-dialog">
       <header>
-        <h2 id="solution-allocation-title">Назначить экспертов</h2>
+        <h2 #title id="solution-allocation-title" tabindex="-1">Назначить экспертов</h2>
         <button
           appButton="icon"
           type="button"
@@ -69,7 +69,12 @@ import { ModalComponent } from "@ui/primitives/modal/modal.component";
       }
       @if (error()) {
         <p appAlert="error" role="alert">{{ error() }}</p>
-        <button appButton="secondary" type="button" [disabled]="busy()" (click)="load()">
+        <button
+          appButton="secondary"
+          type="button"
+          [disabled]="busy()"
+          (click)="title.focus({ preventScroll: true }); load()"
+        >
           Обновить данные
         </button>
       }
@@ -95,7 +100,7 @@ import { ModalComponent } from "@ui/primitives/modal/modal.component";
             appButton="primary"
             type="button"
             [disabled]="busy() || !!plan()?.shortages?.length"
-            (click)="confirm()"
+            (click)="title.focus({ preventScroll: true }); confirm()"
           >
             Подтвердить назначения
           </button>
@@ -105,7 +110,7 @@ import { ModalComponent } from "@ui/primitives/modal/modal.component";
             type="button"
             [disabled]="loading() || busy() || !selected().size || !revision()"
             data-program-guide="allocation-review"
-            (click)="preview()"
+            (click)="title.focus({ preventScroll: true }); preview()"
           >
             Проверить назначения
           </button>
