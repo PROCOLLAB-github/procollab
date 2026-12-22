@@ -139,6 +139,7 @@ describe("Редактор анкеты регистрации", () => {
     close.click();
     await fixture.whenStable();
     expect(confirm).toHaveBeenCalledOnce();
+    expect(confirm).toHaveBeenCalledWith();
     expect(component.dialog()).toBe("field");
     expect(component.editor.controls.label.value).toBe("Новое название");
     expect(api.save).not.toHaveBeenCalled();

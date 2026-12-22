@@ -218,12 +218,7 @@ export class ManagementRegistrationComponent {
       this.open("field");
       return;
     }
-    if (
-      dialog === "field" &&
-      this.editorDirty() &&
-      !(await this.confirmDiscard()("Изменения поля анкеты будут потеряны."))
-    )
-      return;
+    if (dialog === "field" && this.editorDirty() && !(await this.confirmDiscard()())) return;
     if (
       dialog === "connection" &&
       this.connectionForm.dirty &&

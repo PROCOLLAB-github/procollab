@@ -317,7 +317,7 @@
             [savingExternalLink]="saving()"
             [externalLink]="program.registrationLink ?? null"
             [externalLinkDirty]="registration.dirty"
-            [confirmDiscard]="confirmDiscardRegistrationField"
+            [confirmDiscard]="confirmDiscardChanges"
             (materials)="openMaterials()"
           >
             <form
@@ -346,7 +346,7 @@
         @case ("organizers") {
           <app-management-organizers
             [programId]="program.id"
-            [confirmDiscard]="confirmDiscardInvitation"
+            [confirmDiscard]="confirmDiscardChanges"
             (accessRemoved)="leaveOrganizers()"
           />
         }
@@ -354,7 +354,7 @@
           @if (program.solutionStorageMode === "solution") {
             <app-management-solution-form
               [programId]="program.id"
-              [confirmDiscard]="confirmDiscardProjectField"
+              [confirmDiscard]="confirmDiscardChanges"
               (statusChange)="solutionFormStatus.set($event)"
               (saved)="refreshSolutionSettingsVersion(program.id)"
             />
@@ -362,7 +362,7 @@
             <app-management-project-form
               [programId]="program.id"
               [focusCases]="focusCases()"
-              [confirmDiscard]="confirmDiscardProjectField"
+              [confirmDiscard]="confirmDiscardChanges"
               (savedAt)="updateVersion($event)"
               (materials)="materialsRequested()"
             />
