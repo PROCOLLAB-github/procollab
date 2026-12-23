@@ -28,6 +28,7 @@ import {
 import { A11yModule } from "@angular/cdk/a11y";
 import { CdkMenuModule } from "@angular/cdk/menu";
 import { programManagementStatus } from "@utils/program-deadlines";
+import { DEFAULT_IMAGE_FRAME, programImageFraming } from "@utils/program-branding";
 import { FileService } from "@corelib";
 import {
   AlertDirective,
@@ -103,7 +104,6 @@ interface BrandEdit {
   file?: File;
   uploadedUrl?: string;
 }
-const DEFAULT_IMAGE_FRAME: ProgramImageFrame = { x: 50, y: 50, zoom: 1 };
 const IMAGE_MIME_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const IMAGE_MAX_SIZE_MB = 10;
 const DATE_FIELDS = [
@@ -677,24 +677,25 @@ export class ProgramLaunchSettingsComponent {
         url = response.url;
         this.crop.set({ ...edit, uploadedUrl: url });
       }
-      const imageFraming = asset.frame
-        ? {
-            ...this.basic.controls.imageFraming.value,
-            [asset.frame]: remove ? DEFAULT_IMAGE_FRAME : this.cropFrame(),
-          }
-        : undefined;
+      const imageFraming = programImageFraming(program.imageFraming);
+      if (asset.frame) {
+        imageFraming[asset.frame] = remove ? { ...DEFAULT_IMAGE_FRAME } : this.cropFrame();
+        if (asset.frame === "cover" && (remove || edit.file) && !program.mobileCoverImageAddress)
+          imageFraming.mobileCover = { ...DEFAULT_IMAGE_FRAME };
+      }
       const updated = await firstValueFrom(
         this.api
           .updateSettings(program.id, "basic", {
             expectedUpdatedAt: program.updatedAt,
             [asset.key]: url,
-            ...(imageFraming ? { imageFraming } : {}),
+            ...(asset.frame ? { imageFraming } : {}),
           })
           .pipe(takeUntilDestroyed(this.destroy)),
       );
       this.program.set(updated);
       this.basic.controls[asset.key].setValue(updated[asset.key] ?? "");
-      this.basic.controls.imageFraming.setValue(updated.imageFraming ?? {});
+      if (asset.frame)
+        this.basic.controls.imageFraming.setValue(programImageFraming(updated.imageFraming));
       this.saved.set(true);
       succeeded = true;
     } catch (error) {

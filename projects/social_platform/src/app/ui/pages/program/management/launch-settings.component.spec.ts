@@ -346,7 +346,11 @@ describe("Program release settings", () => {
       expect(api.updateSettings).toHaveBeenLastCalledWith(8, "basic", {
         expectedUpdatedAt: "program-version",
         coverImageAddress: "https://event.example/new.png",
-        imageFraming: { cover: { x: 70, y: 30, zoom: 2 } },
+        imageFraming: {
+          cover: { x: 70, y: 30, zoom: 2 },
+          mobileCover: { x: 50, y: 50, zoom: 1 },
+          logo: { x: 50, y: 50, zoom: 1 },
+        },
       });
       expect(component.basic.controls.name.value).toBe("Несохранённое название");
       expect(component.basic.controls.name.dirty).toBe(true);
@@ -358,6 +362,66 @@ describe("Program release settings", () => {
       objectUrl.mockRestore();
       releaseUrl.mockRestore();
     }
+  });
+
+  it.each([0, 1, 2])("сохраняет кадр изображения %i и остальные настройки", async index => {
+    const { component, api } = setup("basic");
+    const asset = component.brandAssets[index];
+    const old = {
+      cover: { x: 1, y: 2, zoom: 1 },
+      mobileCover: { x: 36, y: 60, zoom: 1.1 },
+      logo: { x: 30, y: 45, zoom: 2 },
+    };
+    const url = "https://event.example/image.png";
+    const next = { x: 61, y: 29, zoom: 1.5 };
+    component.program.set({ ...component.program()!, imageFraming: old });
+    component.basic.controls[asset.key].setValue(url);
+    component.basic.controls.imageFraming.setValue(old);
+    component.openCrop(asset);
+    component.cropReady.set(true);
+    component.cropFrame.set(next);
+    await component.saveBrandAsset();
+    expect(api.updateSettings).toHaveBeenCalledExactlyOnceWith(8, "basic", {
+      expectedUpdatedAt: "program-version",
+      [asset.key]: url,
+      imageFraming: { ...old, [asset.frame!]: next },
+    });
+    expect(old[asset.frame!]).not.toEqual(next);
+  });
+
+  it.each([true, false])(
+    "при удалении обложки учитывает отдельную мобильную версию (%s)",
+    async separate => {
+      const { component, api } = setup("basic");
+      const mobileCover = { x: 13, y: 56, zoom: 1.3 };
+      const center = { x: 50, y: 50, zoom: 1 };
+      component.program.set({
+        ...component.program()!,
+        mobileCoverImageAddress: separate ? "https://event.example/mobile.png" : null,
+        imageFraming: { mobileCover },
+      });
+      component.basic.controls.coverImageAddress.setValue("https://event.example/cover.png");
+      component.openCrop(component.brandAssets[0]);
+      await component.saveBrandAsset(true);
+      expect(api.updateSettings).toHaveBeenCalledExactlyOnceWith(8, "basic", {
+        expectedUpdatedAt: "program-version",
+        coverImageAddress: null,
+        imageFraming: { cover: center, mobileCover: separate ? mobileCover : center, logo: center },
+      });
+    },
+  );
+
+  it("сохраняет баннер регистрации без изменения кадров", async () => {
+    const { component, api } = setup("basic");
+    const url = "https://event.example/banner.png";
+    component.basic.controls.advertisementImageAddress.setValue(url);
+    component.openCrop(component.brandAssets[3]);
+    component.cropReady.set(true);
+    await component.saveBrandAsset();
+    expect(api.updateSettings).toHaveBeenCalledExactlyOnceWith(8, "basic", {
+      expectedUpdatedAt: "program-version",
+      advertisementImageAddress: url,
+    });
   });
 
   it("открывает редактор обложки в одном диалоге и закрывает его без пустого окна", async () => {
