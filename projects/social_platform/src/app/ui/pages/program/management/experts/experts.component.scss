@@ -9,14 +9,14 @@
 }
 
 .ui-button.ui-button {
-  @include ui-foundation.button;
   @include program-management-controls.compact-action($mobile-padding: 12px);
 }
 
-.ui-field {
-  @include ui-foundation.control;
-  @include program-management-controls.field-text;
+.experts__export.ui-button.ui-button {
+  @include program-management-controls.export-trigger;
+}
 
+.ui-field {
   width: 100%;
 }
 
@@ -120,6 +120,11 @@
   }
 }
 
+.experts__search {
+  width: 100%;
+  min-width: 0;
+}
+
 .experts__people-actions {
   display: flex;
   gap: 8px;
@@ -141,7 +146,8 @@
 }
 
 .experts__filter-dialog {
-  width: min(432px, calc(100vw - 72px));
+  width: 432px;
+  max-width: 100%;
 }
 
 .experts__filter-actions {

@@ -225,6 +225,11 @@ describe("Список проектов программы", () => {
     expectProjects().flush({ ...allProjects, count: 21, next: "/next/" });
     harness.detectChanges();
 
+    const mobile = host().querySelector(".program-projects__bulk-mobile")!;
+    expect(mobile.textContent?.trim()).toBe("Все проекты");
+    expect(mobile.querySelector("input")?.getAttribute("aria-label")).toBe(
+      "Выбрать все проекты по фильтрам",
+    );
     const header = () =>
       host().querySelector<HTMLInputElement>(
         'thead input[aria-label="Выбрать все проекты по фильтрам"]',

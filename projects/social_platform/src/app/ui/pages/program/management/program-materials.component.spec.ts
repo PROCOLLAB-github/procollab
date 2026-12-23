@@ -120,7 +120,7 @@ describe("Материалы программы", () => {
       file: null,
     });
     expect(api.list).toHaveBeenCalledTimes(2);
-    expect(host.textContent).toContain("Материал сохранён");
+    expect(host.querySelector('[role="status"]')?.textContent).toContain("Изменения сохранены.");
   });
 
   it("keeps the edited title and replacement file after a conflict and retries with the current revision", async () => {

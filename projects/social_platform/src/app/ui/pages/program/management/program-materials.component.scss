@@ -1,5 +1,6 @@
 /** @format */
 @use "styles/program-management-controls";
+@use "styles/ui-foundation";
 
 :host {
   display: block;
@@ -25,7 +26,12 @@
   background: var(--light-white);
   border-radius: 15px;
 
+  @media (max-width: 999px) {
+    padding: 16px;
+  }
+
   .ui-button.ui-button {
+    @include ui-foundation.button;
     @include program-management-controls.compact-action($mobile-padding: 12px);
   }
 }
@@ -187,6 +193,7 @@ h3 {
 
 .materials__info p {
   margin-top: 4px;
+  font-size: 12px;
   line-height: 1.5;
   color: var(--grey-for-text);
 

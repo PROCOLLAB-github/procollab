@@ -84,7 +84,12 @@ type ExpertStatusFilter = ExpertRow["status"] | "all";
     StateComponent,
   ],
   templateUrl: "./experts.component.html",
-  styleUrls: ["./expert-table.scss", "./experts.component.scss"],
+  styleUrls: [
+    "../program-native-button.scss",
+    "../program-native-field.scss",
+    "./expert-table.scss",
+    "./experts.component.scss",
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ManagementExpertsComponent {

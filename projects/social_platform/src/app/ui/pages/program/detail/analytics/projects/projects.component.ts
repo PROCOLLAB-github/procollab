@@ -54,7 +54,6 @@ import {
   IconComponent,
   PaginationComponent,
   StateComponent,
-  TableDirective,
 } from "@uilib";
 import { ModalComponent } from "@ui/primitives/modal/modal.component";
 import {
@@ -150,7 +149,6 @@ interface ProjectsExportRequest {
     RowActionsComponent,
     ProgramManagementHeaderComponent,
     StateComponent,
-    TableDirective,
   ],
   templateUrl: "./projects.component.html",
   host: { "(document:keydown.escape)": "dismissTeamOnEscape($event)" },

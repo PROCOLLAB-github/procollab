@@ -7,7 +7,12 @@ import { ModalComponent } from "./modal.component";
 
 @Component({
   template: `
-    <app-modal [open]="open()" [labelledBy]="labelledBy()" (openChange)="onOpenChange($event)">
+    <app-modal
+      [open]="open()"
+      [size]="size()"
+      [labelledBy]="labelledBy()"
+      (openChange)="onOpenChange($event)"
+    >
       <div class="content">Hello, world!</div>
     </app-modal>
   `,
@@ -16,6 +21,7 @@ import { ModalComponent } from "./modal.component";
 class TestHostComponent {
   @ViewChild(ModalComponent) modalComponent!: ModalComponent;
   readonly open = signal(false);
+  readonly size = signal<"small" | "medium" | "large">("medium");
   readonly labelledBy = signal<string | undefined>(undefined);
   onOpenChange(value: boolean) {
     this.open.set(value);
@@ -46,12 +52,14 @@ describe("ModalComponent", () => {
 
   it("enables named dialog semantics and Escape only when requested", async () => {
     hostComponent.labelledBy.set("dialog-title");
+    hostComponent.size.set("small");
     hostComponent.open.set(true);
     fixture.detectChanges();
     await new Promise(resolve => setTimeout(resolve, 0));
     fixture.detectChanges();
     const overlay = TestBed.inject(OverlayContainer).getContainerElement();
     const dialog = overlay.querySelector('[role="dialog"]')!;
+    expect(dialog.classList.contains("modal__body--small")).toBe(true);
     expect(dialog.getAttribute("aria-labelledby")).toBe("dialog-title");
     expect(dialog.getAttribute("aria-modal")).toBe("true");
     dialog.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
@@ -59,12 +67,14 @@ describe("ModalComponent", () => {
   });
 
   it("keeps the legacy Escape behavior when accessible mode is not enabled", async () => {
+    hostComponent.size.set("large");
     hostComponent.open.set(true);
     fixture.detectChanges();
     await new Promise(resolve => setTimeout(resolve, 0));
     fixture.detectChanges();
     const overlay = TestBed.inject(OverlayContainer).getContainerElement();
     expect(overlay.querySelector('[role="dialog"]')).toBeNull();
+    expect(overlay.querySelector(".modal__body--large")).not.toBeNull();
     overlay
       .querySelector(".modal__body")!
       .dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));

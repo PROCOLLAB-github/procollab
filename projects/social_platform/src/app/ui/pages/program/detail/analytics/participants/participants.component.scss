@@ -193,12 +193,12 @@ app-program-management-participants {
     }
   }
 
-  @media (min-width: 1000px) {
-    &__table .participants__selection,
-    &__table .participants__row-pick {
-      @include program-management-controls.row-choice;
-    }
+  &__table .participants__selection,
+  &__table .participants__row-pick {
+    @include program-management-controls.row-choice;
+  }
 
+  @media (min-width: 1000px) {
     &__name a {
       display: inline-block;
       padding-block: 4px;
@@ -220,6 +220,10 @@ app-program-management-participants {
 
   &__row-actions .row-actions__trigger.ui-button.ui-button {
     color: var(--black);
+
+    @media (max-width: 999px) {
+      color: var(--accent);
+    }
 
     @media (min-width: 1000px) and (pointer: fine) {
       width: 36px;
@@ -255,6 +259,10 @@ app-program-management-participants {
     padding-bottom: 220px;
     margin: 24px 20px 40px;
 
+    &__list {
+      padding: 16px;
+    }
+
     &__bulk {
       grid-template-columns: 44px minmax(0, 1fr) 32px;
 
@@ -283,6 +291,8 @@ app-program-management-participants {
     &__toolbar-actions {
       flex-wrap: wrap;
       gap: 8px;
+
+      .ui-button.ui-button { gap: 4px; }
     }
 
     &__mobile-selection,
@@ -308,8 +318,9 @@ app-program-management-participants {
 
       tr {
         display: grid;
-        grid-template-columns: 32px minmax(0, 1fr) 44px;
+        grid-template-columns: 32px minmax(0, 1fr) 36px;
         gap: 4px 8px;
+        align-items: start;
         padding: 12px 0;
         border-bottom: 1px solid var(--medium-grey-for-outline);
       }
@@ -339,9 +350,30 @@ app-program-management-participants {
         align-self: center;
       }
 
-      .participants__row-pick { grid-column: 1; }
-      .participants__name { grid-column: 2; }
-      .participants__row-actions { grid-column: 3; }
+      .participants__row-pick {
+        grid-column: 1;
+        align-self: start;
+
+        label { justify-content: start; }
+      }
+
+      .participants__name {
+        grid-column: 2;
+        padding: 0;
+
+        a {
+          display: inline-block;
+          padding-block: 4px;
+        }
+      }
+
+      .participants__row-actions {
+        display: flex;
+        grid-column: 3;
+        align-self: start;
+        justify-content: end;
+        padding: 4px;
+      }
     }
   }
 
@@ -412,11 +444,14 @@ app-program-management-participants {
 }
 
 .participants-filters {
+  font-size: 12px;
   line-height: normal;
 
   select.ui-field.ui-field {
-    padding-block: 12px;
-    line-height: normal;
+    font: inherit;
+    color: inherit;
+    background-color: transparent;
+    border-color: var(--medium-grey-for-outline);
   }
 }
 
