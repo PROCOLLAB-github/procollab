@@ -69,6 +69,26 @@ describe("Панель отчетов: интерфейс", () => {
     )!;
   }
 
+  it("в списке программ ждет выбора и позволяет выбрать первую программу", () => {
+    fixture.destroy();
+    session.setPage(null);
+    fixture = TestBed.createComponent(ReportAssistantPanelComponent);
+    element = fixture.nativeElement;
+    fixture.detectChanges();
+
+    const select = element.querySelector<HTMLSelectElement>("#report-program")!;
+    expect(select.value).toBe("");
+    expect(select.selectedOptions[0].textContent?.trim()).toBe("Выберите программу");
+    expect(element.querySelector("textarea")).toBeNull();
+    select.value = String(allowedPrograms[0].id);
+    select.dispatchEvent(new Event("change"));
+    fixture.detectChanges();
+    expect(session.selected()?.id).toBe(allowedPrograms[0].id);
+    expect(select.value).toBe(String(allowedPrograms[0].id));
+    expect(element.querySelector("textarea")).not.toBeNull();
+    expect(query).not.toHaveBeenCalled();
+  });
+
   it("подставляет пример в поле, сворачивает панель и сохраняет черновик", () => {
     button("Сколько участников в программе?").click();
     fixture.detectChanges();
