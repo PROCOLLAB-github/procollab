@@ -31,7 +31,7 @@
         @for (check of state.checks; track check.code) {
           <div class="launch__check">
             <div>
-              <h3>{{ check.code === "cases" ? "Настройка сдачи решений" : check.title }}</h3>
+              <h3>{{ check.title }}</h3>
               <p [class.launch__ready]="check.ready">{{ check.ready ? "Готово" : check.detail }}</p>
             </div>
             <div class="launch__check-action">
@@ -46,8 +46,7 @@
                 [attr.data-program-guide]="'launch-check-' + check.code"
                 [attr.aria-label]="
                   check.ready
-                    ? 'Изменить: ' +
-                      (check.code === 'cases' ? 'Настройка сдачи решений' : check.title)
+                    ? 'Изменить: ' + check.title
                     : check.code === 'registration'
                       ? 'Настроить регистрацию'
                       : check.code === 'cases'

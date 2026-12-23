@@ -281,7 +281,7 @@ export class ProgramMaterialsComponent implements OnInit {
         ),
       );
       this.editing.set(null);
-      this.savedMessage.set("Материал сохранён.");
+      this.savedMessage.set("Изменения сохранены.");
     });
   }
 

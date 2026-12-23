@@ -48,7 +48,6 @@ import {
   IconComponent,
   PaginationComponent,
   StateComponent,
-  TableDirective,
 } from "@uilib";
 import { ModalComponent } from "@ui/primitives/modal/modal.component";
 import { RowAction, RowActionsComponent } from "@ui/primitives/row-actions/row-actions.component";
@@ -102,7 +101,6 @@ const ACTIVITY_ORDER = [
     RouterLink,
     RowActionsComponent,
     StateComponent,
-    TableDirective,
   ],
   templateUrl: "./participants.component.html",
   styleUrl: "./participants.component.scss",

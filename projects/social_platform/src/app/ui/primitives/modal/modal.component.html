@@ -14,6 +14,8 @@
         [cdkTrapFocusAutoCapture]="true"
         (keydown.escape)="onEscape($event)"
         [class.modal__body--gradient]="color() === 'gradient'"
+        [class.modal__body--small]="size() === 'small'"
+        [class.modal__body--large]="size() === 'large'"
       >
         <ng-container [ngTemplateOutlet]="contentTemplate"></ng-container>
       </div>
@@ -21,6 +23,8 @@
       <div
         class="modal__body {{ bodyClass() ?? '' }}"
         [class.modal__body--gradient]="color() === 'gradient'"
+        [class.modal__body--small]="size() === 'small'"
+        [class.modal__body--large]="size() === 'large'"
       >
         <ng-container [ngTemplateOutlet]="contentTemplate"></ng-container>
       </div>

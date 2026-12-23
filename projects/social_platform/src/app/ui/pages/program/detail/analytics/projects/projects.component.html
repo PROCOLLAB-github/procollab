@@ -97,14 +97,15 @@
               #mobileBulk
               appChoice
               type="checkbox"
+              aria-label="Выбрать все проекты по фильтрам"
               [checked]="allBulkSelected()"
               [indeterminate]="!!bulkSelection().size && !allBulkSelected()"
               [disabled]="bulkSelecting()"
               (change)="selectAllBulk(mobileBulk.checked)"
             />
-            Выбрать все проекты по фильтрам
+            Все проекты
           </label>
-          <table appTable class="program-projects__table">
+          <table class="program-projects__table">
             <caption class="program-projects__sr">
               Проекты программы.
             </caption>
@@ -155,7 +156,7 @@
                     teamProject()?.programProjectId === row.programProjectId
                   "
                 >
-                  <td data-label="Выбрать" class="program-projects__pick">
+                  <td class="program-projects__pick">
                     <label
                       ><input
                         #rowBulk

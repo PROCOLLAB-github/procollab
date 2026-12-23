@@ -593,6 +593,11 @@ describe("Список участников программы", () => {
     expectPage(0, "Котова").flush({ ...emptyPage, count: 21, results: [participant] });
     harness.detectChanges();
     const root = harness.routeNativeElement!;
+    const mobile = root.querySelector(".participants__mobile-selection label")!;
+    expect(mobile.textContent?.trim()).toBe("Все участники");
+    expect(mobile.querySelector("input")?.getAttribute("aria-label")).toBe(
+      "Выбрать всех участников по фильтрам",
+    );
     const selectAll = () =>
       root.querySelector<HTMLInputElement>(
         'thead [aria-label="Выбрать всех участников по фильтрам"]',

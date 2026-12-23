@@ -158,6 +158,9 @@ describe("Подготовка программы к запуску", () => {
     expect(queryParams.get("tab")).toBe("project-form");
     expect(queryParams.get("focus")).toBe("cases");
     expect(queryParams.get("return")).toBe("launch");
+    expect(caseLink.closest(".launch__check")?.querySelector("h3")?.textContent).toBe(
+      caseCheck.title,
+    );
     expect(host.textContent).toContain(caseCheck.detail);
     expect(host.textContent).toContain("3 из 4 готово");
     expect(publish.disabled).toBe(true);
@@ -170,6 +173,7 @@ describe("Подготовка программы к запуску", () => {
     });
     fixture.detectChanges();
     expect(host.textContent).toContain("4 из 4 готово");
+    expect(host.querySelector('[aria-label="Изменить: Кейсы программы"]')).not.toBeNull();
     expect(publish.disabled).toBe(false);
   });
 

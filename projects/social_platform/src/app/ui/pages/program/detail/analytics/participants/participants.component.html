@@ -166,15 +166,16 @@
                 #selectMobile
                 appChoice
                 type="checkbox"
+                aria-label="Выбрать всех участников по фильтрам"
                 [checked]="allSelected"
                 [indeterminate]="count > 0 && !allSelected"
                 [disabled]="removalBusy()"
                 (change)="selectAllMatching(selectMobile.checked)"
               />
-              Выбрать всех участников по фильтрам
+              Все участники
             </label>
           </div>
-          <table appTable class="participants__table">
+          <table class="participants__table">
             <caption class="participants__sr">
               Участники программы
             </caption>

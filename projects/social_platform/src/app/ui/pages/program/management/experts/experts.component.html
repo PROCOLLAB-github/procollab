@@ -33,6 +33,7 @@
             <span class="experts__invite-short" aria-hidden="true">Пригласить</span>
           </button>
           <button
+            class="experts__export"
             appButton="icon"
             type="button"
             aria-label="Выгрузить экспертов в Excel"
@@ -81,14 +82,18 @@
         </button>
       }
       <div class="experts__toolbar">
-        <input
-          appField
-          type="search"
-          [formControl]="search"
-          maxlength="200"
-          [attr.aria-label]="tab() === 'experts' ? 'Поиск по имени или почте' : 'Поиск по названию'"
-          [placeholder]="tab() === 'experts' ? 'Имя или почта' : 'Название проекта'"
-        />
+        <label class="experts__search">
+          <span class="experts__sr">{{
+            tab() === "experts" ? "Поиск по имени или почте" : "Поиск по названию"
+          }}</span>
+          <input
+            appField
+            type="search"
+            [formControl]="search"
+            maxlength="200"
+            [placeholder]="tab() === 'experts' ? 'Имя или почта' : 'Название проекта'"
+          />
+        </label>
         <button
           type="button"
           appButton="secondary"
