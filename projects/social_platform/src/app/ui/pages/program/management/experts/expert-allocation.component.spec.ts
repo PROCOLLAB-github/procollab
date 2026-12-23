@@ -1,6 +1,6 @@
 /** @format */
 import { TestBed } from "@angular/core/testing";
-import { of } from "rxjs";
+import { delay, of } from "rxjs";
 import { EvaluationUseCase } from "@api/program/use-cases/evaluation.use-case";
 import { ExpertWorkspace } from "@domain/program/evaluation-workspace.model";
 import { ExpertAllocationComponent } from "./expert-allocation.component";
@@ -110,6 +110,48 @@ const setup = (currentWorkspace = workspace) => {
 };
 
 describe("Распределение экспертов", () => {
+  it.each(["empty", "complete", "preview"] as const)(
+    "сохраняет фокус в окне и закрывается по Escape после перехода к плану (%s)",
+    async mode => {
+      const assigned = {
+        expertId: 5,
+        name: "Ольга",
+        email: "olga@example.test",
+        completed: false,
+        protected: false,
+      };
+      const { fixture, button, click, calls } = setup({
+        ...workspace,
+        projects:
+          mode === "empty"
+            ? []
+            : [{ ...workspace.projects![0], experts: mode === "complete" ? [assigned] : [] }],
+        requiredEvaluators: 1,
+      });
+      const closed = vi.fn();
+      fixture.componentInstance.closed.subscribe(closed);
+      const plan = calls.previewExpertAllocation.getMockImplementation()!();
+      calls.previewExpertAllocation.mockReturnValue(plan.pipe(delay(0)));
+      await vi.waitFor(() =>
+        expect(document.querySelector("#expert-allocation-title")).toBeTruthy(),
+      );
+      button("Распределить автоматически").focus();
+      click("Распределить автоматически");
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(document.querySelector("#expert-allocation-title")?.textContent).toContain(
+          mode === "preview" ? "Предпросмотр распределения" : "Автоматическое распределение",
+        );
+      });
+      expect(document.activeElement?.closest('[role="dialog"]')).toBeTruthy();
+      document.activeElement?.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+      );
+      expect(closed).toHaveBeenCalledTimes(1);
+      expect(calls.applyExpertAllocation).not.toHaveBeenCalled();
+    },
+  );
+
   it("предлагает план только с подключёнными экспертами и применяет последний подписанный предпросмотр", async () => {
     const { fixture, click, calls, updated } = setup();
     await new Promise(resolve => setTimeout(resolve, 0));

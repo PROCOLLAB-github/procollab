@@ -216,6 +216,10 @@ app-program-preview-toolbar
     --grey-for-text: #706a73;
   }
 
+  input.ui-choice[type="checkbox"] {
+    accent-color: var(--accent);
+  }
+
   @media (max-width: 749px) {
     --ui-dialog-padding: 16px;
   }

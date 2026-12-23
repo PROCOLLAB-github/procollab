@@ -4,10 +4,12 @@ import {
   Component,
   computed,
   DestroyRef,
+  ElementRef,
   inject,
   input,
   output,
   signal,
+  viewChild,
 } from "@angular/core";
 import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
 import { NgTemplateOutlet } from "@angular/common";
@@ -69,6 +71,7 @@ export class ExpertAllocationComponent {
 
   private readonly api = inject(EvaluationUseCase);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly panel = viewChild.required<ElementRef<HTMLElement>>("panel");
   protected readonly step = signal<AllocationStep>("options");
   protected readonly plan = signal<ExpertAllocationPlan | null>(null);
   protected readonly pools = signal<ExpertCasePool[]>([]);
@@ -318,6 +321,7 @@ export class ExpertAllocationComponent {
   }
 
   protected show(step: AllocationStep): void {
+    this.focusPanel();
     this.error.set("");
     this.search.reset();
     this.step.set(step);
@@ -325,6 +329,11 @@ export class ExpertAllocationComponent {
 
   protected close(): void {
     if (!this.busy()) this.closed.emit();
+  }
+
+  private focusPanel(): void {
+    // Кнопка текущего шага исчезнет или станет недоступна на время расчёта.
+    this.panel().nativeElement.focus({ preventScroll: true });
   }
 
   private calculate(
@@ -338,6 +347,7 @@ export class ExpertAllocationComponent {
       ? [...new Set(pools.flatMap(pool => pool.expertIds))]
       : this.roster().map(expert => expert.id);
     if (!expertIds.length) return;
+    this.focusPanel();
     this.perform(
       this.api.previewExpertAllocation(this.programId(), {
         expertIds,
