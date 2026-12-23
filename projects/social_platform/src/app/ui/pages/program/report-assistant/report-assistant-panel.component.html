@@ -1,0 +1,249 @@
+<!-- @format -->
+
+<header class="reports-header">
+  <app-dialog-header
+    title="Отчеты по программе"
+    titleId="report-assistant-title"
+    closeLabel="Свернуть отчеты"
+    [initialFocusOnTitle]="true"
+    (closed)="dialog.close()"
+  ></app-dialog-header>
+
+  @if (session.programs().length > 1) {
+    <label class="program-label" for="report-program">Программа</label>
+    <select
+      #program
+      id="report-program"
+      class="ui-control program-select"
+      [value]="session.selected()?.id ?? ''"
+      [disabled]="session.checkingAccess()"
+      (change)="selectProgram(program)"
+    >
+      @if (!session.selected()) {
+        <option value="" disabled>Выберите программу</option>
+      }
+      @for (item of session.programs(); track item.id) {
+        <option [value]="item.id" [selected]="session.selected()?.id === item.id">
+          {{ item.name }}
+        </option>
+      }
+    </select>
+  } @else if (session.selected(); as program) {
+    <p class="program-label">Программа</p>
+    <p class="program-name">{{ program.name }}</p>
+  }
+
+  @if (
+    session.selected() &&
+    (session.turns().length || session.draft().trim() || session.action() || session.issue())
+  ) {
+    <button class="new-query" appButton="text" type="button" (click)="requestReset('new')">
+      Новый запрос
+    </button>
+  }
+  @if (session.mode() === "local") {
+    <p class="reports-muted">Тестовый режим без ИИ</p>
+  }
+</header>
+
+@if (confirmation(); as decision) {
+  <div class="draft-confirmation">
+    <p id="reports-draft-warning">
+      {{ decision === "new" ? "Начать новый запрос?" : "Сменить программу?" }} Черновик будет
+      удален.
+    </p>
+    <div class="report-actions" role="group" aria-labelledby="reports-draft-warning">
+      <button #keepDraft appButton="secondary" type="button" (click)="cancelReset()">
+        Сохранить черновик
+      </button>
+      <button appButton="danger" type="button" (click)="applyReset(decision)">
+        Удалить черновик
+      </button>
+    </div>
+  </div>
+}
+
+<div #log class="reports-log" (scroll)="recordScroll()">
+  @if (session.accessRevoked()) {
+    <p class="reports-error" role="alert">Доступ к отчетам по выбранной программе потерян.</p>
+  }
+  @if (session.loadingPrograms()) {
+    <p class="reports-muted" role="status">Обновляем список программ…</p>
+  } @else if (session.listError()) {
+    <p class="reports-error" role="alert">Не удалось загрузить список программ.</p>
+    <button appButton="secondary" type="button" (click)="session.loadPrograms()">Повторить</button>
+  } @else if (!session.programs().length) {
+    <p class="reports-muted">У вас нет программ с доступными отчетами.</p>
+  } @else if (!session.selected()) {
+    <p class="reports-muted">Выберите программу, чтобы задать вопрос.</p>
+  } @else if (!session.turns().length && !session.action() && !session.issue()) {
+    <section class="reports-welcome">
+      <h3>Какой отчет собрать?</h3>
+      <div class="report-actions">
+        @for (example of session.examples(); track example) {
+          <button appButton="secondary" type="button" (click)="fillExample(example)">
+            {{ example }}
+          </button>
+        }
+      </div>
+    </section>
+  }
+
+  <div class="report-turns" role="log" aria-label="Переписка" [hidden]="session.checkingAccess()">
+    @for (turn of session.turns(); track $index; let last = $last) {
+      <p class="report-question">{{ turn.question }}</p>
+      @if (turn.answer.message) {
+        <p class="report-answer">{{ turn.answer.message }}</p>
+      }
+      @if (last && turn.answer.kind === "clarify" && turn.answer.choices?.length) {
+        <div class="report-actions">
+          @for (choice of turn.answer.choices; track $index) {
+            <button
+              appButton="secondary"
+              type="button"
+              [disabled]="!!session.action()"
+              (click)="submit(undefined, choice)"
+            >
+              {{ choice }}
+            </button>
+          }
+        </div>
+      }
+      @if (turn.answer.report; as report) {
+        <article class="report-card">
+          <h3>{{ report.title }}</h3>
+          <dl class="report-details">
+            <dt>Период</dt>
+            <dd>{{ report.period }}</dd>
+            <dt>Сформировано</dt>
+            <dd>{{ report.generatedAt }}</dd>
+          </dl>
+          @if (report.filters.length) {
+            <ul class="report-notes" aria-label="Фильтры">
+              @for (item of report.filters; track $index) {
+                <li>{{ item }}</li>
+              }
+            </ul>
+          }
+          @if (report.rows.length) {
+            <div class="report-table-scroll" tabindex="0" role="region" aria-label="Таблица отчета">
+              <table [attr.aria-label]="report.title">
+                <thead>
+                  <tr>
+                    @for (column of report.columns; track $index) {
+                      <th scope="col">{{ column }}</th>
+                    }
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of report.rows; track $index) {
+                    <tr>
+                      @for (cell of row; track $index) {
+                        <td [class.report-number]="isNumber(cell)">{{ cell }}</td>
+                      }
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <p class="reports-muted">Всего: {{ report.total }}</p>
+          } @else {
+            <p class="reports-muted">За выбранный период данных нет.</p>
+          }
+          @if (report.notes.length) {
+            <ul class="report-notes">
+              @for (note of report.notes; track $index) {
+                <li>{{ note }}</li>
+              }
+            </ul>
+          }
+          <div class="report-actions">
+            <button
+              appButton="primary"
+              type="button"
+              [disabled]="!!session.action() || !!turn.fileExpired"
+              (click)="session.download($index)"
+            >
+              <i appIcon icon="download" appSquare="18" aria-hidden="true"></i>
+              Скачать Excel
+            </button>
+            @if (turn.answer.context) {
+              <button
+                appButton="secondary"
+                type="button"
+                [disabled]="!!session.action()"
+                (click)="session.refresh($index)"
+              >
+                Обновить
+              </button>
+            }
+          </div>
+          @if (turn.fileExpired) {
+            <p class="reports-muted">Срок хранения файла истек.</p>
+          }
+        </article>
+      }
+    }
+  </div>
+
+  @if (!session.checkingAccess() && session.action(); as action) {
+    @if (action.kind === "query") {
+      <p class="report-question">{{ action.message }}</p>
+    }
+  }
+</div>
+
+@if (session.selected()) {
+  <div class="reports-footer">
+    @if (session.action(); as action) {
+      <p class="reports-muted" role="status">
+        @switch (action.kind) {
+          @case ("query") {
+            Готовим ответ…
+          }
+          @case ("refresh") {
+            Обновляем отчет…
+          }
+          @case ("download") {
+            Загружаем Excel…
+          }
+        }
+      </p>
+    }
+    @if (!session.checkingAccess() && session.issue(); as issue) {
+      <div class="request-error">
+        <p class="reports-error" role="alert">{{ issue.message }}</p>
+        @if (issue.retry) {
+          <button appButton="secondary" type="button" (click)="retry()">Повторить</button>
+        }
+      </div>
+    }
+    <form class="reports-composer" (submit)="submit($event)">
+      <textarea
+        #composer
+        class="ui-control"
+        aria-label="Запрос на отчет"
+        placeholder="Опишите, что должно быть в отчете"
+        maxlength="400"
+        rows="2"
+        [value]="session.draft()"
+        (input)="session.draft.set(composer.value)"
+        (keydown)="composerKeydown($event)"
+      ></textarea>
+      <button
+        appButton="primary"
+        type="submit"
+        class="send-query"
+        aria-label="Отправить запрос"
+        [disabled]="
+          session.checkingAccess() ||
+          !!session.action() ||
+          !!confirmation() ||
+          !session.draft().trim()
+        "
+      >
+        <i appIcon icon="send" appSquare="20" aria-hidden="true"></i>
+      </button>
+    </form>
+  </div>
+}

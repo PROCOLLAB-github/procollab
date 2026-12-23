@@ -1,0 +1,239 @@
+/** @format */
+
+@use "styles/ui-foundation";
+
+button.ui-button {
+  @include ui-foundation.button;
+}
+
+.ui-control {
+  @include ui-foundation.control;
+}
+
+:host {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  width: min(var(--ui-dialog-md), 100vw);
+  height: 100dvh;
+  overflow: hidden;
+  font-size: var(--ui-font-body);
+  line-height: 1.5;
+  color: var(--ui-text);
+  overflow-wrap: anywhere;
+  background: var(--ui-surface);
+  box-shadow: -8px 0 32px var(--ui-overlay-shadow-color);
+}
+
+.reports-header,
+.reports-log,
+.reports-footer,
+.draft-confirmation {
+  min-width: 0;
+  padding-inline: var(--ui-space-lg);
+}
+
+.reports-header {
+  grid-row: 1;
+  padding-top: max(var(--ui-space-md), env(safe-area-inset-top));
+  padding-bottom: var(--ui-space-md);
+  border-bottom: 1px solid var(--ui-border-subtle);
+}
+
+.program-label {
+  display: block;
+  margin-bottom: var(--ui-space-xs);
+  font-size: var(--ui-font-small);
+  color: var(--ui-text-muted);
+}
+
+.program-select {
+  width: 100%;
+  text-overflow: ellipsis;
+}
+
+.program-name {
+  margin: 0;
+  font-weight: 600;
+}
+
+.new-query {
+  margin-top: var(--ui-space-xs);
+}
+
+.draft-confirmation {
+  grid-row: 2;
+  padding-block: var(--ui-space-sm);
+  background: var(--ui-surface-subtle);
+  border-bottom: 1px solid var(--ui-border-subtle);
+}
+
+.reports-log {
+  grid-row: 3;
+  padding-block: var(--ui-space-md);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.reports-welcome,
+.report-turns,
+.report-card {
+  display: grid;
+  gap: var(--ui-space-sm);
+  min-width: 0;
+}
+
+.report-turns[hidden] {
+  display: none;
+}
+
+.reports-welcome h3,
+.report-card h3 {
+  margin: 0;
+  font-size: var(--ui-font-h3);
+}
+
+.report-question,
+.report-answer {
+  width: fit-content;
+  max-width: 100%;
+  padding: var(--ui-space-sm) var(--ui-space-md);
+  margin: 0;
+  white-space: pre-wrap;
+  border-radius: var(--ui-radius-card);
+}
+
+.report-question {
+  justify-self: end;
+  margin-left: auto;
+  background: var(--ui-message-surface);
+}
+
+.report-answer {
+  background: var(--ui-surface-subtle);
+}
+
+.report-card {
+  padding: var(--ui-card-padding);
+  background: var(--ui-surface-subtle);
+  border: 1px solid var(--ui-border-subtle);
+  border-radius: var(--ui-radius-card);
+}
+
+.report-details {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--ui-space-xs) var(--ui-space-md);
+  margin: 0;
+}
+
+.report-details dt,
+.reports-muted {
+  color: var(--ui-text-muted);
+}
+
+.report-details dd,
+.reports-muted,
+.reports-error {
+  margin: 0;
+}
+
+.reports-error {
+  color: var(--ui-error-text);
+}
+
+.report-notes {
+  padding-inline-start: var(--ui-space-md);
+  margin: 0;
+}
+
+.report-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+}
+
+.report-table-scroll:focus-visible {
+  outline: 2px solid var(--accent-dark);
+  outline-offset: -2px;
+}
+
+.report-table-scroll table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.report-table-scroll th,
+.report-table-scroll td {
+  min-width: 70px;
+  padding: var(--ui-space-sm);
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--ui-border-subtle);
+}
+
+.report-table-scroll .report-number {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-sm);
+}
+
+.report-actions .ui-button {
+  height: auto;
+  white-space: normal;
+}
+
+.reports-footer {
+  display: grid;
+  grid-row: 4;
+  gap: var(--ui-space-sm);
+  padding-top: var(--ui-space-md);
+  padding-bottom: max(var(--ui-space-md), env(safe-area-inset-bottom));
+  border-top: 1px solid var(--ui-border-subtle);
+}
+
+.reports-composer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--ui-space-sm);
+  align-items: end;
+}
+
+.reports-composer textarea {
+  width: 100%;
+  max-height: 24dvh;
+  resize: none;
+}
+
+.send-query.ui-button {
+  width: 44px;
+  min-width: 44px;
+  padding-inline: 0;
+}
+
+.request-error {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-sm);
+  align-items: center;
+  justify-content: space-between;
+}
+
+@media (max-width: 749px) {
+  :host {
+    width: 100vw;
+  }
+
+  .reports-header,
+  .reports-log,
+  .reports-footer,
+  .draft-confirmation {
+    padding-right: max(var(--page-gutter), env(safe-area-inset-right));
+    padding-left: max(var(--page-gutter), env(safe-area-inset-left));
+  }
+}
