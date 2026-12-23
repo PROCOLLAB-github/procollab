@@ -149,6 +149,10 @@ app-program-management-participants {
     height: 16px;
   }
 
+  button[aria-expanded="true"] &__order-chevron {
+    transform: rotate(180deg);
+  }
+
   &__order-compact,
   &__mobile-selection {
     display: none;
