@@ -31,7 +31,7 @@ import { ReportAssistantSession } from "./report-assistant.session";
         [attr.aria-expanded]="opened()"
         (click)="open()"
       >
-        <i appIcon icon="chats" appSquare="18" aria-hidden="true"></i>
+        <i appIcon icon="graph" appSquare="18" aria-hidden="true"></i>
         Отчеты
       </button>
     }
@@ -88,7 +88,6 @@ export class ReportAssistantShellComponent {
       scrollStrategy: this.overlay.scrollStrategies.block(),
       maxWidth: "100vw",
       ariaLabelledBy: "report-assistant-title",
-      ariaModal: true,
       autoFocus: "first-heading",
     });
     this.opened.set(true);

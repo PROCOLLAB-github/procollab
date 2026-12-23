@@ -1,46 +1,71 @@
 <!-- @format -->
 
 <header class="reports-header">
-  <app-dialog-header
-    title="Отчеты по программе"
-    titleId="report-assistant-title"
-    closeLabel="Свернуть отчеты"
-    [initialFocusOnTitle]="true"
-    (closed)="dialog.close()"
-  ></app-dialog-header>
+  <div class="reports-heading">
+    <app-dialog-header
+      title="Отчеты по программе"
+      titleId="report-assistant-title"
+      [closable]="false"
+      [initialFocusOnTitle]="true"
+    ></app-dialog-header>
+    <button
+      class="header-action new-query"
+      appButton="icon"
+      type="button"
+      aria-label="Новый запрос"
+      title="Новый запрос"
+      [disabled]="!canStartOver()"
+      (click)="requestReset('new')"
+    >
+      <i appIcon icon="edit-pen" appSquare="18" aria-hidden="true"></i>
+    </button>
+    <button
+      class="header-action"
+      appButton="icon"
+      type="button"
+      aria-label="Свернуть отчеты"
+      (click)="dialog.close()"
+    >
+      <i appIcon icon="cross" appSquare="16" aria-hidden="true"></i>
+    </button>
+  </div>
 
-  @if (session.programs().length > 1) {
-    <label class="program-label" for="report-program">Программа</label>
-    <select
+  @if (session.programs().length) {
+    <button
       #program
       id="report-program"
-      class="ui-control program-select"
-      [value]="session.selected()?.id ?? ''"
+      appButton="text"
+      type="button"
+      class="program-select"
+      [cdkMenuTriggerFor]="programsMenu"
       [disabled]="session.checkingAccess()"
-      (change)="selectProgram(program)"
+      [attr.title]="session.selected()?.name"
     >
-      @if (!session.selected()) {
-        <option value="" disabled selected>Выберите программу</option>
-      }
-      @for (item of session.programs(); track item.id) {
-        <option [value]="item.id" [selected]="session.selected()?.id === item.id">
-          {{ item.name }}
-        </option>
-      }
-    </select>
-  } @else if (session.selected(); as program) {
-    <p class="program-label">Программа</p>
-    <p class="program-name">{{ program.name }}</p>
+      <span class="program-name">{{ session.selected()?.name ?? "Выберите программу" }}</span>
+      <i appIcon icon="chevron-down" appSquare="16" aria-hidden="true"></i>
+    </button>
+    <ng-template #programsMenu>
+      <div cdkMenu class="program-menu" aria-label="Выбор программы">
+        @for (item of session.programs(); track item.id) {
+          <button
+            cdkMenuItemRadio
+            appButton="text"
+            class="program-option"
+            type="button"
+            [cdkMenuItemChecked]="item.id === session.selected()?.id"
+            [cdkMenuItemDisabled]="session.checkingAccess()"
+            (cdkMenuItemTriggered)="selectProgram(item.id)"
+          >
+            <span>{{ item.name }}</span>
+            @if (item.id === session.selected()?.id) {
+              <i appIcon icon="check" appSquare="16" aria-hidden="true"></i>
+            }
+          </button>
+        }
+      </div>
+    </ng-template>
   }
 
-  @if (
-    session.selected() &&
-    (session.turns().length || session.draft().trim() || session.action() || session.issue())
-  ) {
-    <button class="new-query" appButton="text" type="button" (click)="requestReset('new')">
-      Новый запрос
-    </button>
-  }
   @if (session.mode() === "local") {
     <p class="reports-muted">Тестовый режим без ИИ</p>
   }
@@ -79,20 +104,51 @@
   } @else if (!session.turns().length && !session.action() && !session.issue()) {
     <section class="reports-welcome">
       <h3>Какой отчет собрать?</h3>
-      <div class="report-actions">
-        @for (example of session.examples(); track example) {
-          <button appButton="secondary" type="button" (click)="fillExample(example)">
+      <div class="report-examples">
+        @for (example of session.examples().slice(0, 2); track example) {
+          <button
+            appButton="text"
+            class="report-example"
+            type="button"
+            (click)="fillExample(example)"
+          >
             {{ example }}
           </button>
         }
       </div>
+      <div class="report-examples" id="more-report-examples" [hidden]="!moreExamples()">
+        @for (example of session.examples().slice(2); track example) {
+          <button
+            appButton="text"
+            class="report-example"
+            type="button"
+            (click)="fillExample(example)"
+          >
+            {{ example }}
+          </button>
+        }
+      </div>
+      <button
+        appButton="text"
+        class="more-examples"
+        type="button"
+        aria-controls="more-report-examples"
+        [attr.aria-expanded]="moreExamples()"
+        (click)="moreExamples.set(!moreExamples())"
+      >
+        {{ moreExamples() ? "Скрыть примеры" : "Еще примеры" }}
+        <i appIcon icon="chevron-down" appSquare="14" aria-hidden="true"></i>
+      </button>
     </section>
   }
 
   <div class="report-turns" role="log" aria-label="Переписка" [hidden]="session.checkingAccess()">
     @for (turn of session.turns(); track $index; let last = $last) {
       <p class="report-question">{{ turn.question }}</p>
-      @if (turn.answer.message) {
+      @if (
+        turn.answer.message &&
+        (!turn.answer.report || turn.answer.message.trim() !== "Отчет готов.")
+      ) {
         <p class="report-answer">{{ turn.answer.message }}</p>
       }
       @if (last && turn.answer.kind === "clarify" && turn.answer.choices?.length) {
@@ -111,55 +167,56 @@
       }
       @if (turn.answer.report; as report) {
         <article class="report-card">
-          <h3>{{ report.title }}</h3>
-          <dl class="report-details">
-            <dt>Период</dt>
-            <dd>{{ report.period }}</dd>
-            <dt>Сформировано</dt>
-            <dd>{{ report.generatedAt }}</dd>
-          </dl>
-          @if (report.filters.length) {
-            <ul class="report-notes" aria-label="Фильтры">
+          <h3>{{ report.summary || report.title + " — " + report.total }}</h3>
+          <div class="report-context">
+            <p class="reports-muted">{{ report.period }}</p>
+            <ul class="report-filters" aria-label="Фильтры" [hidden]="!report.filters.length">
               @for (item of report.filters; track $index) {
                 <li>{{ item }}</li>
               }
             </ul>
-          }
-          @if (report.rows.length) {
-            <div class="report-table-scroll" tabindex="0" role="region" aria-label="Таблица отчета">
-              <table [attr.aria-label]="report.title">
-                <thead>
-                  <tr>
-                    @for (column of report.columns; track $index) {
-                      <th scope="col">{{ column }}</th>
-                    }
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (row of report.rows; track $index) {
-                    <tr>
-                      @for (cell of row; track $index) {
-                        <td [class.report-number]="isNumber(cell)">{{ cell }}</td>
-                      }
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-            <p class="reports-muted">Всего: {{ report.total }}</p>
-          } @else {
-            <p class="reports-muted">За выбранный период данных нет.</p>
-          }
-          @if (report.notes.length) {
-            <ul class="report-notes">
-              @for (note of report.notes; track $index) {
+          </div>
+          @let warnings = report.warnings ?? report.notes;
+          @if (warnings.length) {
+            <ul class="report-notes" aria-label="Примечания к результату">
+              @for (note of warnings; track $index) {
                 <li>{{ note }}</li>
               }
             </ul>
           }
+          @if (report.rows.length && report.columns[0] !== "Показатель") {
+            <table appTable class="report-table" role="table" [attr.aria-label]="report.title">
+              <thead role="rowgroup">
+                <tr role="row">
+                  @for (column of report.columns; track $index) {
+                    <th scope="col" role="columnheader" [class.report-number]="$index > 0">
+                      {{ column }}
+                    </th>
+                  }
+                </tr>
+              </thead>
+              <tbody role="rowgroup">
+                @for (row of report.rows; track $index) {
+                  <tr role="row">
+                    @for (cell of row; track $index) {
+                      <td role="cell" [class.report-number]="$index > 0">
+                        <span class="report-cell-label" aria-hidden="true">
+                          {{ report.columns[$index] }}
+                        </span>
+                        <span>{{ cell }}</span>
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          } @else if (!report.rows.length && !warnings.length) {
+            <p class="reports-muted">За выбранный период данных нет.</p>
+          }
           <div class="report-actions">
             <button
               appButton="primary"
+              class="report-download"
               type="button"
               [disabled]="!!session.action() || !!turn.fileExpired"
               (click)="session.download($index)"
@@ -169,7 +226,7 @@
             </button>
             @if (turn.answer.context) {
               <button
-                appButton="secondary"
+                appButton="text"
                 type="button"
                 [disabled]="!!session.action()"
                 (click)="session.refresh($index)"
@@ -181,6 +238,33 @@
           @if (turn.fileExpired) {
             <p class="reports-muted">Срок хранения файла истек.</p>
           }
+          <details class="report-calculation">
+            <summary>
+              Как посчитано
+              <i appIcon icon="chevron-down" appSquare="14" aria-hidden="true"></i>
+            </summary>
+            <dl class="report-details">
+              @if (report.baseTotal != null || report.baseLabel) {
+                <dt>Основание доли</dt>
+                <dd>
+                  {{ report.baseLabel }}
+                  @if (report.baseTotal != null) {
+                    {{ report.baseLabel ? " — " : "" }}{{ report.baseTotal }}
+                  }
+                </dd>
+              }
+              <dt>Сформировано</dt>
+              <dd>{{ report.generatedAt }}</dd>
+            </dl>
+            @let notes = calculationNotes(report);
+            @if (notes.length) {
+              <ul class="report-notes">
+                @for (note of notes; track $index) {
+                  <li>{{ note }}</li>
+                }
+              </ul>
+            }
+          </details>
         </article>
       }
     }
@@ -219,17 +303,20 @@
       </div>
     }
     <form class="reports-composer" (submit)="submit($event)">
-      <textarea
-        #composer
-        class="ui-control"
-        aria-label="Запрос на отчет"
-        placeholder="Опишите, что должно быть в отчете"
-        maxlength="400"
-        rows="2"
-        [value]="session.draft()"
-        (input)="session.draft.set(composer.value)"
-        (keydown)="composerKeydown($event)"
-      ></textarea>
+      <div class="composer-field">
+        <div class="composer-mirror" aria-hidden="true">{{ session.draft() }}</div>
+        <textarea
+          #composer
+          class="ui-control"
+          aria-label="Запрос на отчет"
+          placeholder="Что посчитать?"
+          maxlength="400"
+          rows="1"
+          [value]="session.draft()"
+          (input)="session.draft.set(composer.value)"
+          (keydown)="composerKeydown($event)"
+        ></textarea>
+      </div>
       <button
         appButton="primary"
         type="submit"

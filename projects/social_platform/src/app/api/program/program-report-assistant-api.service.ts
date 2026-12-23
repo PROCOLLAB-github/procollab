@@ -20,6 +20,12 @@ export interface ProgramReport {
   rows: (string | number)[][];
   total: number;
   notes: string[];
+  summary?: string;
+  baseTotal?: number | null;
+  baseLabel?: string | null;
+  shareRequested?: boolean;
+  share?: number | null;
+  warnings?: string[];
 }
 
 export interface ReportAnswer {

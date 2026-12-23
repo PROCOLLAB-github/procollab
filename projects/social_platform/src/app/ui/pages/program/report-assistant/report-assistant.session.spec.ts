@@ -108,6 +108,43 @@ describe("Панель отчетов: запросы и доступ к дан�
     expect(session.selected()?.id).toBe(2);
   });
 
+  it("читает вложенные поля V2 и сохраняет серверное форматирование доли", () => {
+    open(2);
+    session.send("Сколько участников из Москвы и какая это доля?");
+    const report = {
+      ...workbook,
+      summary: "Из Москвы — 15 из 34 (44,1 %)",
+      base_total: 34,
+      base_label: "Участники",
+      share_requested: true,
+      share: 44.1,
+      warnings: ["У 7 участников город не указан."],
+      columns: ["Город", "Участники", "Доля"],
+      rows: [["Москва", 15, "44,1 %"]],
+    };
+    http.expectOne(queryUrl).flush({ ...reportAnswer, report });
+    expect(session.turns()[0].answer.report).toMatchObject({
+      summary: report.summary,
+      baseTotal: 34,
+      baseLabel: report.base_label,
+      shareRequested: true,
+      share: 44.1,
+      rows: report.rows,
+      warnings: report.warnings,
+    });
+
+    session.refresh(0);
+    http.expectOne(queryUrl).flush({
+      ...reportAnswer,
+      report: { ...report, base_total: 0, share: null, rows: [["Москва", 0, "—"]] },
+    });
+    expect(session.turns()[0].answer.report).toMatchObject({
+      baseTotal: 0,
+      share: null,
+      rows: [["Москва", 0, "—"]],
+    });
+  });
+
   it("после ошибки модели создает новую попытку с теми же условиями", () => {
     open(2);
     session.send("Произвольный вопрос");

@@ -1,6 +1,7 @@
 /** @format */
 
 import { DialogRef } from "@angular/cdk/dialog";
+import { OverlayContainer } from "@angular/cdk/overlay";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import {
   ProgramReportAssistantApi,
@@ -18,7 +19,7 @@ describe("Панель отчетов: интерфейс", () => {
   const close = vi.fn();
   const answer: ReportAnswer = {
     kind: "report",
-    message: "",
+    message: "Отчет готов.",
     context: "report",
     report: {
       id: "snapshot",
@@ -65,8 +66,20 @@ describe("Панель отчетов: интерфейс", () => {
 
   function button(label: string): HTMLButtonElement {
     return Array.from(element.querySelectorAll("button")).find(
-      item => item.textContent?.trim() === label,
+      item => item.getAttribute("aria-label") === label || item.textContent?.trim() === label,
     )!;
+  }
+
+  function chooseProgram(name: string): void {
+    element.querySelector<HTMLButtonElement>("#report-program")!.click();
+    fixture.detectChanges();
+    const overlay = TestBed.inject(OverlayContainer).getContainerElement();
+    const option = Array.from(
+      overlay.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]'),
+    ).find(item => item.textContent?.trim() === name);
+    expect(option).toBeDefined();
+    option!.click();
+    fixture.detectChanges();
   }
 
   it("в списке программ ждет выбора и позволяет выбрать первую программу", () => {
@@ -76,42 +89,36 @@ describe("Панель отчетов: интерфейс", () => {
     element = fixture.nativeElement;
     fixture.detectChanges();
 
-    const select = element.querySelector<HTMLSelectElement>("#report-program")!;
-    expect(select.value).toBe("");
-    expect(select.selectedOptions[0].textContent?.trim()).toBe("Выберите программу");
+    const select = element.querySelector<HTMLButtonElement>("#report-program")!;
+    expect(select.textContent?.trim()).toBe("Выберите программу");
     expect(element.querySelector("textarea")).toBeNull();
-    select.value = String(allowedPrograms[0].id);
-    select.dispatchEvent(new Event("change"));
-    fixture.detectChanges();
+    chooseProgram(allowedPrograms[0].name);
     expect(session.selected()?.id).toBe(allowedPrograms[0].id);
-    expect(select.value).toBe(String(allowedPrograms[0].id));
+    expect(select.textContent?.trim()).toBe(allowedPrograms[0].name);
     expect(element.querySelector("textarea")).not.toBeNull();
     expect(query).not.toHaveBeenCalled();
   });
 
   it("подставляет пример в поле, сворачивает панель и сохраняет черновик", () => {
-    button("Сколько участников в программе?").click();
+    const example = "Сколько участников из Москвы и какая это доля?";
+    button(example).click();
     fixture.detectChanges();
-    expect(element.querySelector("textarea")?.value).toBe("Сколько участников в программе?");
+    expect(element.querySelector("textarea")?.value).toBe(example);
     expect(query).not.toHaveBeenCalled();
     element.querySelector<HTMLButtonElement>('[aria-label="Свернуть отчеты"]')!.click();
     expect(close).toHaveBeenCalledOnce();
-    expect(session.draft()).toBe("Сколько участников в программе?");
+    expect(session.draft()).toBe(example);
   });
 
   it("запрашивает подтверждение перед сменой программы с черновиком", () => {
     session.draft.set("Черновик");
     fixture.detectChanges();
-    const select = element.querySelector<HTMLSelectElement>("select")!;
-    const changeProgram = () => {
-      select.value = "3";
-      select.dispatchEvent(new Event("change"));
-      fixture.detectChanges();
-    };
+    const select = element.querySelector<HTMLButtonElement>("#report-program")!;
+    const changeProgram = () => chooseProgram(allowedPrograms[1].name);
 
-    expect(select.value).toBe("2");
+    expect(select.textContent?.trim()).toBe(allowedPrograms[0].name);
     changeProgram();
-    expect(select.value).toBe("2");
+    expect(select.textContent?.trim()).toBe(allowedPrograms[0].name);
     button("Сохранить черновик").click();
     expect(session.draft()).toBe("Черновик");
     fixture.detectChanges();
@@ -119,7 +126,7 @@ describe("Панель отчетов: интерфейс", () => {
     changeProgram();
     button("Удалить черновик").click();
     fixture.detectChanges();
-    expect(select.value).toBe("3");
+    expect(select.textContent?.trim()).toBe(allowedPrograms[1].name);
     expect(session.draft()).toBe("");
     expect(element.textContent).not.toContain("по каждому кейсу");
   });
@@ -129,11 +136,68 @@ describe("Панель отчетов: интерфейс", () => {
     fixture.detectChanges();
     expect(element.textContent).toContain("<b>Участники</b>");
     expect(element.querySelector("b")).toBeNull();
+    expect(element.textContent).not.toContain("Отчет готов.");
     expect(element.textContent).toContain("За выбранный период данных нет.");
     button("Новый запрос").click();
     fixture.detectChanges();
     expect(element.textContent).not.toContain("За выбранный период данных нет.");
     expect(session.selected()?.id).toBe(2);
+  });
+
+  it("оставляет два примера для конкурса и подставляет раскрытый пример без отправки", () => {
+    expect(element.querySelector("#more-report-examples")?.hasAttribute("hidden")).toBe(true);
+    expect(button("Сколько решений по каждому кейсу?")).toBeDefined();
+    const startOver = button("Новый запрос");
+    expect(startOver.disabled).toBe(true);
+    button("Еще примеры").click();
+    fixture.detectChanges();
+    expect(element.querySelector("#more-report-examples")?.hasAttribute("hidden")).toBe(false);
+    button("Покажи динамику регистраций").click();
+    fixture.detectChanges();
+    expect(element.querySelector("textarea")?.value).toBe("Покажи динамику регистраций");
+    expect(startOver.disabled).toBe(false);
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it("выводит сводку V2, готовую долю и предупреждение на карточке", () => {
+    const warning = "У 7 участников город не указан.";
+    const note = "Город из текущего профиля.";
+    const summary = "Участники из Москвы — 15 из 34 (44,1 %)";
+    query.mockReturnValueOnce(
+      of({
+        ...answer,
+        report: {
+          ...answer.report!,
+          total: 15,
+          summary,
+          columns: ["Город", "Участники", "Доля"],
+          rows: [
+            ["Москва", 15, "44,1 %"],
+            ["Без города", 0, "—"],
+          ],
+          baseTotal: 34,
+          baseLabel: "Участники без команды",
+          warnings: [warning],
+          notes: [warning, note],
+        },
+      }),
+    );
+    session.send("Кто участвует?");
+    fixture.detectChanges();
+
+    const card = element.querySelector(".report-card")!;
+    const details = card.querySelector("details")!;
+    expect(card.querySelector("h3")?.textContent?.trim()).toBe(summary);
+    expect(card.querySelector(".report-table td:last-child")?.textContent).toContain("44,1 %");
+    expect(
+      card.querySelector(".report-table tbody tr:last-child td:last-child")?.textContent,
+    ).toContain("—");
+    expect(card.querySelector(":scope > .report-notes")?.textContent).toContain(warning);
+    expect(details.open).toBe(false);
+    expect(details.textContent).toContain("Участники без команды");
+    expect(details.textContent).toContain("34");
+    expect(details.textContent).toContain(note);
+    expect(details.textContent).not.toContain(warning);
   });
 
   it("при возврате фокуса и видимости перепроверяет доступ и скрывает отозванный отчет", () => {

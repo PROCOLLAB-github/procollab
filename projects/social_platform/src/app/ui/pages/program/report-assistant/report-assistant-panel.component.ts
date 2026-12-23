@@ -1,11 +1,13 @@
 /** @format */
 
 import { DialogRef } from "@angular/cdk/dialog";
+import { CdkMenuModule } from "@angular/cdk/menu";
 import { DOCUMENT } from "@angular/common";
 import {
   afterNextRender,
   ChangeDetectionStrategy,
   Component,
+  computed,
   effect,
   ElementRef,
   inject,
@@ -13,13 +15,14 @@ import {
   signal,
   viewChild,
 } from "@angular/core";
-import { ButtonDirective, DialogHeaderComponent, IconComponent } from "@uilib";
+import { ProgramReport } from "@api/program/program-report-assistant-api.service";
+import { ButtonDirective, DialogHeaderComponent, IconComponent, TableDirective } from "@uilib";
 import { ReportAssistantSession } from "./report-assistant.session";
 
 type DraftDecision = { programId: number } | "new";
 
 @Component({
-  imports: [ButtonDirective, DialogHeaderComponent, IconComponent],
+  imports: [ButtonDirective, CdkMenuModule, DialogHeaderComponent, IconComponent, TableDirective],
   templateUrl: "./report-assistant-panel.component.html",
   styleUrl: "./report-assistant-panel.component.scss",
   host: {
@@ -32,11 +35,20 @@ export class ReportAssistantPanelComponent {
   protected readonly session = inject(ReportAssistantSession);
   protected readonly dialog = inject(DialogRef);
   protected readonly confirmation = signal<DraftDecision | null>(null);
+  protected readonly moreExamples = signal(false);
+  protected readonly canStartOver = computed(
+    () =>
+      !!this.session.selected() &&
+      (!!this.session.turns().length ||
+        !!this.session.draft().trim() ||
+        !!this.session.action() ||
+        !!this.session.issue()),
+  );
   private readonly injector = inject(Injector);
   private readonly document = inject(DOCUMENT);
   private readonly header = viewChild.required(DialogHeaderComponent);
   private readonly log = viewChild.required<ElementRef<HTMLElement>>("log");
-  private readonly program = viewChild<ElementRef<HTMLSelectElement>>("program");
+  private readonly program = viewChild<ElementRef<HTMLButtonElement>>("program");
   private readonly composer = viewChild<ElementRef<HTMLTextAreaElement>>("composer");
   private readonly keepDraft = viewChild<ElementRef<HTMLButtonElement>>("keepDraft");
 
@@ -89,14 +101,15 @@ export class ReportAssistantPanelComponent {
     }
   }
 
-  protected isNumber(value: string | number): boolean {
-    return typeof value === "number";
+  protected selectProgram(programId: number): void {
+    if (!this.session.checkingAccess() && programId !== this.session.selected()?.id) {
+      this.requestReset({ programId });
+    }
   }
 
-  protected selectProgram(select: HTMLSelectElement): void {
-    const programId = Number(select.value);
-    select.value = this.session.selected()?.id.toString() ?? "";
-    this.requestReset({ programId });
+  protected calculationNotes(report: ProgramReport): string[] {
+    const warnings = report.warnings;
+    return warnings ? report.notes.filter(note => !warnings.includes(note)) : [];
   }
 
   protected requestReset(decision: DraftDecision): void {
@@ -120,13 +133,11 @@ export class ReportAssistantPanelComponent {
 
   protected applyReset(decision: DraftDecision): void {
     this.confirmation.set(null);
+    this.moreExamples.set(false);
     if (decision === "new") {
       this.session.reset();
     } else {
       this.session.changeProgram(decision.programId);
-      // Reassign after confirmation even when the select kept its previous Angular binding.
-      const select = this.program()?.nativeElement;
-      if (select) select.value = this.session.selected()?.id.toString() ?? "";
     }
     afterNextRender(
       () => {

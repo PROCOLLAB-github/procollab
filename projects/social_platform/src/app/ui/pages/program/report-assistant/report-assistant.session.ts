@@ -27,6 +27,7 @@ interface ReportIssue {
 }
 
 const COMMON_EXAMPLES = [
+  "Сколько участников из Москвы и какая это доля?",
   "Сколько участников в программе?",
   "Покажи динамику регистраций",
   "Сколько участников без команды?",
@@ -52,7 +53,7 @@ export class ReportAssistantSession {
   );
   readonly examples = computed(() =>
     this.selected()?.isCompetitive
-      ? ["Сколько решений по каждому кейсу за 20 декабря?", ...COMMON_EXAMPLES]
+      ? [COMMON_EXAMPLES[0], "Сколько решений по каждому кейсу?", ...COMMON_EXAMPLES.slice(1)]
       : COMMON_EXAMPLES,
   );
   readonly turns = signal<ReportTurn[]>([]);
