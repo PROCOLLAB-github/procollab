@@ -20,7 +20,7 @@
       (change)="selectProgram(program)"
     >
       @if (!session.selected()) {
-        <option value="" disabled>Выберите программу</option>
+        <option value="" disabled selected>Выберите программу</option>
       }
       @for (item of session.programs(); track item.id) {
         <option [value]="item.id" [selected]="session.selected()?.id === item.id">
