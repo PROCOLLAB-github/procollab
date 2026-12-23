@@ -2,7 +2,7 @@
 
 @use "styles/program-management-controls";
 
-/* Общие таблицы и списки участников/проектов V1 и заявок Solution V2. */
+/* Общие таблицы и списки участников и проектов. */
 
 .management {
   a:not(.ui-button, .management__primary-link):hover {
@@ -472,8 +472,8 @@
   .management__toolbar--participants .management__toolbar-slot .ui-button,
   .management__toolbar--projects .management__toolbar-slot .ui-button,
   .management__certificates.ui-button.ui-button {
-    width: auto;
     gap: 4px;
+    width: auto;
     padding-inline: 12px;
     line-height: 20px;
     white-space: nowrap;
@@ -593,8 +593,8 @@
     }
 
     td {
-      grid-column: 2 / -1;
       grid-template-columns: minmax(0, 92px) minmax(0, 1fr);
+      grid-column: 2 / -1;
       min-width: 0;
       padding: 2px 0;
       font-size: 12px;

@@ -45,7 +45,6 @@ export class Program {
   isCompetitive?: boolean;
   solutionStorageMode?: "legacy_project" | "solution";
   solutionActionAvailable?: boolean;
-  solutionActionBlockedReason?: string | null;
   hasSubmittedTeamProject?: boolean;
   publishedProjectsAvailable?: boolean;
   isUserExpert?: boolean;

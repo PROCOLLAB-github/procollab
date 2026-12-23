@@ -8,7 +8,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  ElementRef,
   HostListener,
   inject,
   input,
@@ -24,7 +23,6 @@ import {
   ImageFramingDirective,
   PageHeaderComponent,
 } from "@uilib";
-import { take } from "rxjs";
 import { ModalComponent } from "@ui/primitives/modal/modal.component";
 import { Router, RouterModule } from "@angular/router";
 import { AvatarComponent } from "@ui/primitives/avatar/avatar.component";
@@ -41,6 +39,7 @@ import { ProfileDetailUIInfoService } from "@api/profile/facades/detail/ui/profi
 import { ChatStateService } from "@domain/shared/chat-state.service";
 import { ProgramLinksComponent } from "@ui/widgets/program-links/program-links.component";
 import { AppRoutes } from "@api/paths/app-routes";
+import { isProjectApplicationMode } from "@domain/program/project-application-mode";
 import { ProfileProjectInviteModalComponent } from "@ui/widgets/project-invite/profile-project-invite-modal.component";
 import { ProjectEntryComponent } from "@ui/widgets/project-entry/project-entry.component";
 
@@ -87,10 +86,6 @@ export class DeatilComponent implements OnInit, OnDestroy {
   public readonly chatStateService = inject(ChatStateService);
   private readonly projectFormService = inject(ProjectFormService);
 
-  private readonly programApplicationAction = viewChild<ElementRef<HTMLButtonElement>>(
-    "programApplicationAction",
-  );
-
   private readonly detailInfoService = inject(DetailInfoService);
   protected readonly detailProfileInfoService = inject(DetailProfileInfoService);
   private readonly detailProgramInfoService = inject(DetailProgramInfoService);
@@ -108,8 +103,7 @@ export class DeatilComponent implements OnInit, OnDestroy {
       this.detailProgramInfoService.isProjectsPage() ||
       this.detailProgramInfoService.isMembersPage() ||
       this.detailProgramInfoService.isProjectsRatingPage() ||
-      this.detailProgramInfoService.isAnalyticsPage() ||
-      this.detailProgramInfoService.isPublishedSolutionsPage(),
+      this.detailProgramInfoService.isAnalyticsPage(),
   );
 
   protected readonly isTeamPage = this.detailProjectInfoService.isTeamPage;
@@ -142,9 +136,6 @@ export class DeatilComponent implements OnInit, OnDestroy {
   protected readonly additionalFields = this.detailProgramInfoService.additionalFields;
 
   // Переменные для работы с модалками
-  protected readonly isAssignProjectToProgramModalOpen =
-    this.detailProgramInfoService.isAssignProjectToProgramModalOpen;
-
   protected readonly isProgramEndedModalOpen =
     this.detailProgramInfoService.isProgramEndedModalOpen;
 
@@ -168,19 +159,16 @@ export class DeatilComponent implements OnInit, OnDestroy {
 
   // Геттеры для работы с отображением данных разного типа доступа
   protected readonly canOpenProgramManagement = computed(
-    () => this.detailInfoService.isUserManager() === true || this.info()?.canManageProgram === true,
+    () =>
+      isProjectApplicationMode(this.info()?.solutionStorageMode) &&
+      (this.detailInfoService.isUserManager() === true || this.info()?.canManageProgram === true),
   );
   protected readonly isUserMember = this.detailInfoService.isUserMember;
   protected readonly isUserExpert = this.detailInfoService.isUserExpert;
   protected readonly isProjectAssigned = this.detailInfoService.isProjectAssigned;
   protected readonly legacyEntryProgramId = this.detailProgramInfoService.legacyEntryProgramId;
   protected readonly programApplicationClosed = this.detailProgramInfoService.applicationClosed;
-  protected readonly applicationPending = this.detailProgramInfoService.applicationPending;
   protected readonly applicationLabel = this.detailProgramInfoService.applicationLabel;
-
-  // Сигналы для работы с модальными окнами с текстом
-  protected readonly assignProjectToProgramModalMessage =
-    this.detailProgramInfoService.assignProjectToProgramModalMessage;
 
   protected readonly projectForm = this.projectFormService.getForm();
 
@@ -237,24 +225,6 @@ export class DeatilComponent implements OnInit, OnDestroy {
 
   addNewProject(programId: number): void {
     this.detailProgramInfoService.addNewProject(programId);
-  }
-
-  closeProgramApplicationError(modal: ModalComponent): void {
-    if (!this.isAssignProjectToProgramModalOpen()) return;
-
-    const button = this.programApplicationAction()?.nativeElement;
-    modal.overlayRef
-      ?.detachments()
-      .pipe(take(1))
-      .subscribe(() => {
-        if (
-          button?.isConnected &&
-          button.ownerDocument.activeElement === button.ownerDocument.body
-        ) {
-          button.focus();
-        }
-      });
-    this.isAssignProjectToProgramModalOpen.set(false);
   }
 
   onCloseLeaveProjectModal(): void {

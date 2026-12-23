@@ -28,6 +28,7 @@ import {
 import { A11yModule } from "@angular/cdk/a11y";
 import { CdkMenuModule } from "@angular/cdk/menu";
 import { programManagementStatus } from "@utils/program-deadlines";
+import { DEFAULT_IMAGE_FRAME, programImageFraming } from "@utils/program-branding";
 import { FileService } from "@corelib";
 import {
   AlertDirective,
@@ -46,6 +47,10 @@ import {
 } from "@domain/program/program-image-framing.model";
 import { ProgramImageCropComponent } from "./branding-preview/program-image-crop.component";
 import { AppRoutes } from "@api/paths/app-routes";
+import {
+  isProjectApplicationMode,
+  unsupportedProjectApplicationMode,
+} from "@domain/program/project-application-mode";
 import { ProgramLaunchUseCase } from "@api/program/use-cases/program-launch.use-case";
 import {
   ProgramLaunchBasicSettings,
@@ -55,7 +60,6 @@ import {
 } from "@domain/program/program-launch-settings.model";
 import { evaluationError } from "@utils/evaluation-workspace";
 import { ProgramManagementHeaderComponent } from "./management-header.component";
-import { ManagementSolutionFormComponent } from "./solution-form/solution-form.component";
 import { ManagementProjectFormComponent } from "./project-form/project-form.component";
 import { ProgramMaterialsComponent } from "./program-materials.component";
 import { ManagementOrganizersComponent } from "./organizers/organizers.component";
@@ -103,7 +107,6 @@ interface BrandEdit {
   file?: File;
   uploadedUrl?: string;
 }
-const DEFAULT_IMAGE_FRAME: ProgramImageFrame = { x: 50, y: 50, zoom: 1 };
 const IMAGE_MIME_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const IMAGE_MAX_SIZE_MB = 10;
 const DATE_FIELDS = [
@@ -148,7 +151,6 @@ function toMoscowInput(value: string | null): string {
     ProgramManagementHeaderComponent,
     ProgramMaterialsComponent,
     ManagementProjectFormComponent,
-    ManagementSolutionFormComponent,
     A11yModule,
     CdkMenuModule,
     DialogHeaderComponent,
@@ -188,7 +190,6 @@ export class ProgramLaunchSettingsComponent {
   readonly confirmText = signal<string | null>(null);
   readonly confirmSaveAndMove = signal(false);
   readonly publicationConfirm = signal<ProgramLaunchSettings | null>(null);
-  protected readonly solutionFormStatus = signal({ dirty: false, busy: false });
   private confirmResolve: ((choice: "stay" | "discard" | "save") => void) | null = null;
   private confirmTrigger: HTMLElement | null = null;
   readonly focusCases = signal(false);
@@ -280,6 +281,11 @@ export class ProgramLaunchSettingsComponent {
   }
 
   private resetSettings(program: ProgramLaunchSettings) {
+    if (!isProjectApplicationMode(program.solutionStorageMode)) {
+      this.program.set(null);
+      this.loadError.set(unsupportedProjectApplicationMode);
+      return;
+    }
     this.program.set(program);
     const basicValues = {
       name: program.name,
@@ -314,8 +320,7 @@ export class ProgramLaunchSettingsComponent {
       !!this.materialsEditor()?.hasUnsavedChanges() ||
       !!this.organizersEditor()?.dirty() ||
       !!this.registrationEditor()?.hasUnsavedChanges() ||
-      !!this.projectFormEditor()?.dirty() ||
-      (this.tab() === "project-form" && this.solutionFormStatus().dirty)
+      !!this.projectFormEditor()?.dirty()
     );
   }
 
@@ -335,7 +340,6 @@ export class ProgramLaunchSettingsComponent {
       this.saving() ||
       !!this.uploading() ||
       !!this.projectFormEditor()?.busy() ||
-      (this.tab() === "project-form" && this.solutionFormStatus().busy) ||
       !!this.materialsEditor()?.busy() ||
       !!this.organizersEditor()?.busy() ||
       !!this.registrationEditor()?.busy()
@@ -563,24 +567,6 @@ export class ProgramLaunchSettingsComponent {
       .finally(() => (this.skipDirtyGuard = false));
   }
 
-  protected refreshSolutionSettingsVersion(programId: number): void {
-    this.api
-      .settings(programId)
-      .pipe(takeUntilDestroyed(this.destroy))
-      .subscribe({
-        next: settings => {
-          const current = this.program();
-          if (current?.id === programId && settings.updatedAt > current.updatedAt) {
-            this.updateVersion(settings.updatedAt);
-          }
-        },
-        error: () =>
-          this.saveError.set(
-            "Не удалось обновить версию настроек. Обновите данные перед сохранением.",
-          ),
-      });
-  }
-
   updateVersion(updatedAt: string): void {
     this.program.update(program => program && { ...program, updatedAt });
   }
@@ -677,24 +663,25 @@ export class ProgramLaunchSettingsComponent {
         url = response.url;
         this.crop.set({ ...edit, uploadedUrl: url });
       }
-      const imageFraming = asset.frame
-        ? {
-            ...this.basic.controls.imageFraming.value,
-            [asset.frame]: remove ? DEFAULT_IMAGE_FRAME : this.cropFrame(),
-          }
-        : undefined;
+      const imageFraming = programImageFraming(program.imageFraming);
+      if (asset.frame) {
+        imageFraming[asset.frame] = remove ? { ...DEFAULT_IMAGE_FRAME } : this.cropFrame();
+        if (asset.frame === "cover" && (remove || edit.file) && !program.mobileCoverImageAddress)
+          imageFraming.mobileCover = { ...DEFAULT_IMAGE_FRAME };
+      }
       const updated = await firstValueFrom(
         this.api
           .updateSettings(program.id, "basic", {
             expectedUpdatedAt: program.updatedAt,
             [asset.key]: url,
-            ...(imageFraming ? { imageFraming } : {}),
+            ...(asset.frame ? { imageFraming } : {}),
           })
           .pipe(takeUntilDestroyed(this.destroy)),
       );
       this.program.set(updated);
       this.basic.controls[asset.key].setValue(updated[asset.key] ?? "");
-      this.basic.controls.imageFraming.setValue(updated.imageFraming ?? {});
+      if (asset.frame)
+        this.basic.controls.imageFraming.setValue(programImageFraming(updated.imageFraming));
       this.saved.set(true);
       succeeded = true;
     } catch (error) {

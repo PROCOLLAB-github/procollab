@@ -3,6 +3,7 @@
 import { inject } from "@angular/core";
 import { ActivatedRouteSnapshot, ResolveFn } from "@angular/router";
 import { ProgramDetailMainUIInfoService } from "@api/program/facades/detail/ui/program-detail-main-ui-info.service";
+import { isProjectApplicationMode } from "@domain/program/project-application-mode";
 import { Program } from "@domain/program/program.model";
 import { catchError, map, of, switchMap, tap } from "rxjs";
 import { GetProgramUseCase } from "@api/program/use-cases/get-program.use-case";
@@ -25,6 +26,7 @@ function resolveProgram(route: ActivatedRouteSnapshot, management?: ProgramLaunc
       // Только изолированный контекст управления. Не меняем публичную роль
       // участника или организатора в карточке, ленте и редакторе новостей.
       const withAccess = (allowed: boolean) => ({ ...program, isUserManager: allowed });
+      if (!isProjectApplicationMode(program.solutionStorageMode)) return of(withAccess(false));
       if (program.canManageProgram !== undefined) {
         return of(withAccess(program.canManageProgram === true));
       }

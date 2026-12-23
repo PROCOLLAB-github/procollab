@@ -34,10 +34,13 @@ import { ExpandService } from "@api/expand/expand.service";
 import { NewsInfoService } from "@api/news/news-info.service";
 import { ProjectAdditionalService } from "@api/project/facades/edit/project-additional.service";
 import { AppRoutes } from "@api/paths/app-routes";
+import {
+  isProjectApplicationMode,
+  unsupportedProjectApplicationMode,
+} from "@domain/program/project-application-mode";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { finalize } from "rxjs";
 import { ProgramLinksComponent } from "@ui/widgets/program-links/program-links.component";
-import { solutionCreationBlockedMessage } from "@api/solution/solution-navigation";
 import { MyCertificateComponent } from "./my-certificate.component";
 
 /** Страница основной вкладки программы с описанием, ссылками и новостями. */
@@ -92,9 +95,15 @@ export class ProgramDetailMainComponent implements OnInit, OnDestroy {
   protected readonly readFullDescription = this.expandService.readFullDescription;
 
   protected readonly program = this.programDetailMainUIInfoService.program;
+  protected readonly projectApplications = computed(() =>
+    isProjectApplicationMode(this.program()?.solutionStorageMode),
+  );
   protected readonly canOpenManagement = computed(() => {
     const program = this.program();
-    return program?.isUserManager === true || program?.canManageProgram === true;
+    return (
+      this.projectApplications() &&
+      (program?.isUserManager === true || program?.canManageProgram === true)
+    );
   });
   protected readonly availableCourses = computed(() => {
     const program = this.program();
@@ -104,11 +113,8 @@ export class ProgramDetailMainComponent implements OnInit, OnDestroy {
   });
   protected readonly applicationBlockedMessage = computed(() => {
     const program = this.program();
-    return program?.isUserMember &&
-      !program.preview &&
-      program.solutionStorageMode === "solution" &&
-      program.solutionActionAvailable === false
-      ? solutionCreationBlockedMessage(program.solutionActionBlockedReason ?? null)
+    return program?.isUserMember && !program.preview && !this.projectApplications()
+      ? unsupportedProjectApplicationMode
       : null;
   });
   protected readonly news = this.newsInfoService.news;

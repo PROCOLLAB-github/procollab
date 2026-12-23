@@ -31,12 +31,10 @@
           <option [value]="option.value">{{ option.label }}</option>
         }
       </select>
-      @if (filtersProgramId() || selectedProgram()?.canExportRates) {
+      @if (selectedProgram(); as program) {
         <div class="cabinet__toolbar-actions">
-          @if (filtersProgramId()) {
-            <button type="button" appButton="secondary" (click)="openFilters()">Фильтры</button>
-          }
-          @if (selectedProgram()?.canExportRates) {
+          <button type="button" appButton="secondary" (click)="openFilters()">Фильтры</button>
+          @if (program.canExportRates) {
             <button
               type="button"
               appButton="secondary"

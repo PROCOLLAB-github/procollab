@@ -3,11 +3,8 @@
 import { TestBed } from "@angular/core/testing";
 import { Router } from "@angular/router";
 import { ProgramDetailMainUIInfoService } from "@api/program/facades/detail/ui/program-detail-main-ui-info.service";
-import { GetSolutionContextUseCase } from "@api/solution/use-cases/solution.use-cases";
 import { LoggerService } from "@core/lib/services/logger/logger.service";
 import { Program, ProgramCurrentApplication } from "@domain/program/program.model";
-import { ok } from "@domain/shared/result.type";
-import { of } from "rxjs";
 import { DetailProgramInfoService } from "./detail-program-info.service";
 
 describe("DetailProgramInfoService", () => {
@@ -22,7 +19,6 @@ describe("DetailProgramInfoService", () => {
         DetailProgramInfoService,
         { provide: Router, useValue: router },
         { provide: LoggerService, useValue: { debug: vi.fn() } },
-        { provide: GetSolutionContextUseCase, useValue: { execute: vi.fn() } },
         ProgramDetailMainUIInfoService,
       ],
     });
@@ -70,28 +66,19 @@ describe("DetailProgramInfoService", () => {
     });
   });
 
-  it("в режиме отдельных решений сохраняет переход к созданию решения", () => {
-    const execute = TestBed.inject(GetSolutionContextUseCase).execute;
-    vi.mocked(execute).mockReturnValue(
-      of(
-        ok({
-          programId: 12,
-          storageMode: "solution",
-          isRegistered: true,
-          isCompetitive: true,
-          submissionOpen: true,
-          submissionDeadline: null,
-          canCreate: true,
-          currentApplication: null,
-          blockedReason: null,
-        }),
-      ),
+  it("не открывает проект или черновик в программе с отдельными заявками", () => {
+    programUI.program.set(
+      program({
+        id: 12,
+        isUserMember: true,
+        solutionStorageMode: "solution",
+        currentProjectApplication: { projectId: 10, programLinkId: 44, submitted: false },
+      }),
     );
-    programUI.program.set(program({ id: 12, isUserMember: true, solutionStorageMode: "solution" }));
+    expect(service.applicationClosed()).toBe(true);
     service.addNewProject(12);
-    expect(execute).toHaveBeenCalledExactlyOnceWith(12);
     expect(service.legacyEntryProgramId()).toBeNull();
-    expect(router.navigate).toHaveBeenCalledExactlyOnceWith(["/office/program/12/solutions/new"]);
+    expect(router.navigate).not.toHaveBeenCalled();
   });
 
   it.each([

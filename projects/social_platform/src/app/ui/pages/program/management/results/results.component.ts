@@ -3,7 +3,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  Injector,
   computed,
   effect,
   inject,
@@ -16,17 +15,7 @@ import { ConnectedPosition } from "@angular/cdk/overlay";
 import { PluralizePipe } from "@corelib";
 import { FormBuilder, ReactiveFormsModule } from "@angular/forms";
 import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
-import {
-  Observable,
-  Subject,
-  finalize,
-  switchMap,
-  catchError,
-  map,
-  of,
-  tap,
-  takeUntil,
-} from "rxjs";
+import { Subject, finalize, switchMap, catchError, of, tap, takeUntil } from "rxjs";
 import { saveAs } from "file-saver";
 import {
   AlertDirective,
@@ -39,8 +28,6 @@ import {
   IconComponent,
 } from "@uilib";
 import { EvaluationUseCase } from "@api/program/use-cases/evaluation.use-case";
-import { GetSolutionResultsUseCase } from "@api/solution/use-cases/solution-evaluation.use-cases";
-import { ExportSolutionResultsUseCase } from "@api/solution/use-cases/solution-results-export.use-case";
 import { ProgramResults, ResultProject, ResultsQuery } from "@domain/program/program-results.model";
 import { SnackbarService } from "@domain/shared/snackbar.service";
 import { ModalComponent } from "@ui/primitives/modal/modal.component";
@@ -69,9 +56,7 @@ import { ResultProjectScoresComponent } from "./result-project-scores.component"
 })
 export class ManagementResultsComponent {
   readonly programId = input.required<number>();
-  readonly solutionMode = input(false);
   readonly submissionApplicable = input(true);
-  private readonly injector = inject(Injector);
   private readonly api = inject(EvaluationUseCase);
   private readonly snackbar = inject(SnackbarService);
   private readonly destroyRef = inject(DestroyRef);
@@ -212,28 +197,7 @@ export class ManagementResultsComponent {
         switchMap(id => {
           this.loading.set(true);
           this.error.set(false);
-          const request: Observable<ProgramResults> = this.solutionMode()
-            ? this.injector
-                .get(GetSolutionResultsUseCase)
-                .execute(id)
-                .pipe(
-                  map(result => {
-                    if (!result.ok) throw result.error;
-                    const data = result.value;
-                    return {
-                      ...data,
-                      groups: data.groups.map(group => ({
-                        caseName: group.caseName,
-                        projects: group.solutions.map(solution => ({
-                          ...solution,
-                          id: solution.solutionId,
-                        })),
-                      })),
-                    } satisfies ProgramResults;
-                  }),
-                )
-            : this.api.results(id);
-          return request.pipe(
+          return this.api.results(id).pipe(
             tap(data => {
               this.snapshot.set(data);
               this.page.set(this.currentPage());
@@ -250,7 +214,6 @@ export class ManagementResultsComponent {
       .subscribe();
     effect(() => {
       const id = this.programId();
-      this.solutionMode();
       untracked(() => {
         this.snapshot.set(null);
         this.expanded.set(new Set());
@@ -311,7 +274,6 @@ export class ManagementResultsComponent {
   download(): void {
     if (this.exporting()) return;
     const programId = this.programId();
-    const solutionMode = this.solutionMode();
     const selected = this.caseValue();
     const query: ResultsQuery = {
       search: this.searchValue().trim(),
@@ -323,18 +285,8 @@ export class ManagementResultsComponent {
     };
     this.exporting.set(true);
     this.exportError.set(false);
-    const request: Observable<Blob> = solutionMode
-      ? this.injector
-          .get(ExportSolutionResultsUseCase)
-          .execute(programId, query)
-          .pipe(
-            map(result => {
-              if (!result.ok) throw result.error;
-              return result.value;
-            }),
-          )
-      : this.api.exportResults(programId, query);
-    request
+    this.api
+      .exportResults(programId, query)
       .pipe(
         takeUntil(this.requests),
         takeUntilDestroyed(this.destroyRef),
@@ -342,13 +294,13 @@ export class ManagementResultsComponent {
       )
       .subscribe({
         next: file => {
-          if (this.programId() !== programId || this.solutionMode() !== solutionMode) return;
+          if (this.programId() !== programId) return;
           saveAs(file, `program-${programId}-results.xlsx`);
           if (this.modal() === "export") this.modal.set(null);
           this.snackbar.success("Выгрузка Excel скачана.");
         },
         error: () => {
-          if (this.programId() !== programId || this.solutionMode() !== solutionMode) return;
+          if (this.programId() !== programId) return;
           this.exportError.set(true);
           this.snackbar.error("Не удалось подготовить файл. Попробуйте ещё раз.");
         },

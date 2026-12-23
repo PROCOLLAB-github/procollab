@@ -112,17 +112,14 @@
                     isUserMember() &&
                     !canOpenProgramManagement() &&
                     !isUserExpert() &&
-                    program.solutionStorageMode !== "solution" &&
                     !isProjectAssigned() &&
                     !program.hasSubmittedTeamProject &&
                     !programApplicationClosed()
                   ) {
                     <button
-                      #programApplicationAction
                       class="info__program-action"
                       appButton="primary"
                       type="button"
-                      [disabled]="applicationPending()"
                       (click)="addNewProject(program.id)"
                     >
                       {{ applicationLabel() }}
@@ -192,24 +189,6 @@
                 />
               </app-modal>
             }
-            @defer (when isAssignProjectToProgramModalOpen()) {
-              <app-modal
-                #programApplicationErrorModal
-                [open]="isAssignProjectToProgramModalOpen()"
-                (openChange)="closeProgramApplicationError(programApplicationErrorModal)"
-                labelledBy="program-assignment-error-dialog-title"
-                bodyClass="modal__body--no-flex"
-              >
-                <app-dialog-header
-                  title="Не удалось открыть заявку"
-                  titleId="program-assignment-error-dialog-title"
-                  [initialFocusOnTitle]="true"
-                  (closed)="closeProgramApplicationError(programApplicationErrorModal)"
-                />
-                <p class="text-body-12">{{ assignProjectToProgramModalMessage() }}</p>
-              </app-modal>
-            }
-
             @defer (when isProgramEndedModalOpen()) {
               <app-modal
                 [open]="isProgramEndedModalOpen()"

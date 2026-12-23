@@ -7,13 +7,7 @@
 >
   <app-section-header
     [title]="
-      snapshot() && !snapshot()?.hasNumericCriteria
-        ? solutionMode()
-          ? 'Результаты решений'
-          : 'Результаты проектов'
-        : solutionMode()
-          ? 'Рейтинг решений'
-          : 'Рейтинг проектов'
+      snapshot() && !snapshot()?.hasNumericCriteria ? 'Результаты проектов' : 'Рейтинг проектов'
     "
   >
     @if (snapshot()?.hasNumericCriteria) {
@@ -59,14 +53,12 @@
   @if (snapshot(); as data) {
     <div class="results__toolbar">
       <label class="results__search"
-        ><span class="results__sr">{{
-          solutionMode() ? "Поиск по названию решения" : "Поиск по названию проекта"
-        }}</span
+        ><span class="results__sr">Поиск по названию проекта</span
         ><input
           appField
           type="search"
           [formControl]="search"
-          [placeholder]="solutionMode() ? 'Название решения' : 'Название проекта'"
+          placeholder="Название проекта"
           maxlength="200"
       /></label>
       <div class="results__toolbar-actions">
@@ -105,13 +97,7 @@
         @if (submissionApplicable()) {
           <span
             >Оценено {{ readyCount() }} из {{ matchingCount() }}
-            {{
-              matchingCount()
-                | pluralize
-                  : (solutionMode()
-                      ? ["решения", "решений", "решений"]
-                      : ["проекта", "проектов", "проектов"])
-            }}</span
+            {{ matchingCount() | pluralize: ["проекта", "проектов", "проектов"] }}</span
           >
         }
         @if (updatedTime(); as time) {
@@ -136,20 +122,7 @@
       <p class="results__muted">В критериях нет баллов — рейтинг не рассчитывается.</p>
     }
     @if (!data.groups.length) {
-      <app-state
-        [title]="
-          solutionMode() && !submissionApplicable()
-            ? 'Оценивание не требуется'
-            : solutionMode()
-              ? 'Сданных решений пока нет'
-              : 'Сданных проектов пока нет'
-        "
-        [description]="
-          solutionMode() && !submissionApplicable()
-            ? 'В этой программе материалы сохраняются без сдачи решения.'
-            : undefined
-        "
-      />
+      <app-state title="Сданных проектов пока нет" />
     } @else if (!projectCount()) {
       <app-state icon="search" title="Ничего не найдено" description="Измените поиск или фильтры.">
         <button
@@ -168,7 +141,7 @@
           @if (data.hasNumericCriteria) {
             <span>Место</span>
           }
-          <span>{{ solutionMode() ? "Решение" : "Проект" }}</span>
+          <span>Проект</span>
           @if (data.hasNumericCriteria) {
             <span>Балл{{ data.maximum === null ? "" : " из " + data.maximum }}</span>
           }
@@ -215,13 +188,10 @@
             <section
               class="results__detail"
               [id]="'result-' + project.id"
-              [attr.aria-label]="
-                (solutionMode() ? 'Оценки решения ' : 'Оценки проекта ') + project.name
-              "
+              [attr.aria-label]="'Оценки проекта ' + project.name"
             >
               <app-result-project-scores
                 [project]="project"
-                [solutionProgramId]="solutionMode() ? programId() : undefined"
                 [criteria]="data.criteria"
                 [(expandedExperts)]="expandedExperts"
               />
@@ -317,7 +287,7 @@
       @if (submissionApplicable()) {
         <label class="results__filter-label"
           >Оценивание<select appField [formControl]="draftStatus" aria-label="Оценивание">
-            <option value="all">{{ solutionMode() ? "Все решения" : "Все проекты" }}</option>
+            <option value="all">Все проекты</option>
             <option value="complete">Оценивание завершено</option>
             <option value="pending">Ожидают оценки</option>
           </select></label
@@ -383,11 +353,7 @@
       </fieldset>
       <p class="results__muted">Два листа: рейтинг и оценки экспертов.</p>
       @if (exportScope() === "current" && !projectCount()) {
-        <p appAlert="info">
-          {{
-            solutionMode() ? "В текущей выборке нет решений." : "В текущей выборке нет проектов."
-          }}
-        </p>
+        <p appAlert="info">В текущей выборке нет проектов.</p>
       }
       <button
         type="button"

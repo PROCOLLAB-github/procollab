@@ -7,7 +7,13 @@
   "
   (openChange)="!$event && close()"
 >
-  <section class="allocation-modal" [attr.aria-busy]="busy()">
+  <section
+    #panel
+    class="allocation-modal"
+    tabindex="-1"
+    aria-labelledby="expert-allocation-title"
+    [attr.aria-busy]="busy()"
+  >
     <app-dialog-header
       [title]="title()"
       titleId="expert-allocation-title"

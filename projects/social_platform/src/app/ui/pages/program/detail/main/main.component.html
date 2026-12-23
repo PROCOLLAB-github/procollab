@@ -133,8 +133,7 @@
       !program()!.preview &&
       !canOpenManagement() &&
       (program()!.presentationAddress?.trim() ||
-        program()!.solutionStorageMode === "solution" ||
-        program()!.publishedProjectsAvailable)
+        (projectApplications() && program()!.publishedProjectsAvailable))
     ) {
       <div class="program__resources">
         @if (program()!.presentationAddress?.trim(); as documentUrl) {
@@ -151,13 +150,7 @@
             }}
           </a>
         }
-        @if (program()!.solutionStorageMode === "solution") {
-          <a
-            class="program__resource-link"
-            [routerLink]="AppRoutes.program.publishedSolutions(program()!.id)"
-            >Решения</a
-          >
-        } @else if (program()!.publishedProjectsAvailable) {
+        @if (projectApplications() && program()!.publishedProjectsAvailable) {
           <a class="program__resource-link" [routerLink]="AppRoutes.program.projects(program()!.id)"
             >Проекты участников</a
           >
@@ -249,16 +242,7 @@
             <li>Новости программы</li>
           </ul>
         </div>
-        @if (program()?.solutionStorageMode === "solution") {
-          <p>
-            Через кнопку «Моё решение» вы открываете заявку команды и заполняете материалы
-            программы.
-          </p>
-          <p>
-            Сроки заполнения и сдачи указаны в заявке. Созданное решение можно открыть и после
-            закрытия приёма.
-          </p>
-        } @else {
+        @if (projectApplications()) {
           <p>
             Когда команда будет готова, отправьте результаты через кнопку «Подать проект» на
             странице программы.

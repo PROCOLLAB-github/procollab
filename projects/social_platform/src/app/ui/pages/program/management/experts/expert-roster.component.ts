@@ -16,8 +16,8 @@ import { presentationHref } from "@utils/program-case-analytics";
 import {
   RowAction,
   RowActionEvent,
-  SolutionRowActionsComponent,
-} from "../solution-applications/solution-row-actions.component";
+  ManagementRowActionsComponent,
+} from "../management-row-actions.component";
 
 // Общее представление roster. Отбор строк, назначения и все операции остаются в V1/V2.
 @Component({
@@ -28,7 +28,7 @@ import {
     ButtonDirective,
     ChoiceDirective,
     StateComponent,
-    SolutionRowActionsComponent,
+    ManagementRowActionsComponent,
   ],
   templateUrl: "./expert-roster.component.html",
   styleUrls: [

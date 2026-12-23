@@ -9,6 +9,7 @@ import { GetProgramRoleWidgetUseCase } from "../../use-cases/get-program-role-wi
 import { programWidgetRole } from "../../program-widget-presentation";
 import { ProgramRoleWidget, ProgramWidgetError } from "@domain/program/program-role-widget.model";
 import { AsyncState, failure, loading, success } from "@domain/shared/async-state";
+import { isProjectApplicationMode } from "@domain/program/project-application-mode";
 import { EventBus } from "@domain/shared/event-bus";
 import { Subscription } from "rxjs";
 import { User } from "@domain/auth/user.model";
@@ -39,7 +40,10 @@ export class ProgramRoleWidgetService {
     const profile = this.auth.profile();
     const userId = profile !== this.loggedOutProfile() ? profile?.id : null;
     const role = this.role();
-    return userId && role && program?.id === this.routeId()
+    return userId &&
+      role &&
+      program?.id === this.routeId() &&
+      isProjectApplicationMode(program.solutionStorageMode)
       ? `${program.id}:${userId}:${role}:${this.participantOnly()}`
       : "";
   });
@@ -47,7 +51,13 @@ export class ProgramRoleWidgetService {
     if (!this.auth.profile()?.id || this.auth.profile() === this.loggedOutProfile())
       return failure("unauthorized");
     const program = this.programUI.program();
-    if (program?.preview && program.previewWidget) return success(program.previewWidget);
+    if (program && !isProjectApplicationMode(program.solutionStorageMode))
+      return failure("not_found");
+    if (program?.preview && program.previewWidget) {
+      return isProjectApplicationMode(program.previewWidget.storageMode)
+        ? success(program.previewWidget)
+        : failure("not_found");
+    }
     if (program && !this.role()) return failure("forbidden");
     return this.key() && this.loadedKey() === this.key()
       ? this.rawState()

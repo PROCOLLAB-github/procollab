@@ -68,7 +68,6 @@ import {
   timer,
 } from "rxjs";
 
-import { SolutionRegistrationRemovalComponent } from "@ui/pages/program/management/solution-applications/solution-registration-removal.component";
 import { ParticipantRemovalDialogComponent } from "./participant-removal-dialog.component";
 
 type ParticipantSelection =
@@ -76,8 +75,7 @@ type ParticipantSelection =
   | { mode: "filtered"; excludedIds: ReadonlySet<number> };
 
 const EXPORT_POLL_INTERVAL_MS = 3000;
-const LEGACY_REMOVAL_LIMIT = 500;
-const SOLUTION_REMOVAL_LIMIT = 10_000;
+const REMOVAL_LIMIT = 500;
 const DEFAULT_ORDER = "activity_desc";
 const ACTIVITY_ORDER = [
   { value: "activity_desc", label: "Сначала активные", icon: "sort-activity-desc" },
@@ -99,7 +97,6 @@ const ACTIVITY_ORDER = [
     ModalComponent,
     PaginationComponent,
     ParticipantRemovalDialogComponent,
-    SolutionRegistrationRemovalComponent,
     ProgramManagementHeaderComponent,
     ReactiveFormsModule,
     RouterLink,
@@ -261,16 +258,12 @@ export class ProgramManagementParticipantsComponent {
       ? page.data.results.filter(row => this.isSelected(row.id)).map(row => row.id)
       : [];
   });
-  protected readonly removalLimit = computed(() =>
-    this.managerProgram()?.solutionStorageMode === "solution"
-      ? SOLUTION_REMOVAL_LIMIT
-      : LEGACY_REMOVAL_LIMIT,
-  );
+  protected readonly removalLimit = REMOVAL_LIMIT;
   protected readonly canRemoveSelection = computed(
     () =>
       this.pageState().status === "success" &&
       this.selectedCount() > 0 &&
-      this.selectedCount() <= this.removalLimit() &&
+      this.selectedCount() <= this.removalLimit &&
       !this.removalBusy(),
   );
 

@@ -26,6 +26,10 @@ import { SnackbarService } from "@domain/shared/snackbar.service";
 import { ProgramLaunchUseCase } from "@api/program/use-cases/program-launch.use-case";
 import { ProgramLaunch } from "@domain/program/program-launch.model";
 import { AppRoutes } from "@api/paths/app-routes";
+import {
+  isProjectApplicationMode,
+  unsupportedProjectApplicationMode,
+} from "@domain/program/project-application-mode";
 import { ProgramManagementHeaderComponent } from "../management/management-header.component";
 import { evaluationError } from "@utils/evaluation-workspace";
 
@@ -95,6 +99,10 @@ export class ProgramLaunchComponent {
         takeUntilDestroyed(this.destroy),
       )
       .subscribe(state => {
+        if (!isProjectApplicationMode(state.program.solutionStorageMode)) {
+          this.error.set(unsupportedProjectApplicationMode);
+          return;
+        }
         this.state.set(state);
         if (state.program.draft && this.focusChecklist) {
           this.focusChecklist = false;
