@@ -55,7 +55,7 @@
               participant.stage === "review" ||
               participant.stage === "evaluated"
             ) {
-              {{ data.storageMode === "solution" ? "Решение сдано" : "Проект сдан" }}
+              Проект сдан
             } @else if (participant.stage === "not_submitted") {
               Не отправлен
             }
@@ -86,13 +86,13 @@
               </dd>
             </div>
             <div>
-              <dt>{{ metrics.workLabel }}</dt>
-              <dd tabindex="0" [matTooltip]="'' + metrics.workCount">
-                {{ count(metrics.workCount) }}
+              <dt>Проекты</dt>
+              <dd tabindex="0" [matTooltip]="'' + metrics.projects">
+                {{ count(metrics.projects) }}
               </dd>
             </div>
             <div>
-              <dt tabindex="0" matTooltip="Отправленные решения">Сдано<br />решений</dt>
+              <dt tabindex="0" matTooltip="Отправленные проекты">Сдано<br />проектов</dt>
               <dd
                 tabindex="0"
                 [matTooltip]="
@@ -103,18 +103,17 @@
               </dd>
             </div>
             <div>
-              <dt>{{ metrics.withoutLabel }}</dt>
+              <dt>Без проектов</dt>
               <dd
                 tabindex="0"
                 [matTooltip]="
-                  metrics.withoutTeam +
+                  metrics.participantsWithoutProject +
                   ' из ' +
                   metrics.participants +
-                  ' ' +
-                  metrics.withoutDescription
+                  ' участников без проекта'
                 "
               >
-                {{ count(metrics.withoutTeam) }}
+                {{ count(metrics.participantsWithoutProject) }}
               </dd>
             </div>
           </dl>
@@ -122,7 +121,7 @@
         @case ("expert") {
           <dl class="widget__metrics">
             <div>
-              <dt>Назначено<br />{{ data.storageMode === "solution" ? "решений" : "проектов" }}</dt>
+              <dt>Назначено<br />проектов</dt>
               <dd
                 tabindex="0"
                 [matTooltip]="
@@ -189,14 +188,10 @@
             <button
               appButton="primary"
               type="button"
-              [disabled]="
-                program()?.preview ||
-                program()?.solutionActionAvailable === false ||
-                applicationPending()
-              "
+              [disabled]="program()?.preview || program()?.solutionActionAvailable === false"
               (click)="createApplication()"
             >
-              {{ data.storageMode === "solution" ? "Подать решение" : "Подать проект" }}
+              Подать проект
             </button>
           } @else if (!participantView()?.applicationLink) {
             <span>Срок подачи закрыт</span>

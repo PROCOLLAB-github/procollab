@@ -34,12 +34,13 @@ import { EvaluationProgram, EvaluationPrograms } from "@domain/program/evaluatio
 import { ProgramUpdated } from "@domain/program/program-updated.event";
 import { EventBus } from "@domain/shared/event-bus";
 import { SnackbarService } from "@domain/shared/snackbar.service";
-import { GetCabinetApplicationsUseCase } from "@api/solution/use-cases/solution-evaluation.use-cases";
+import { GetCabinetApplicationsUseCase } from "@api/program/use-cases/get-cabinet-applications.use-case";
 import {
-  SolutionApplicationRef,
-  SolutionCabinetApplication,
-  SolutionCabinetApplications,
-} from "@domain/solution/solution-contract.model";
+  EvaluationProjectRef,
+  EvaluationApplication,
+  EvaluationApplications,
+} from "@domain/program/evaluation-applications.model";
+import { isProjectApplicationMode } from "@domain/program/project-application-mode";
 import { AppRoutes } from "@api/paths/app-routes";
 import { ProfileInfoService } from "@api/profile/facades/profile-info.service";
 import { AuthInfoService } from "@api/auth/facades/auth-info.service";
@@ -52,7 +53,7 @@ import { saveFile } from "@utils/export-file";
 import { PartnerProgramFields } from "@domain/program/partner-program-fields.model";
 
 type CabinetTab = "pending" | "completed" | "invitations";
-type CabinetData = EvaluationPrograms & { applications: SolutionCabinetApplications };
+type CabinetData = EvaluationPrograms & { applications: EvaluationApplications };
 const positive = (value: string | null) => {
   const parsed = Number(value);
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : undefined;
@@ -158,16 +159,20 @@ export class EvaluationProgramsComponent {
   readonly error = signal<string | null>(null);
   readonly paths = AppRoutes;
   readonly href = presentationHref;
-  readonly programs = computed(() => this.data()?.results.filter(p => p.status === "joined") ?? []);
+  readonly programs = computed(
+    () =>
+      this.data()?.results.filter(
+        p => p.status === "joined" && isProjectApplicationMode(p.storageMode),
+      ) ?? [],
+  );
   readonly selectedProgram = computed(() =>
     this.programs().find(program => program.id === this.selectedProgramId()),
   );
-  readonly filtersProgramId = computed(() => {
-    const program = this.selectedProgram();
-    return program?.storageMode !== "solution" ? program?.id : undefined;
-  });
   readonly invitations = computed(
-    () => this.data()?.results.filter(p => p.status === "pending") ?? [],
+    () =>
+      this.data()?.results.filter(
+        p => p.status === "pending" && isProjectApplicationMode(p.storageMode),
+      ) ?? [],
   );
   readonly tabs = computed(() => [
     {
@@ -194,9 +199,10 @@ export class EvaluationProgramsComponent {
     const programs = new Map(this.programs().map(p => [p.id, p]));
     const groups = new Map<
       number,
-      { program: EvaluationProgram; applications: SolutionCabinetApplication[] }
+      { program: EvaluationProgram; applications: EvaluationApplication[] }
     >();
     for (const row of this.data()?.applications.results ?? []) {
+      if (row.application?.kind !== "legacy_project") continue;
       const program = programs.get(row.application.programId);
       if (!program) continue;
       if (!groups.has(program.id)) groups.set(program.id, { program, applications: [] });
@@ -221,7 +227,7 @@ export class EvaluationProgramsComponent {
         this.navigate({ ...this.clearFieldFilters(), program: program || null, page: null }),
       );
     effect(onCleanup => {
-      const programId = this.filtersProgramId();
+      const programId = this.selectedProgram()?.id;
       this.filtersOpen.set(false);
       this.fields.set([]);
       this.filterError.set(false);
@@ -379,10 +385,8 @@ export class EvaluationProgramsComponent {
   page(delta: number): void {
     this.navigate({ page: Math.max(1, this.query().offset / 20 + 1 + delta) });
   }
-  evaluationPath(application: SolutionApplicationRef): string {
-    return application.kind === "solution"
-      ? `/office/program/${application.programId}/solutions/${application.solutionId}/evaluation`
-      : AppRoutes.office.projectEvaluation(application.programId, application.projectId);
+  evaluationPath(application: EvaluationProjectRef): string {
+    return AppRoutes.office.projectEvaluation(application.programId, application.projectId);
   }
   initials(name: string): string {
     return name

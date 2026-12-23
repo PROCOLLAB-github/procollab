@@ -2,7 +2,6 @@
 import { TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { of, Subject, throwError } from "rxjs";
-import { GetSolutionResultsUseCase } from "@api/solution/use-cases/solution-evaluation.use-cases";
 import { EvaluationUseCase } from "@api/program/use-cases/evaluation.use-case";
 import { ProgramResults, ResultProject } from "@domain/program/program-results.model";
 import { SnackbarService } from "@domain/shared/snackbar.service";
@@ -66,12 +65,6 @@ function setup() {
       provideRouter([]),
       { provide: EvaluationUseCase, useValue: api },
       { provide: SnackbarService, useValue: snackbar },
-      {
-        provide: GetSolutionResultsUseCase,
-        useValue: {
-          execute: () => of({ ok: true, value: { ...snapshot, groups: [] } }),
-        },
-      },
     ],
   });
   const fixture = TestBed.createComponent(ManagementResultsComponent);
@@ -80,28 +73,21 @@ function setup() {
   return { fixture, component: fixture.componentInstance, api, snackbar };
 }
 describe("Результаты программы", () => {
-  it("открывает решение в текущей программе, а проект по его собственному адресу", () => {
+  it("открывает проект по его собственному адресу", () => {
     TestBed.configureTestingModule({
       imports: [ResultProjectScoresComponent],
       providers: [provideRouter([])],
     });
     const fixture = TestBed.createComponent(ResultProjectScoresComponent);
     fixture.componentRef.setInput("criteria", []);
-    fixture.componentRef.setInput("solutionProgramId", 29);
     const row = snapshot.groups[0].projects[0];
-    fixture.componentRef.setInput("project", { ...row, solutionId: 301 });
+    fixture.componentRef.setInput("project", { ...row, id: 301 });
     fixture.detectChanges();
-    const link = () =>
-      fixture.nativeElement.querySelector(".results__detail-heading a") as HTMLAnchorElement;
-    expect(link().textContent?.trim()).toBe("Открыть решение");
-    expect(link().getAttribute("href")).toBe("/office/program/29/solutions/301");
-    fixture.componentRef.setInput("project", row);
-    fixture.detectChanges();
-    expect(link()).toBeNull();
-    fixture.componentRef.setInput("solutionProgramId", undefined);
-    fixture.detectChanges();
-    expect(link().textContent?.trim()).toBe("Открыть проект");
-    expect(link().getAttribute("href")).not.toContain("/solutions/");
+    const link = fixture.nativeElement.querySelector(
+      ".results__detail-heading a",
+    ) as HTMLAnchorElement;
+    expect(link.textContent?.trim()).toBe("Открыть проект");
+    expect(link.getAttribute("href")).toBe("/office/projects/1");
   });
 
   it.each([
@@ -120,20 +106,15 @@ describe("Результаты программы", () => {
     );
   });
 
-  it("различает пустой рейтинг проектов, решений и программу без сдачи", () => {
+  it("показывает пустой рейтинг проектов и скрывает счётчик без обязательной сдачи", () => {
     const { fixture, component } = setup();
     component.snapshot.set({ ...snapshot, groups: [] });
     fixture.detectChanges();
     const text = () => fixture.nativeElement.textContent;
     expect(text()).toContain("Сданных проектов пока нет");
-    fixture.componentRef.setInput("solutionMode", true);
-    fixture.detectChanges();
-    expect(text()).toContain("Сданных решений пока нет");
-    expect(text()).not.toContain("Сданных проектов");
     fixture.componentRef.setInput("submissionApplicable", false);
     fixture.detectChanges();
-    expect(text()).toContain("Оценивание не требуется");
-    expect(text()).toContain("В этой программе материалы сохраняются без сдачи решения.");
+    expect(text()).toContain("Сданных проектов пока нет");
     expect(text()).not.toContain("Оценено 0 из 0");
   });
   it("скачивает Excel, закрывает окно и показывает общее уведомление", () => {

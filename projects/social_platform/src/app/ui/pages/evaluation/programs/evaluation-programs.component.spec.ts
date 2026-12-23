@@ -7,17 +7,17 @@ import { EvaluationUseCase } from "@api/program/use-cases/evaluation.use-case";
 import { ProfileInfoService } from "@api/profile/facades/profile-info.service";
 import { AuthInfoService } from "@api/auth/facades/auth-info.service";
 import { EvaluationPrograms } from "@domain/program/evaluation-workspace.model";
-import { GetCabinetApplicationsUseCase } from "@api/solution/use-cases/solution-evaluation.use-cases";
+import { GetCabinetApplicationsUseCase } from "@api/program/use-cases/get-cabinet-applications.use-case";
 import { GetProgramFiltersUseCase } from "@api/program/use-cases/get-program-filters.use-case";
 import { ExportFileService } from "@api/export-file/export-file.service";
-import { SolutionCabinetApplications } from "@domain/solution/solution-contract.model";
+import { EvaluationApplications } from "@domain/program/evaluation-applications.model";
 import { fail, ok } from "@domain/shared/result.type";
 import { ProgramUpdated } from "@domain/program/program-updated.event";
 import { EventBus } from "@domain/shared/event-bus";
 import { SnackbarService } from "@domain/shared/snackbar.service";
 import { EvaluationProgramsComponent } from "./evaluation-programs.component";
 
-type CabinetData = EvaluationPrograms & { applications: SolutionCabinetApplications };
+type CabinetData = EvaluationPrograms & { applications: EvaluationApplications };
 const payload = (): CabinetData => ({
   hasAccess: true,
   results: [
@@ -169,12 +169,18 @@ describe("Кабинет эксперта: только реальные наз�
     );
   });
 
-  it("routes colliding solution/project and assignment IDs by their actual kind", () => {
+  it("не открывает отдельную заявку со совпавшим идентификатором проекта", () => {
     const data = payload();
     data.results.push({ ...data.results[0], id: 9, name: "Программа решений" });
     data.applications.results.push({
       ...data.applications.results[0],
-      application: { kind: "solution", programId: 9, solutionId: 42, name: "Решение Альфа" },
+      application: {
+        kind: "solution",
+        programId: 9,
+        projectId: 42,
+        programLinkId: 21,
+        name: "Решение Альфа",
+      } as unknown as EvaluationApplications["results"][number]["application"],
       program: { id: 9, name: "Программа решений" },
     });
     data.applications.count = data.applications.pending = 2;
@@ -185,19 +191,12 @@ describe("Кабинет эксперта: только реальные наз�
     );
     expect(links.map(link => link.getAttribute("href"))).toEqual([
       expect.stringContaining("/office/evaluation/7/projects/42?returnUrl="),
-      expect.stringContaining("/office/program/9/solutions/42/evaluation?returnUrl="),
     ]);
-    expect(fixture.nativeElement.textContent).toContain("Осталось оценить · 2");
+    expect(fixture.nativeElement.textContent).not.toContain("Решение Альфа");
   });
-  it("открывает отдельную заявку из выбранной программы с возвратом к фильтрам и странице", () => {
+  it("открывает проект с возвратом к поиску и странице", () => {
     const data = payload();
-    data.results[0].storageMode = "solution";
-    data.applications.results[0].application = {
-      kind: "solution",
-      programId: 7,
-      solutionId: 42,
-      name: "Решение Альфа",
-    };
+    data.results[0].storageMode = "legacy_project";
     const { c, fixture, applications } = setup(
       { program: "7", q: "Альфа", page: "2" },
       of(data),
@@ -211,7 +210,7 @@ describe("Кабинет эксперта: только реальные наз�
 
     const link: HTMLAnchorElement = fixture.nativeElement.querySelector(".cabinet__project a");
     const evaluation = new URL(link.href, "http://localhost");
-    expect(evaluation.pathname).toBe("/office/program/7/solutions/42/evaluation");
+    expect(evaluation.pathname).toBe("/office/evaluation/7/projects/42");
     expect(evaluation.searchParams.get("returnUrl")).toBe(cabinetUrl);
     expect(applications.execute).toHaveBeenLastCalledWith({
       programId: 7,
@@ -220,7 +219,7 @@ describe("Кабинет эксперта: только реальные наз�
       limit: 20,
       offset: 20,
     });
-    expect(fixture.nativeElement.textContent).not.toContain("Фильтры");
+    expect(fixture.nativeElement.textContent).toContain("Фильтры");
     expect(restore).toHaveBeenCalledWith(cabinetUrl);
   });
 
@@ -258,7 +257,7 @@ describe("Кабинет эксперта: только реальные наз�
     expect(c.data()).toBeNull();
     expect(fixture.nativeElement.querySelector('a[href^="/auth/login"]')).toBeTruthy();
     const programs = new Subject<EvaluationPrograms>();
-    const works = new Subject<ReturnType<typeof ok<SolutionCabinetApplications>>>();
+    const works = new Subject<ReturnType<typeof ok<EvaluationApplications>>>();
     api.programs.mockReturnValue(programs);
     applications.execute.mockReturnValue(works);
     profile.set({ id: 20 });
@@ -339,7 +338,7 @@ describe("Кабинет эксперта: только реальные наз�
   });
   it("при смене аккаунта немедленно скрывает чужие данные и отменяет запрос", () => {
     const { c, applications, profile, fixture } = setup();
-    const delayed = new Subject<ReturnType<typeof ok<SolutionCabinetApplications>>>();
+    const delayed = new Subject<ReturnType<typeof ok<EvaluationApplications>>>();
     applications.execute.mockReturnValue(delayed);
     profile.set({ id: 20 });
     expect(c.data()).toBeNull();

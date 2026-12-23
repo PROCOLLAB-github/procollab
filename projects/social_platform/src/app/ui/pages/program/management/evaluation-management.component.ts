@@ -22,7 +22,6 @@ import { GetProgramUseCase } from "@api/program/use-cases/get-program.use-case";
 import { ModalComponent } from "@ui/primitives/modal/modal.component";
 import { ManagementCriteriaComponent } from "./criteria/criteria.component";
 import { ManagementResultsComponent } from "./results/results.component";
-import { SolutionExpertsComponent } from "./experts/solution-experts.component";
 import { ManagementExpertsComponent } from "./experts/experts.component";
 import { ProgramManagementHeaderComponent } from "./management-header.component";
 import { EVALUATION_SECTIONS } from "./evaluation-sections";
@@ -38,7 +37,6 @@ import { EVALUATION_SECTIONS } from "./evaluation-sections";
     ProgramManagementHeaderComponent,
     ManagementCriteriaComponent,
     ManagementExpertsComponent,
-    SolutionExpertsComponent,
     ManagementResultsComponent,
   ],
   templateUrl: "./evaluation-management.component.html",
@@ -92,7 +90,6 @@ export class EvaluationManagementComponent {
   );
   protected readonly expertsBusy = signal(false);
   protected readonly projectExpertsDirty = signal(false);
-  protected readonly solutionExpertStatus = signal({ dirty: false, busy: false });
   protected readonly discardOpen = signal(false);
 
   private readonly layout = viewChild.required<ElementRef<HTMLElement>>("layout");
@@ -145,10 +142,6 @@ export class EvaluationManagementComponent {
     });
   }
 
-  protected openSolutionExperts(programId: number): void {
-    void this.router.navigateByUrl(AppRoutes.program.management(programId, "experts"));
-  }
-
   protected updateAllocationExpert(filter: string): void {
     const current = this.allocationExpertId();
     if (this.section() !== "allocation" || current === null) return;
@@ -173,11 +166,9 @@ export class EvaluationManagementComponent {
   private editState(): "busy" | "dirty" | "clean" {
     const criteria = this.criteria();
     const isExpertSection = this.section() === "experts" || this.section() === "allocation";
-    const solutionMode = this.program()?.solutionStorageMode === "solution";
-    const solutionExperts = isExpertSection && solutionMode ? this.solutionExpertStatus() : null;
-    const projectDirty = isExpertSection && !solutionMode && this.projectExpertsDirty();
-    if (this.expertsBusy() || solutionExperts?.busy || criteria?.saving()) return "busy";
-    return criteria?.dirty() || solutionExperts?.dirty || projectDirty ? "dirty" : "clean";
+    const projectDirty = isExpertSection && this.projectExpertsDirty();
+    if (this.expertsBusy() || criteria?.saving()) return "busy";
+    return criteria?.dirty() || projectDirty ? "dirty" : "clean";
   }
 
   @HostListener("window:beforeunload", ["$event"])

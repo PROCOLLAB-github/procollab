@@ -21,7 +21,6 @@ describe("Detail cleanup actions", () => {
   const info = signal<any>(Program.default());
   const type = signal("program");
   const submitted = signal(false);
-  const pending = signal(false);
   const label = signal("Подать проект");
   const member = signal(true);
   const userType = signal<number | undefined>(1);
@@ -35,7 +34,6 @@ describe("Detail cleanup actions", () => {
     type.set("program");
     info.set(Program.default());
     submitted.set(false);
-    pending.set(false);
     label.set("Подать проект");
     member.set(true);
     userType.set(1);
@@ -86,12 +84,9 @@ describe("Detail cleanup actions", () => {
                 isMembersPage: signal(false),
                 isProjectsRatingPage: signal(false),
                 isAnalyticsPage: signal(false),
-                isPublishedSolutionsPage: signal(false),
-                isAssignProjectToProgramModalOpen: signal(false),
                 isProgramEndedModalOpen: signal(false),
                 isProgramSubmissionProjectsEndedModalOpen: signal(false),
                 applicationLabel: label,
-                applicationPending: pending,
                 applicationClosed: signal(false),
                 legacyEntryProgramId: signal<number | null>(null),
                 getOpenRegistrationLink: (program: Program) => program.registrationLink,
@@ -115,7 +110,7 @@ describe("Detail cleanup actions", () => {
       .compileComponents();
   });
 
-  it("показывает действие с заявкой до сдачи и блокирует повторный запрос", () => {
+  it("показывает подачу и продолжение проекта до сдачи", () => {
     const fixture = TestBed.createComponent(DeatilComponent);
     fixture.detectChanges();
     const button = () =>
@@ -128,10 +123,6 @@ describe("Detail cleanup actions", () => {
     fixture.detectChanges();
     expect(button().textContent).toContain("Продолжить черновик");
     expect(button().disabled).toBe(false);
-    pending.set(true);
-    fixture.detectChanges();
-    expect(button().disabled).toBe(true);
-    pending.set(false);
     submitted.set(true);
     fixture.detectChanges();
     expect(button()).toBeNull();

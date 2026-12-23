@@ -38,7 +38,6 @@ export class ProgramRoleWidgetComponent {
   readonly service = inject(ProgramRoleWidgetService);
   readonly program = inject(ProgramDetailMainUIInfoService).program;
   private readonly applicationAction = inject(DetailProgramInfoService);
-  readonly applicationPending = this.applicationAction.applicationPending;
   readonly state = this.service.state;
   readonly data = computed(() => {
     const state = this.state();
@@ -48,22 +47,6 @@ export class ProgramRoleWidgetComponent {
   readonly participantView = computed(() => {
     const data = this.data();
     if (data?.role !== "participant") return null;
-    if (data.storageMode === "solution") {
-      const application = data.participant.application;
-      return {
-        ...data.participant,
-        applicationLink: application
-          ? {
-              name: application.name,
-              path: AppRoutes.program.solution(application.programId, application.solutionId),
-              queryParams: {},
-            }
-          : null,
-        label: "Решение",
-        empty: "Решение не создано",
-        stagesLabel: "Этапы решения",
-      };
-    }
     const project = data.participant.participantProject;
     return {
       ...data.participant,
@@ -82,20 +65,7 @@ export class ProgramRoleWidgetComponent {
   readonly organizerView = computed(() => {
     const data = this.data();
     if (data?.role !== "organizer") return null;
-    const solution = data.storageMode === "solution";
-    return {
-      participants: data.organizer.participants,
-      submittedSolutions: data.organizer.submittedSolutions,
-      workCount:
-        data.storageMode === "solution" ? data.organizer.solutions : data.organizer.projects,
-      withoutTeam:
-        data.storageMode === "solution"
-          ? data.organizer.participantsWithoutSolution
-          : data.organizer.participantsWithoutProject,
-      workLabel: solution ? "Решения" : "Проекты",
-      withoutLabel: solution ? "Без команды" : "Без проектов",
-      withoutDescription: solution ? "участников без команды" : "участников без проекта",
-    };
+    return data.organizer;
   });
   readonly routes = AppRoutes;
   readonly steps = participantSteps;
@@ -103,12 +73,7 @@ export class ProgramRoleWidgetComponent {
   readonly expertState = computed(() => {
     const data = this.data();
     return data?.role === "expert"
-      ? expertWidgetPresentation(
-          data.expert,
-          data.isCompetitive,
-          this.now(),
-          data.storageMode === "solution" ? "solution" : "project",
-        )
+      ? expertWidgetPresentation(data.expert, data.isCompetitive, this.now())
       : null;
   });
   readonly errorMessages = {

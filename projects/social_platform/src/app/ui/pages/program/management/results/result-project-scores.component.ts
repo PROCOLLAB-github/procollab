@@ -16,7 +16,6 @@ import { presentationHref } from "@utils/program-case-analytics";
 })
 export class ResultProjectScoresComponent {
   readonly project = input.required<ResultProject>();
-  readonly solutionProgramId = input<number>();
   readonly criteria = input.required<ManagementCriterion[]>();
   readonly expandedExperts = model(new Set<string>());
   readonly href = presentationHref;

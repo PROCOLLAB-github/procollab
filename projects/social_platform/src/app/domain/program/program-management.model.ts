@@ -52,7 +52,6 @@ export interface ManagementDates {
 export interface ProgramManagement extends ManagementBasic, ManagementDates {
   draft?: boolean;
   programFormat?: "accelerator" | "case_championship" | "hackathon" | "noncompetitive" | null;
-  solutionStorageMode?: "legacy_project" | "solution";
   id: number;
   updatedAt: string;
   isCompetitive: boolean;

@@ -169,10 +169,6 @@ export class DetailInfoService {
     );
 
     this.detailProgramInfoService.applyUpdateStage("analytics", currentUrl.includes("/analytics"));
-    this.detailProgramInfoService.applyUpdateStage(
-      "published-solutions",
-      currentUrl.includes("/published-solutions"),
-    );
 
     this.detailProjectInfoService.applyUpdateStage("team", currentUrl.includes("/team"));
     this.detailProjectInfoService.applyUpdateStage("vacancies", currentUrl.includes("/vacancies"));

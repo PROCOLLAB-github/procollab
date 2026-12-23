@@ -1,7 +1,7 @@
 /** @format */
 import { ExpertRow } from "@domain/program/evaluation-workspace.model";
 import { AppRoutes } from "@api/paths/app-routes";
-import { RowAction } from "../solution-applications/solution-row-actions.component";
+import { RowAction } from "../management-row-actions.component";
 
 export type ExpertDialogIssue = {
   message: string;

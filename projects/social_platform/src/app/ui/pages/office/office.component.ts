@@ -29,7 +29,6 @@ import { ProgramShellInfoService } from "@api/program/facades/program-shell-info
 import { ProfileInfoService } from "@api/profile/facades/profile-info.service";
 import { NotificationService } from "@ui/services/notification/notification.service";
 import { Notification } from "@domain/notification/notification.model";
-import { SolutionInvitationInboxComponent } from "@ui/widgets/solution-invitation-inbox/solution-invitation-inbox.component";
 
 /** Корневой компонент рабочего пространства с навигацией и управлением состоянием. */
 @Component({
@@ -46,7 +45,6 @@ import { SolutionInvitationInboxComponent } from "@ui/widgets/solution-invitatio
     SnackbarComponent,
     RouterLink,
     ProfileControlPanelComponent,
-    SolutionInvitationInboxComponent,
     ProgramSidebarCardComponent,
   ],
   providers: [

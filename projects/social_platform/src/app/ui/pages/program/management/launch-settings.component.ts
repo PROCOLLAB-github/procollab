@@ -47,6 +47,10 @@ import {
 } from "@domain/program/program-image-framing.model";
 import { ProgramImageCropComponent } from "./branding-preview/program-image-crop.component";
 import { AppRoutes } from "@api/paths/app-routes";
+import {
+  isProjectApplicationMode,
+  unsupportedProjectApplicationMode,
+} from "@domain/program/project-application-mode";
 import { ProgramLaunchUseCase } from "@api/program/use-cases/program-launch.use-case";
 import {
   ProgramLaunchBasicSettings,
@@ -56,7 +60,6 @@ import {
 } from "@domain/program/program-launch-settings.model";
 import { evaluationError } from "@utils/evaluation-workspace";
 import { ProgramManagementHeaderComponent } from "./management-header.component";
-import { ManagementSolutionFormComponent } from "./solution-form/solution-form.component";
 import { ManagementProjectFormComponent } from "./project-form/project-form.component";
 import { ProgramMaterialsComponent } from "./program-materials.component";
 import { ManagementOrganizersComponent } from "./organizers/organizers.component";
@@ -148,7 +151,6 @@ function toMoscowInput(value: string | null): string {
     ProgramManagementHeaderComponent,
     ProgramMaterialsComponent,
     ManagementProjectFormComponent,
-    ManagementSolutionFormComponent,
     A11yModule,
     CdkMenuModule,
     DialogHeaderComponent,
@@ -188,7 +190,6 @@ export class ProgramLaunchSettingsComponent {
   readonly confirmText = signal<string | null>(null);
   readonly confirmSaveAndMove = signal(false);
   readonly publicationConfirm = signal<ProgramLaunchSettings | null>(null);
-  protected readonly solutionFormStatus = signal({ dirty: false, busy: false });
   private confirmResolve: ((choice: "stay" | "discard" | "save") => void) | null = null;
   private confirmTrigger: HTMLElement | null = null;
   readonly focusCases = signal(false);
@@ -280,6 +281,11 @@ export class ProgramLaunchSettingsComponent {
   }
 
   private resetSettings(program: ProgramLaunchSettings) {
+    if (!isProjectApplicationMode(program.solutionStorageMode)) {
+      this.program.set(null);
+      this.loadError.set(unsupportedProjectApplicationMode);
+      return;
+    }
     this.program.set(program);
     const basicValues = {
       name: program.name,
@@ -314,8 +320,7 @@ export class ProgramLaunchSettingsComponent {
       !!this.materialsEditor()?.hasUnsavedChanges() ||
       !!this.organizersEditor()?.dirty() ||
       !!this.registrationEditor()?.hasUnsavedChanges() ||
-      !!this.projectFormEditor()?.dirty() ||
-      (this.tab() === "project-form" && this.solutionFormStatus().dirty)
+      !!this.projectFormEditor()?.dirty()
     );
   }
 
@@ -335,7 +340,6 @@ export class ProgramLaunchSettingsComponent {
       this.saving() ||
       !!this.uploading() ||
       !!this.projectFormEditor()?.busy() ||
-      (this.tab() === "project-form" && this.solutionFormStatus().busy) ||
       !!this.materialsEditor()?.busy() ||
       !!this.organizersEditor()?.busy() ||
       !!this.registrationEditor()?.busy()
@@ -561,24 +565,6 @@ export class ProgramLaunchSettingsComponent {
         queryParams: { tab: "materials", return: this.fromLaunch() ? "launch" : null },
       })
       .finally(() => (this.skipDirtyGuard = false));
-  }
-
-  protected refreshSolutionSettingsVersion(programId: number): void {
-    this.api
-      .settings(programId)
-      .pipe(takeUntilDestroyed(this.destroy))
-      .subscribe({
-        next: settings => {
-          const current = this.program();
-          if (current?.id === programId && settings.updatedAt > current.updatedAt) {
-            this.updateVersion(settings.updatedAt);
-          }
-        },
-        error: () =>
-          this.saveError.set(
-            "Не удалось обновить версию настроек. Обновите данные перед сохранением.",
-          ),
-      });
   }
 
   updateVersion(updatedAt: string): void {

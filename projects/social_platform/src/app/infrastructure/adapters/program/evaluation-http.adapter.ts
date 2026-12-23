@@ -11,6 +11,10 @@ import {
   ExpertAllocationWrite,
   ExpertQuotaPreview,
 } from "@domain/program/expert-allocation.model";
+import {
+  EvaluationApplications,
+  EvaluationApplicationsQuery,
+} from "@domain/program/evaluation-applications.model";
 import { ProgramResults, ResultsQuery } from "@domain/program/program-results.model";
 import {
   ExpertCabinet,
@@ -64,6 +68,14 @@ export class EvaluationHttpAdapter {
 
   programs() {
     return this.api.get<EvaluationPrograms>("/evaluation/programs/");
+  }
+
+  cabinetApplications(query: EvaluationApplicationsQuery = {}) {
+    let params = new HttpParams();
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== undefined) params = params.set(key === "programId" ? "program_id" : key, value);
+    }
+    return this.api.get<EvaluationApplications>("/evaluation/applications/", params);
   }
 
   cabinet(query: ExpertCabinetQuery) {

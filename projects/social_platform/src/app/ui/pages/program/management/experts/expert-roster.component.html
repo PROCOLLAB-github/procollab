@@ -93,7 +93,7 @@
             <td data-label="Назначено">{{ expert.assigned ?? "—" }}</td>
             <td data-label="Оценено">{{ expert.completed ?? "—" }}</td>
             <td class="experts__row-actions">
-              <app-solution-row-actions
+              <app-management-row-actions
                 [label]="'Действия эксперта: ' + (expert.name || expert.email)"
                 [actions]="actions()(expert)"
                 [disabled]="busy()"

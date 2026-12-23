@@ -115,7 +115,6 @@ export const PROGRAM_ROUTES: Routes = [
           import("@ui/pages/program/management/management-projects-overview.component").then(
             m => m.ProgramManagementProjectsOverviewComponent,
           ),
-        canDeactivate: [component => component?.canLeave() ?? true],
       },
       {
         ...programContext,

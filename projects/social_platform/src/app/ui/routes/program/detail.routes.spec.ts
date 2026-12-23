@@ -1,4 +1,9 @@
 /** @format */
+import { Component } from "@angular/core";
+import { TestBed } from "@angular/core/testing";
+import { provideRouter } from "@angular/router";
+import { RouterTestingHarness } from "@angular/router/testing";
+import { APP_ROUTES } from "../../../app.routes";
 import { PROGRAM_DETAIL_ROUTES } from "./detail.routes";
 import { PROGRAM_ROUTES } from "./program.routes";
 
@@ -47,5 +52,33 @@ describe("Маршруты организатора программы", () => {
       pathMatch: "full",
       redirectTo: "",
     });
+  });
+});
+
+@Component({ template: "Страница не найдена" })
+class NotFoundPage {}
+
+describe("Старые адреса отдельных заявок", () => {
+  it.each([
+    "solutions/new",
+    "solutions/42",
+    "solutions/42/edit",
+    "solutions/42/evaluation",
+    "solutions-rating",
+    "published-solutions",
+    "published-solutions/42",
+  ])("возвращает 404 для %s", async path => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          ...APP_ROUTES.filter(route => route.path?.startsWith("office/program/")),
+          { path: "office/program/:programId", children: PROGRAM_DETAIL_ROUTES },
+          { path: "**", component: NotFoundPage },
+        ]),
+      ],
+    });
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl("/office/program/7/" + path, NotFoundPage);
+    expect(harness.routeNativeElement?.textContent).toContain("Страница не найдена");
   });
 });

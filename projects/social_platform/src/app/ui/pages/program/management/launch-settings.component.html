@@ -351,22 +351,13 @@
           />
         }
         @case ("project-form") {
-          @if (program.solutionStorageMode === "solution") {
-            <app-management-solution-form
-              [programId]="program.id"
-              [confirmDiscard]="confirmDiscardChanges"
-              (statusChange)="solutionFormStatus.set($event)"
-              (saved)="refreshSolutionSettingsVersion(program.id)"
-            />
-          } @else {
-            <app-management-project-form
-              [programId]="program.id"
-              [focusCases]="focusCases()"
-              [confirmDiscard]="confirmDiscardChanges"
-              (savedAt)="updateVersion($event)"
-              (materials)="materialsRequested()"
-            />
-          }
+          <app-management-project-form
+            [programId]="program.id"
+            [focusCases]="focusCases()"
+            [confirmDiscard]="confirmDiscardChanges"
+            (savedAt)="updateVersion($event)"
+            (materials)="materialsRequested()"
+          />
         }
       }
       @if (saveError(); as error) {
