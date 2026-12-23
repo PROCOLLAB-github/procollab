@@ -16,6 +16,10 @@ import type { ProgramLaunchComponent } from "@ui/pages/program/launch/launch.com
 export const PROGRAM_ROUTES: Routes = [
   {
     path: "",
+    loadComponent: () =>
+      import("@ui/pages/program/report-assistant/report-assistant-shell.component").then(
+        m => m.ReportAssistantShellComponent,
+      ),
     providers: [
       ProgramLaunchUseCase,
       { provide: ProgramLaunchRepositoryPort, useClass: ProgramLaunchHttpAdapter },

@@ -1,0 +1,27 @@
+/** @format */
+
+@use "styles/ui-foundation";
+
+:host {
+  display: contents;
+}
+
+.reports-launcher {
+  position: fixed;
+  right: max(var(--ui-space-lg), env(safe-area-inset-right));
+  bottom: max(var(--ui-space-lg), env(safe-area-inset-bottom));
+  z-index: 90;
+}
+
+button.ui-button {
+  box-shadow: var(--ui-card-hover-shadow);
+
+  @include ui-foundation.button;
+}
+
+@media (max-width: 749px) {
+  .reports-launcher {
+    right: max(var(--page-gutter), env(safe-area-inset-right));
+    bottom: max(var(--page-gutter), env(safe-area-inset-bottom));
+  }
+}
