@@ -44,6 +44,8 @@ export class ReportAssistantPanelComponent {
         !!this.session.action() ||
         !!this.session.issue()),
   );
+  protected readonly now = signal(Date.now());
+  protected readonly percent = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 });
   private readonly injector = inject(Injector);
   private readonly document = inject(DOCUMENT);
   private readonly header = viewChild.required(DialogHeaderComponent);
@@ -53,6 +55,19 @@ export class ReportAssistantPanelComponent {
   private readonly keepDraft = viewChild<ElementRef<HTMLButtonElement>>("keepDraft");
 
   constructor() {
+    effect(onCleanup => {
+      const now = this.now();
+      const deadlines = this.session
+        .turns()
+        .map(turn => Date.parse(turn.answer.report?.expiresAt ?? ""));
+      const next = Math.min(...deadlines.filter(time => time > now));
+      if (!Number.isFinite(next)) return;
+      const timer = setTimeout(
+        () => this.now.set(Date.now()),
+        Math.min(2147483647, Math.max(0, next - Date.now())),
+      );
+      onCleanup(() => clearTimeout(timer));
+    });
     const shown = new Set<string>();
     effect(() => {
       if (this.session.checkingAccess()) return;
@@ -107,9 +122,25 @@ export class ReportAssistantPanelComponent {
     }
   }
 
+  protected expiredAt(value: string): boolean {
+    return Date.parse(value) <= this.now();
+  }
+
+  protected answerParts(report: ProgramReport): { lead: string; value: string } | null {
+    if (!report.answerText || !report.countLabel) return null;
+    const start = report.answerText.lastIndexOf(report.countLabel);
+    if (start < 0) return null;
+    return { lead: report.answerText.slice(0, start), value: report.answerText.slice(start) };
+  }
+
   protected calculationNotes(report: ProgramReport): string[] {
     const warnings = report.warnings;
-    return warnings ? report.notes.filter(note => !warnings.includes(note)) : [];
+    return warnings
+      ? report.notes.filter(
+          note =>
+            !warnings.includes(note) && !report.filters.includes(note) && note !== report.period,
+        )
+      : [];
   }
 
   protected requestReset(decision: DraftDecision): void {

@@ -219,6 +219,7 @@ describe("Панель отчетов: запросы и доступ к дан�
     session.download(0);
     http.expectOne(excelUrl).flush(new Blob(), { status: 410, statusText: "Gone" });
     expect(session.turns()[0].fileExpired).toBe(true);
+    expect(session.issue()).toBeNull();
     session.download(0);
     http.expectNone(excelUrl);
   });

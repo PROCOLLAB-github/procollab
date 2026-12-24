@@ -200,6 +200,76 @@ describe("Панель отчетов: интерфейс", () => {
     expect(details.textContent).not.toContain(warning);
   });
 
+  it.each([0, 44.1, null])("показывает шкалу только для определенной доли %s", share => {
+    query.mockReturnValueOnce(
+      of({
+        ...answer,
+        report: {
+          ...answer.report!,
+          presentation: "share",
+          share,
+          shareLabel: "Москва",
+          countLabel: "4 из 8 участников",
+          answerText: "Нет данных для расчета.",
+        },
+      }),
+    );
+    session.send("Какая доля?");
+    fixture.detectChanges();
+    const card = element.querySelector(".report-card")!;
+    expect(!!card.querySelector(".share-track")).toBe(share !== null);
+    expect(card.textContent).toContain(
+      share === null ? "Нет данных для расчета." : share === 0 ? "0 %" : "44,1 %",
+    );
+    expect(card.querySelector("details button")?.textContent?.trim()).toBe("Пересчитать");
+    expect(card.querySelector("details")?.open).toBe(false);
+  });
+
+  it("выделяет количество и оставляет пересчет внутри пояснения", () => {
+    query.mockReturnValueOnce(
+      of({
+        ...answer,
+        report: {
+          ...answer.report!,
+          presentation: "count",
+          countLabel: "4 участника",
+          answerText: "Из Москвы — 4 участника.",
+        },
+      }),
+    );
+    session.send("Сколько участников из Москвы?");
+    fixture.detectChanges();
+    const card = element.querySelector(".report-card")!;
+    expect(card.querySelector("h3 strong")?.textContent).toBe("4 участника.");
+    expect(card.querySelector(".report-share, .report-file, table")).toBeNull();
+    expect(card.querySelector("details")?.open).toBe(false);
+    expect(card.querySelector("details button")?.textContent?.trim()).toBe("Пересчитать");
+    expect(card.querySelectorAll("button")).toHaveLength(2);
+  });
+
+  it("заменяет просроченное вложение только после явного пересчета", () => {
+    query.mockReturnValueOnce(
+      of({
+        ...answer,
+        report: {
+          ...answer.report!,
+          presentation: "file",
+          fileName: "Участники.xlsx",
+          expiresAt: "2000-01-01T00:00:00Z",
+        },
+      }),
+    );
+    session.send("Пришли файл");
+    fixture.detectChanges();
+    expect(element.querySelector(".report-download")).toBeNull();
+    expect(query).toHaveBeenCalledOnce();
+    element.querySelector<HTMLButtonElement>(".report-file")!.click();
+    fixture.detectChanges();
+    expect(query).toHaveBeenCalledTimes(2);
+    expect(session.turns()).toHaveLength(1);
+    expect(element.querySelector(".report-download")).not.toBeNull();
+  });
+
   it("при возврате фокуса и видимости перепроверяет доступ и скрывает отозванный отчет", () => {
     session.send("Кто участвует?");
     fixture.detectChanges();
