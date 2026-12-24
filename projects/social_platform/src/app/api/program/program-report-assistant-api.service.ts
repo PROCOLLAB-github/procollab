@@ -20,6 +20,12 @@ export interface ProgramReport {
   rows: (string | number)[][];
   total: number;
   notes: string[];
+  presentation?: "count" | "share" | "table" | "file";
+  answerText?: string;
+  shareLabel?: string;
+  countLabel?: string;
+  fileName?: string;
+  expiresAt?: string;
   summary?: string;
   baseTotal?: number | null;
   baseLabel?: string | null;

@@ -166,16 +166,62 @@
         </div>
       }
       @if (turn.answer.report; as report) {
-        <article class="report-card">
-          <h3>{{ report.summary || report.title + " — " + report.total }}</h3>
-          <div class="report-context">
-            <p class="reports-muted">{{ report.period }}</p>
-            <ul class="report-filters" aria-label="Фильтры" [hidden]="!report.filters.length">
-              @for (item of report.filters; track $index) {
-                <li>{{ item }}</li>
-              }
-            </ul>
+        <article class="report-card" [class.grouped]="report.presentation === 'table'">
+          @let expired = turn.fileExpired || (report.expiresAt && expiredAt(report.expiresAt));
+          <div class="report-result">
+            @if (report.presentation === "share" && report.share != null) {
+              <div class="report-share">
+                <h3>{{ report.shareLabel || report.title }}</h3>
+                <strong>{{ percent.format(report.share) }} %</strong>
+                <div class="share-track" aria-hidden="true">
+                  <div [style.width.%]="report.share"></div>
+                </div>
+                <span>{{ report.countLabel || report.answerText || report.summary }}</span>
+              </div>
+            } @else if (answerParts(report); as answer) {
+              <h3>
+                {{ answer.lead }}<strong>{{ answer.value }}</strong>
+              </h3>
+            } @else {
+              <h3>
+                {{ report.answerText || report.summary || report.title + " — " + report.total }}
+              </h3>
+            }
+            @if (report.presentation !== "file" && !expired) {
+              <button
+                appButton="icon"
+                class="report-download"
+                type="button"
+                aria-label="Скачать Excel"
+                title="Скачать Excel"
+                [disabled]="!!session.action()"
+                (click)="session.download($index)"
+              >
+                <i appIcon icon="download" appSquare="18" aria-hidden="true"></i>
+              </button>
+            }
           </div>
+          @if (report.presentation === "file" || expired) {
+            <button
+              appButton="text"
+              type="button"
+              class="report-file"
+              [class.report-download]="!expired"
+              [disabled]="!!session.action() || (!!expired && !turn.answer.context)"
+              (click)="expired ? session.refresh($index) : session.download($index)"
+            >
+              <i appIcon icon="file_xlsx" appSquare="28" aria-hidden="true"></i>
+              <span
+                ><span class="report-filename">{{
+                  expired ? "Срок скачивания истек" : report.fileName || "Отчет.xlsx"
+                }}</span>
+                {{ expired ? "Пересчитать отчет" : "Скачать Excel" }}</span
+              >
+              @if (!expired) {
+                <i appIcon icon="download" appSquare="18" aria-hidden="true"></i>
+              }
+            </button>
+          }
           @let warnings = report.warnings ?? report.notes;
           @if (warnings.length) {
             <ul class="report-notes" aria-label="Примечания к результату">
@@ -184,7 +230,11 @@
               }
             </ul>
           }
-          @if (report.rows.length && report.columns[0] !== "Показатель") {
+          @if (
+            report.rows.length &&
+            (report.presentation === "table" ||
+              (!report.presentation && report.columns[0] !== "Показатель"))
+          ) {
             <table appTable class="report-table" role="table" [attr.aria-label]="report.title">
               <thead role="rowgroup">
                 <tr role="row">
@@ -210,60 +260,69 @@
                 }
               </tbody>
             </table>
-          } @else if (!report.rows.length && !warnings.length) {
+          } @else if (
+            !report.rows.length &&
+            !warnings.length &&
+            (!report.presentation || report.presentation === "table")
+          ) {
             <p class="reports-muted">За выбранный период данных нет.</p>
           }
-          <div class="report-actions">
-            <button
-              appButton="primary"
-              class="report-download"
-              type="button"
-              [disabled]="!!session.action() || !!turn.fileExpired"
-              (click)="session.download($index)"
-            >
-              <i appIcon icon="download" appSquare="18" aria-hidden="true"></i>
-              Скачать Excel
-            </button>
-            @if (turn.answer.context) {
-              <button
-                appButton="text"
-                type="button"
-                [disabled]="!!session.action()"
-                (click)="session.refresh($index)"
-              >
-                Обновить
-              </button>
-            }
-          </div>
-          @if (turn.fileExpired) {
-            <p class="reports-muted">Срок хранения файла истек.</p>
-          }
-          <details class="report-calculation">
+          <details
+            #method
+            class="report-calculation"
+            (toggle)="method.open && method.scrollIntoView({ block: 'nearest' })"
+          >
             <summary>
-              Как посчитано
-              <i appIcon icon="chevron-down" appSquare="14" aria-hidden="true"></i>
+              <span class="reports-muted">{{ report.period }}</span>
+              <span
+                >Как посчитано <i appIcon icon="chevron-down" appSquare="14" aria-hidden="true"></i
+              ></span>
             </summary>
-            <dl class="report-details">
-              @if (report.baseTotal != null || report.baseLabel) {
-                <dt>Основание доли</dt>
-                <dd>
-                  {{ report.baseLabel }}
-                  @if (report.baseTotal != null) {
-                    {{ report.baseLabel ? " — " : "" }}{{ report.baseTotal }}
-                  }
-                </dd>
+            <div class="report-method">
+              @if (report.share != null && report.baseTotal && report.columns[0] === "Показатель") {
+                <strong>
+                  {{ report.total }} / {{ report.baseTotal }} × 100 % =
+                  {{ percent.format(report.share) }} %
+                </strong>
               }
-              <dt>Сформировано</dt>
-              <dd>{{ report.generatedAt }}</dd>
-            </dl>
-            @let notes = calculationNotes(report);
-            @if (notes.length) {
-              <ul class="report-notes">
-                @for (note of notes; track $index) {
-                  <li>{{ note }}</li>
+              <ul class="report-filters" aria-label="Фильтры" [hidden]="!report.filters.length">
+                @for (item of report.filters; track $index) {
+                  <li>{{ item }}</li>
                 }
               </ul>
-            }
+              <dl class="report-details">
+                @if (report.baseTotal != null || report.baseLabel) {
+                  <dt>Основание доли</dt>
+                  <dd>
+                    {{ report.baseLabel }}
+                    @if (report.baseTotal != null) {
+                      {{ report.baseLabel ? " — " : "" }}{{ report.baseTotal }}
+                    }
+                  </dd>
+                }
+              </dl>
+              @let notes = calculationNotes(report);
+              @if (notes.length) {
+                <ul class="report-notes">
+                  @for (note of notes; track $index) {
+                    <li>{{ note }}</li>
+                  }
+                </ul>
+              }
+              <div class="report-time">
+                <span class="reports-muted">Данные на {{ report.generatedAt }}</span>
+                @if (turn.answer.context && !expired) {
+                  <button
+                    appButton="text"
+                    type="button"
+                    [disabled]="!!session.action()"
+                    (click)="session.refresh($index)"
+                  >
+                    Пересчитать
+                  </button>
+                }
+              </div>
+            </div>
           </details>
         </article>
       }

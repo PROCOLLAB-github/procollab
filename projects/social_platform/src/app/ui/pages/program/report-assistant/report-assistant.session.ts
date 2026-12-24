@@ -191,7 +191,7 @@ export class ReportAssistantSession {
     if (action.kind === "download") {
       this.pendingAction = this.api.excel(program.id, action.reportId).subscribe({
         next: blob => {
-          saveAs(blob, "Отчет.xlsx");
+          saveAs(blob, this.turns()[action.index]?.answer.report?.fileName || "Отчет.xlsx");
           this.action.set(null);
         },
         error,
@@ -237,7 +237,6 @@ export class ReportAssistantSession {
             index === action.index ? { ...turn, fileExpired: true } : turn,
           ),
         );
-        this.issue.set({ message: "Срок хранения файла истек. Обновите отчет." });
       } else {
         this.issue.set({ message: "Срок действия запроса истек. Начните новый запрос." });
       }
